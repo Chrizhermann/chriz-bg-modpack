@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.2.0-alpha.23 - 2026-11-29
+
+Alpha.23 adds **136: Rasaad: restrict Gamaz's forced interactions to his BG1 quest areas (`cbm_rasaad_gamaz_guard`)**:
+
+- **136 (`cbm_rasaad_gamaz_guard`)**: Adds area conditions (`OH3000`, `OH3010`, `OH3100` on `RSGAMAZ.BCS`; `OH3000` on `RSDMNK05.BCS`) to blocks that summon Rasaad (`MoveGlobalObjectOffScreen`) or rewrite/start his dialogue (`SetDialog`/`SetDialogue`/`StartDialogNoSet`), preventing a misplaced BG1 quest actor from pulling Rasaad off-map or overwriting his dialogue later in `BG:EE` or `EET`. Preserves all original bytes outside the added guard conditions, handles missing or damaged scripts cleanly without aborting installation (`We Overwrite`), and does not alter saves or the separate Gamaz travel issue. See the [Rasaad quest guard guide](docs/rasaad-gamaz-guard.md).
+
 ## v0.2.0-alpha.22 - 2026-11-27
 
 Alpha.22 adds two mutually exclusive **Unpaused Inventory** components across Windows x64 `BG:EE`, `SoD`, `BG2:EE`, `EET`, and `IWD:EE` (`2.7.3.0` + `2.6.6.0` fallback) with EEex (`v1.2.0` / `v1.3.1`):

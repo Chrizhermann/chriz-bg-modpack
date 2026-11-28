@@ -1,6 +1,6 @@
 BACKUP ~weidu_external/backup/chriz-bg-modpack~
 AUTHOR ~Christopher Hermann (github.com/Chrizhermann/chriz-bg-modpack)~
-VERSION ~v0.2.0-alpha.22~
+VERSION ~v0.2.0-alpha.23~
 
 ALWAYS
   OUTER_SPRINT cbmo_data_root ~chriz-bg-modpack/data/progression~
@@ -73,6 +73,10 @@ END
 // Remove the lock and release it once Senjak turns hostile. BG:EE, SoD, EET.
 BEGIN @135 DESIGNATED 135 GROUP @1100 LABEL ~cbm_dorn_ambush_camera_fix~
 INCLUDE ~chriz-bg-modpack/lib/cbm_dorn_ambush_camera_fix.tpa~
+
+// BG1 quest scripts must not summon Rasaad or replace his dialogue elsewhere.
+BEGIN @136 DESIGNATED 136 GROUP @1100 LABEL ~cbm_rasaad_gamaz_guard~
+INCLUDE ~chriz-bg-modpack/lib/cbm_rasaad_gamaz_guard.tpa~
 
 // Replace Mazzy's weapon/style proficiencies with the authored Short Bow /
 // Short Sword allocation for each of the five shipped BG2 variants.

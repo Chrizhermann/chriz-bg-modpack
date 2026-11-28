@@ -22,6 +22,7 @@ from tests import test_companion_stats as stats
 from tests import test_defensive_stance_ai as stance
 from tests import test_degrodel_fight as degrodel
 from tests import test_dorn_ambush_camera_fix as dorn
+from tests import test_rasaad_gamaz_guard as rasaad
 from tests import test_edwin_redwizard as edwin
 from tests import test_eet_join_xp as join_xp
 from tests import test_eet_world_progression as world_prog
@@ -327,6 +328,26 @@ class NewComponentReleaseAcceptanceTests(unittest.TestCase):
             self.assertTrue(after[dorn.SENJACK_KEY].endswith(senjack.split(b"\n", 1)[1]))
             self.assertIn(b"CBM_DornAmbushUnlock", after[dorn.SENJACK_KEY])
             self.assert_restored(game, 135, before)
+
+    def test_136_extracted_rasaad_guard_confines_scripts_and_restores(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="cbm-release-rasaad-") as raw:
+            game = rasaad.GamazGame(Path(raw) / "game", sibling=rasaad.block(
+                'Global("MONK_SCENE","LOCALS",0)',
+                'MoveGlobalObjectOffScreen("RASAAD",Player1)',
+            ))
+            before = self.extract_release(game)
+            self.run_component(game, 136)
+            after = self.game_files(game.root)
+            self.assertEqual({rasaad.GAMAZ_KEY, rasaad.SIBLING_KEY},
+                             {name for name in after if after[name] != before.get(name)})
+            rasaad.RasaadGamazGuardTests.assert_patch(
+                self, game, before[rasaad.GAMAZ_KEY], after[rasaad.GAMAZ_KEY], {0, 1, 2}
+            )
+            rasaad.RasaadGamazGuardTests.assert_patch(
+                self, game, before[rasaad.SIBLING_KEY], after[rasaad.SIBLING_KEY], {0},
+                guard_spec='AreaCheck("OH3000")',
+            )
+            self.assert_restored(game, 136, before)
 
     def test_670_extracted_marek_dagger_installs_with_or_without_bg1npc_and_restores(self) -> None:
         with tempfile.TemporaryDirectory(prefix="cbm-release-marek-") as raw:

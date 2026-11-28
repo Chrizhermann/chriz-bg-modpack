@@ -18,6 +18,7 @@ PUBLIC_COMPONENTS = {
     110,
     130,
     135,
+    136,
     140,
     160,
     170,
@@ -104,6 +105,7 @@ class PublicSurfaceTests(unittest.TestCase):
         }
         expected = {
             135: "cbm_dorn_ambush_camera_fix",
+            136: "cbm_rasaad_gamaz_guard",
             188: "cbm_yeslick_alaghor",
             189: "cbm_safana_inventory",
             190: "cbm_sarah_archer",
@@ -244,7 +246,8 @@ class PublicSurfaceTests(unittest.TestCase):
                 "docs/area-effects-clear.md",
                 "docs/combat-quickloot.md",
                 "docs/unpaused-inventory.md",
-                "docs/releases/v0.2.0-alpha.22.md",
+                "docs/rasaad-gamaz-guard.md",
+                "docs/releases/v0.2.0-alpha.23.md",
                 "docs/we-overwrite.md",
             },
             {path for path in files if path.startswith("docs/")},

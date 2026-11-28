@@ -6,7 +6,7 @@ early-party XP boost (`695`), and engine/quest fixes for **Baldur's Gate II: Enh
 Edition** and **EET** (with standalone **BG:EE**, **SoD**, and **IWD:EE `2.7.3.0`**
 support where applicable).
 
-**Release:** `v0.2.0-alpha.22`
+**Release:** `v0.2.0-alpha.23`
 
 **[Chriz Easy BG](https://bg.chrizfader.org/collection)** · **[Rules & Balance](https://bg.chrizfader.org/rules)** · **[Latest Release](https://github.com/Chrizhermann/chriz-bg-modpack/releases/latest)**
 
@@ -67,7 +67,8 @@ building blocks of **[Chriz Easy BG](https://bg.chrizfader.org/collection)**.
   −15% engine penalty from kitted Bards (Blade, Jester, Skald), Wild Mages, and
   kitted dual-class Mages while fixing custom specialist school matching.
 - **Targeted quest & engine fixes:** Fixes Dorn's BG1 ambush camera lock/crash
-  (`135`), repairs Ascension/SCS/EE Fixpack Slayer & Shapechange links (`440`/`450`),
+  (`135`), confines Gamaz's forced Rasaad quest interactions to his BG1 quest areas
+  (`136`), repairs Ascension/SCS/EE Fixpack Slayer & Shapechange links (`440`/`450`),
   guards party AI Defensive Stance (`460`), restores legacy UI strings on EE 2.7
   (`640`), adds the Degrodel Helm fight choice (`660`), and equips Marek with a
   Boomerang Dagger +2 (`670`).
@@ -122,6 +123,7 @@ integrates *Chriz Fast Traps* directly into the modpack:
 | `110` | `cbm_fade_ft_fix` | Complete Fade's Fighter/Thief conversion, authored build, and amulet usability |
 | `130` | `cbm_kivan_quest_fix` | Protect the BG1NPC Kivan sea-elf dialogue phase from SCS combat AI |
 | `135` | `cbm_dorn_ambush_camera_fix` | Stop Dorn's BG1 ambush from locking the camera on Senjak and crashing on area exit (BG:EE/EET) |
+| `136` | `cbm_rasaad_gamaz_guard` | Keep Gamaz and the entrance monk from summoning Rasaad or changing his dialogue outside their BG1 quest areas (BG:EE/EET) |
 | `140` | `cbm_mazzy_prof_fix` | Replace Mazzy's proficiencies with Short Bow 4 / Short Sword 3–4 |
 | `160` | `cbm_skie_skill_fix` | Move unusable Move Silently points to Open Locks after a Swashbuckler conversion |
 | `170` | `cbm_xan_ek_fix` | Extend Artisan's Eldritch Knight conversion to EET Xan resources |

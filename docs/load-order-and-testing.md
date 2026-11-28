@@ -39,6 +39,7 @@ This reference preserves the detailed component-ordering rules, collection selec
 - Install **640** after LeUI / Dragonspear UI and before Bubb's Spell Menu (see [legacy UI compatibility](legacy-ui-strings.md)).
 - Install **650** after `EET_end` and companion XP options (`237`/`238`/`239`/`620`), then **651** or **652**, and launch through `InfinityLoader.exe` (see [banking guide](campaign-xp-banking.md)).
 - Install **135** after mods that change Dorn's ambush cutscene `CUTDN1B.BCS` or Senjak's script (see [Dorn ambush guide](dorn-ambush-camera.md)).
+- Install **136** after mods that change `RSGAMAZ.BCS` or `RSDMNK05.BCS` (both before and after `EET_end` are supported; see [Rasaad guide](rasaad-gamaz-guard.md)).
 - Install **660** after mods that change Degrodel's dialog (see [Degrodel guide](degrodel-fight.md)).
 - Install **670** after mods that change `MAREK.CRE` / `MAREK1.CRE` (such as SCS) and before mods that read creature items (such as Item Randomiser; see [Marek guide](marek-boomerang-dagger.md)).
 - Install **680** after `EET_end` and any worldmap, quest, or SoD mods (`NTotSC`, `Blackhearts`, `Aura`, `chriz-sod-remix`, `SCS`; see [EET world progression guide](eet-world-progression.md)).

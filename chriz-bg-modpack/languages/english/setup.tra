@@ -15,6 +15,7 @@
 @1356 = ~[Dorn ambush camera fix] SENJACK.BCS now releases the camera once Senjak is no longer neutral. His hostility behavior is unchanged.~
 @1357 = ~[Dorn ambush camera fix] SENJACK.BCS already contains this release block and was left unchanged.~
 @1358 = ~[Dorn ambush camera fix] SENJACK.BCS is not in this game, so only the cutscene was changed.~
+@136 = ~Rasaad: restrict Gamaz's forced interactions to his BG1 quest areas~
 @140 = ~Mazzy: replace proficiencies with Short Bow 4 / Short Sword 3-4~
 @160 = ~Skie Swashbuckler: move unusable Move Silently points to Open Locks~
 @170 = ~Xan Eldritch Knight: reconcile the EET XAN4/XAN6/TTXAN variants~
