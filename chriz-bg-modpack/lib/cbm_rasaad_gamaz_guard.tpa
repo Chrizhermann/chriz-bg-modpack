@@ -1,0 +1,175 @@
+// Prevent a misplaced BG1 quest actor from pulling Rasaad out of another area
+// or changing/starting his dialogue. The travel failure that can strand Gamaz
+// is separate: this component does not rewrite travel effects or saved actors.
+//
+// Own only the conditions on Rasaad-interaction blocks in the named scripts.
+// Match native action IDs and named objects in compiled BCS, preserving every
+// original byte. Decompiling/recompiling the input could change unrelated IDS
+// aliases or timer values; decompilation below is validation only.
+// No chapter limit: EET permits returning to discovered BG1 quest areas.
+
+DEFINE_PATCH_FUNCTION cbm_rg_gate_script
+  STR_VAR
+    gate_baf = ~~
+  RET
+    targeted
+    added
+BEGIN
+  SET targeted = 0
+  SET added = 0
+  SET cbm_rg_valid = 1
+  PATCH_IF BUFFER_LENGTH < 6 BEGIN
+    SET cbm_rg_valid = 0
+  END ELSE BEGIN
+    READ_ASCII 0 cbm_rg_sig (2)
+    READ_BYTE 2 cbm_rg_first
+    READ_BYTE 3 cbm_rg_second
+    PATCH_IF NOT (~%cbm_rg_sig%~ STRING_EQUAL ~SC~) OR NOT (cbm_rg_first = 10 OR (cbm_rg_first = 13 AND cbm_rg_second = 10)) BEGIN
+      SET cbm_rg_valid = 0
+    END
+  END
+  PATCH_IF cbm_rg_valid = 1 BEGIN
+    SET cbm_rg_tail = BUFFER_LENGTH
+    SET cbm_rg_trim = 1
+    WHILE cbm_rg_trim AND cbm_rg_tail > 0 BEGIN
+      READ_BYTE (cbm_rg_tail - 1) cbm_rg_ch
+      PATCH_IF cbm_rg_ch = 10 OR cbm_rg_ch = 13 OR cbm_rg_ch = 32 OR cbm_rg_ch = 9 BEGIN
+        SET cbm_rg_tail -= 1
+      END ELSE BEGIN
+        SET cbm_rg_trim = 0
+      END
+    END
+    PATCH_IF cbm_rg_tail < 4 BEGIN
+      SET cbm_rg_valid = 0
+    END ELSE BEGIN
+      READ_ASCII (cbm_rg_tail - 2) cbm_rg_footer (2)
+      PATCH_IF NOT (~%cbm_rg_footer%~ STRING_EQUAL ~SC~) BEGIN
+        SET cbm_rg_valid = 0
+      END
+    END
+  END
+
+  PATCH_IF cbm_rg_valid = 0 BEGIN
+    PATCH_PRINT ~[Rasaad quest guard] %SOURCE_FILE% is too damaged to write.~
+  END ELSE BEGIN
+    READ_ASCII 0 cbm_rg_original (BUFFER_LENGTH)
+
+    // Compile only our new conditions using this game's IDS tables.
+    INNER_PATCH ~IF %gate_baf% THEN RESPONSE #100 NoAction() END~ BEGIN
+      COMPILE_BAF_TO_BCS
+      SET cbm_rg_from = INDEX_BUFFER (~^CO%LNL%~) + 3
+      SET cbm_rg_to = INDEX_BUFFER (~^CO%LNL%~ cbm_rg_from)
+      PATCH_IF cbm_rg_from < 3 OR cbm_rg_to < cbm_rg_from BEGIN
+        PATCH_FAIL ~cbm_rasaad_gamaz_guard: could not compile the quest-area conditions.~
+      END
+      READ_ASCII cbm_rg_from cbm_rg_gate (cbm_rg_to - cbm_rg_from)
+    END
+
+    // Match LF and CRLF input. Keep its line endings when inserting conditions.
+    TEXT_SPRINT cbm_rg_nl ~%MNL%?%LNL%~
+    TEXT_SPRINT cbm_rg_line ~[^%MNL%%LNL%]*~
+    TEXT_SPRINT cbm_rg_direct ~[0 %TAB%]+"RASAAD"[ %TAB%]*OB~
+    PATCH_IF cbm_rg_first = 13 BEGIN
+      INNER_PATCH_SAVE cbm_rg_gate ~%cbm_rg_gate%~ BEGIN
+        REPLACE_TEXTUALLY CASE_SENSITIVE EXACT_MATCH ~%LNL%~ ~%WNL%~
+      END
+    END
+    SET cbm_rg_gate_size = STRING_LENGTH ~%cbm_rg_gate%~
+
+    // First pass: validate all block boundaries before inserting any bytes.
+    COUNT_REGEXP_INSTANCES CASE_SENSITIVE ~^CR%cbm_rg_nl%~ cbm_rg_cr_total
+    COUNT_REGEXP_INSTANCES CASE_SENSITIVE ~^CR%cbm_rg_nl%CO%cbm_rg_nl%~ cbm_rg_cr_open
+    COUNT_REGEXP_INSTANCES CASE_SENSITIVE ~^RS%cbm_rg_nl%CR%cbm_rg_nl%~ cbm_rg_cr_close
+    PATCH_IF cbm_rg_cr_open != cbm_rg_cr_close OR cbm_rg_cr_total != (2 * cbm_rg_cr_open) BEGIN
+      SET cbm_rg_valid = 0
+    END
+    SET cbm_rg_cursor = 0
+    WHILE cbm_rg_cursor >= 0 AND cbm_rg_valid = 1 BEGIN
+      SET cbm_rg_start = INDEX_BUFFER (~^CR%cbm_rg_nl%CO%cbm_rg_nl%~ cbm_rg_cursor)
+      PATCH_IF cbm_rg_start < 0 BEGIN
+        SET cbm_rg_cursor = 0 - 1
+      END ELSE BEGIN
+        SET cbm_rg_after_cr = INDEX_BUFFER (~%LNL%~ cbm_rg_start) + 1
+        SET cbm_rg_at = INDEX_BUFFER (~%LNL%~ cbm_rg_after_cr) + 1
+        SET cbm_rg_responses = INDEX_BUFFER (~^CO%cbm_rg_nl%RS%cbm_rg_nl%~ cbm_rg_at)
+        SET cbm_rg_end = INDEX_BUFFER (~^RS%cbm_rg_nl%CR%cbm_rg_nl%~ cbm_rg_at)
+        SET cbm_rg_next_co = (cbm_rg_responses >= 0) ? INDEX_BUFFER (~^CO%cbm_rg_nl%~ (cbm_rg_responses + 3)) : (0 - 1)
+        SET cbm_rg_next_cr = (cbm_rg_responses >= 0) ? INDEX_BUFFER (~^CR%cbm_rg_nl%~ (cbm_rg_responses + 3)) : (0 - 1)
+        PATCH_IF cbm_rg_at <= cbm_rg_start OR cbm_rg_responses < cbm_rg_at OR cbm_rg_end < cbm_rg_responses
+          OR (cbm_rg_next_co >= 0 AND cbm_rg_next_co < cbm_rg_end)
+          OR (cbm_rg_next_cr >= 0 AND cbm_rg_next_cr < cbm_rg_end) BEGIN
+          SET cbm_rg_valid = 0
+        END ELSE BEGIN
+          SET cbm_rg_cursor = cbm_rg_end + 3
+        END
+      END
+    END
+
+    PATCH_IF cbm_rg_valid = 0 BEGIN
+      PATCH_PRINT ~[Rasaad quest guard] %SOURCE_FILE% is too damaged to write.~
+    END ELSE BEGIN
+      SET cbm_rg_cursor = 0
+      WHILE cbm_rg_cursor >= 0 BEGIN
+        SET cbm_rg_start = INDEX_BUFFER (~^CR%cbm_rg_nl%CO%cbm_rg_nl%~ cbm_rg_cursor)
+        PATCH_IF cbm_rg_start < 0 BEGIN
+          SET cbm_rg_cursor = 0 - 1
+        END ELSE BEGIN
+          SET cbm_rg_after_cr = INDEX_BUFFER (~%LNL%~ cbm_rg_start) + 1
+          SET cbm_rg_at = INDEX_BUFFER (~%LNL%~ cbm_rg_after_cr) + 1
+          SET cbm_rg_responses = INDEX_BUFFER (~^CO%cbm_rg_nl%RS%cbm_rg_nl%~ cbm_rg_at)
+          SET cbm_rg_end = INDEX_BUFFER (~^RS%cbm_rg_nl%CR%cbm_rg_nl%~ cbm_rg_at)
+          READ_ASCII cbm_rg_responses cbm_rg_actions (cbm_rg_end - cbm_rg_responses)
+          SET cbm_rg_target = 0
+          INNER_PATCH ~%cbm_rg_actions%~ BEGIN
+            // SetDialog(ue) / StartDialogNoSet executed by Rasaad: object 1.
+            // MoveGlobalObjectOffScreen moves Rasaad: object 2 (not the executor).
+            SET cbm_rg_target =
+              (INDEX_BUFFER (CASE_INSENSITIVE ~^\(138\|198\)[ %TAB%]*OB%cbm_rg_nl%%cbm_rg_direct%%cbm_rg_nl%~) >= 0)
+              OR (INDEX_BUFFER (CASE_INSENSITIVE ~^234[ %TAB%]*OB%cbm_rg_nl%%cbm_rg_line%OB%cbm_rg_nl%[ %TAB%]*OB%cbm_rg_nl%%cbm_rg_direct%%cbm_rg_nl%~) >= 0)
+          END
+          PATCH_IF cbm_rg_target BEGIN
+            SET targeted += 1
+            TEXT_SPRINT cbm_rg_prefix ~~
+            PATCH_IF cbm_rg_responses - cbm_rg_at >= cbm_rg_gate_size BEGIN
+              READ_ASCII cbm_rg_at cbm_rg_prefix (cbm_rg_gate_size)
+            END
+            PATCH_IF NOT (~%cbm_rg_prefix%~ STRING_EQUAL_CASE ~%cbm_rg_gate%~) BEGIN
+              // Prepend before any existing OR group; never insert into its members.
+              INSERT_BYTES cbm_rg_at cbm_rg_gate_size
+              WRITE_ASCIIE cbm_rg_at ~%cbm_rg_gate%~ (cbm_rg_gate_size)
+              SET cbm_rg_end += cbm_rg_gate_size
+              SET added += 1
+            END
+          END
+          SET cbm_rg_cursor = cbm_rg_end + 3
+        END
+      END
+    END
+  END
+END
+
+ACTION_IF FILE_EXISTS_IN_GAME ~RSGAMAZ.BCS~ BEGIN
+  COPY_EXISTING ~RSGAMAZ.BCS~ ~override~
+    LPF cbm_rg_gate_script
+      STR_VAR gate_baf = ~OR(3) AreaCheck("OH3000") AreaCheck("OH3010") AreaCheck("OH3100")~
+      RET cbm_rg_targeted = targeted cbm_rg_added = added
+    END
+  BUT_ONLY
+  PRINT ~[Rasaad quest guard] RSGAMAZ.BCS: %cbm_rg_added% area guard(s) added to %cbm_rg_targeted% Rasaad interaction block(s).~
+END ELSE BEGIN
+  PRINT ~[Rasaad quest guard] RSGAMAZ.BCS is absent.~
+END
+
+// The entrance monk has the same unrestricted pull/reset actions. Both the
+// clean BG:EE game and EET place him in OH3000; he has no travel role.
+ACTION_IF FILE_EXISTS_IN_GAME ~RSDMNK05.BCS~ BEGIN
+  COPY_EXISTING ~RSDMNK05.BCS~ ~override~
+    LPF cbm_rg_gate_script
+      STR_VAR gate_baf = ~AreaCheck("OH3000")~
+      RET cbm_rg_targeted = targeted cbm_rg_added = added
+    END
+  BUT_ONLY
+  PRINT ~[Rasaad quest guard] RSDMNK05.BCS: %cbm_rg_added% area guard(s) added to %cbm_rg_targeted% Rasaad interaction block(s).~
+END ELSE BEGIN
+  PRINT ~[Rasaad quest guard] RSDMNK05.BCS is absent.~
+END
