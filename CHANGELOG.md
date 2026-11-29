@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.2.0-alpha.24 - 2026-11-29
+
+Alpha.24 adds **701: Merchant Vigilance, Store Stealing & Fence Economy (`cbm_store_vigilance_and_fence`)** across Windows x64 `BG:EE`, `SoD`, `BG2:EE`, `EET`, and `IWD:EE` (`2.7.3.0`) with EEex (`v1.2.0` / `v1.3.1`):
+
+- **701 (`cbm_store_vigilance_and_fence`)**: Replaces vanilla Infinity Engine shop stealing with four store security tiers (`Tier I`–`IV` curated + automatic stock/header classifier), calibrated S-curve `Pick Pockets` rolls against bundle value, bulk (`Bag of Holding` relief via `BAG04`/`BAG19`–`BAG31`/`BAGH01`–`BAGH03`), surface `Reputation`, and four visible vigilance stages (`Unnoticed`, `Watched`, `On Alert`, `Locked Down`) with persistent `PermanentFloor` ledgers and anti-rest XP/purchase decay. Suppresses town-wide `StealFailed` hostility in favor of no-reload-safe warning/markup (`+10%`) and major-incident `Pay Fine` / `Refuse & Leave` (`Reputation` loss + establishment-wide ban), prevents inventory stack-laundering of `Stolen` (`0x04`) items, locks `Steal` at all `Fences` (`0x1000`), applies a `20%` underworld fence cut in BG1/SoD/BG2/EET and a `65%` frontier risk commission in `IWD:EE`, enables shop stealing + curated frontier Fences in `IWD:EE` (including **Whitcomb** at *The Root Cellar* in Kuldahar alongside **Dirty Llew**, **Nym**, and **Hobart**, plus live `.SAV`-cached `CStore` header upgrades for existing saves and automatic relocation of stock `IWD:EE`'s overlapping `STEAL_BUTTON` to `(644, 539)`), updates `STRREF_GUI_HELP_PICK_POCKETS` in `ENGINEST.2DA`, and adds a live `EEex Options -> Store & Fence` toggle. See the [Store Vigilance & Fence guide](docs/store-vigilance.md).
+
 ## v0.2.0-alpha.23 - 2026-11-29
 
 Alpha.23 adds **136: Rasaad: restrict Gamaz's forced interactions to his BG1 quest areas (`cbm_rasaad_gamaz_guard`)**:
