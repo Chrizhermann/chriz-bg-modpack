@@ -743,5 +743,34 @@ class NewComponentReleaseAcceptanceTests(unittest.TestCase):
                     self.assertEqual(expected, after)
                     self.assert_restored(game, component, before)
 
+    def test_701_extracted_store_vigilance_installs_with_and_without_eeex_and_restores(self) -> None:
+        src_dir = Path(__file__).resolve().parents[1] / "chriz-bg-modpack/store-vigilance"
+        shipped_czstl = (src_dir / "czstl.lua").read_bytes()
+        shipped_m = (src_dir / "m_czstl.lua").read_bytes()
+        shipped_menu = (src_dir / "czstl.menu").read_bytes()
+        for eeex in (True, False):
+            with self.subTest(eeex=eeex), tempfile.TemporaryDirectory(
+                prefix="cbm-release-store-vig-701-"
+            ) as raw:
+                game = utility.SyntheticGame(Path(raw) / "game", game="bg2ee", eeex=eeex)
+                before = self.extract_release(game)
+                returncode, transcript = self.run_installer(game, 701)
+                self.assertEqual(0, returncode, transcript)
+                self.assertIn("SUCCESSFULLY INSTALLED", transcript)
+                self.assertRegex(game.active_log(), r"(?m)#0\s+#701\b")
+                after = self.game_files(game.root)
+                expected = dict(before)
+                if eeex:
+                    expected["OVERRIDE/CZSTL.LUA"] = shipped_czstl
+                    expected["OVERRIDE/M_CZSTL.LUA"] = shipped_m
+                    expected["OVERRIDE/CZSTL.MENU"] = shipped_menu
+                else:
+                    self.assertIn(
+                        "[CBM store vigilance] Inactive: EEex (override/M___EEex.lua) was not found.",
+                        transcript,
+                    )
+                self.assertEqual(expected, after)
+                self.assert_restored(game, 701, before)
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,6 +1,6 @@
 BACKUP ~weidu_external/backup/chriz-bg-modpack~
 AUTHOR ~Christopher Hermann (github.com/Chrizhermann/chriz-bg-modpack)~
-VERSION ~v0.2.0-alpha.23~
+VERSION ~v0.2.0-alpha.24~
 
 ALWAYS
   OUTER_SPRINT cbmo_data_root ~chriz-bg-modpack/data/progression~
@@ -607,6 +607,10 @@ INCLUDE ~chriz-bg-modpack/lib/cbm_unpaused_inventory_always.tpa~
 BEGIN @700 DESIGNATED 700 GROUP @1600 LABEL ~cbm_unpaused_inventory_combat~
   REQUIRE_PREDICATE (NOT MOD_IS_INSTALLED ~setup-chriz-bg-modpack.tp2~ 699) @7004
 INCLUDE ~chriz-bg-modpack/lib/cbm_unpaused_inventory_combat.tpa~
+
+// Merchant Vigilance, Store Stealing & Fence Economy (BG:EE, SoD, BG2:EE, EET, IWD:EE; EEex).
+BEGIN @701 DESIGNATED 701 GROUP @1600 LABEL ~cbm_store_vigilance_and_fence~
+INCLUDE ~chriz-bg-modpack/lib/cbm_store_vigilance.tpa~
 
 // Experimental/unreleased opt-in source; neither component installs by default.
 BEGIN @650 DESIGNATED 650 GROUP @1600 LABEL ~cbm_campaign_xp~

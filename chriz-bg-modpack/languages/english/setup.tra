@@ -179,3 +179,16 @@ I refused to hand the Helm of Balduran over to Degrodel. Rather than let us leav
 @7001 = ~[CBM unpaused inventory] Inactive: EEex (override/M___EEex.lua) was not found. Install EEex, then reinstall component 700.~
 @7002 = ~[CBM unpaused inventory] Installed override/M_CZINVU.lua + CZINVUCF.lua (unpaused in Inventory during combat only on Windows x64 + EEex).~
 @7004 = ~Choose one unpaused-inventory mode: always unpaused 699 or combat only 700. Uninstall 699 before installing 700.~
+@701 = ~Merchant Vigilance, Store Stealing & Fence Economy (BG:EE, SoD, BG2:EE, EET, IWD:EE; EEex)~
+@7011 = ~[CBM store vigilance] Inactive: EEex (override/M___EEex.lua) was not found. Install EEex, then reinstall component 701.~
+@7012 = ~[CBM store vigilance] Installed override/CZSTL.lua + M_CZSTL.lua + CZSTL.menu (toggleable live under Esc -> Options -> EEex Options -> Store & Fence).~
+@7013 = ~PICK POCKETS: The rogue uses this ability both to lift small items from pockets and packs in the world and to pull off thefts in shops through sleight of hand, distraction, and smuggling.
+
+In shops, each theft attempt is weighed against the merchant's security tier (from simple country peddlers up to guarded emporiums and arcane vaults), the item's value and bulk, the party's reputation among surface merchants, and the shop's current vigilance (Unnoticed, Watched, On Alert, or Locked Down). Carrying a Bag of Holding makes concealing medium and bulky merchandise substantially easier.
+
+Every stolen item raises a merchant's vigilance and leaves a lasting mark on their inventory ledger; resting does not clear suspicion. Honest merchants refuse stolen goods, whereas underworld fences purchase them for a 20% commission and never tolerate theft from their own tables.~
+@7014 = ~PICK POCKETS: The rogue uses this ability both to lift small items from pockets and packs in the world and to pull off thefts in shops through sleight of hand, distraction, and smuggling.
+
+In shops, each theft attempt is weighed against the merchant's security tier (from simple country peddlers up to guarded emporiums and arcane vaults), the item's value and bulk, the party's reputation among surface merchants, and the shop's current vigilance (Unnoticed, Watched, On Alert, or Locked Down). Carrying a Bag of Holding makes concealing medium and bulky merchandise substantially easier.
+
+Every stolen item raises a merchant's vigilance and leaves a lasting mark on their inventory ledger; resting does not clear suspicion. Honest merchants refuse stolen goods, whereas frontier underworld fences (such as The Root Cellar in Kuldahar) purchase them at a steep 65% risk commission and never tolerate theft from their own tables.~

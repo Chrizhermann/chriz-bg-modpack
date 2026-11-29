@@ -1,0 +1,103 @@
+// Component 701: Merchant Vigilance, Store Stealing & Fence Economy
+// (BG:EE, SoD, BG2:EE, EET, IWD:EE; EEex).
+// Follows We Overwrite: publishes CZSTL runtime + menu prototypes, updates
+// STRREF_GUI_HELP_PICK_POCKETS in ENGINEST.2DA, and on IWD:EE enables
+// shop stealing + curated frontier Fences (including The Root Cellar in Kuldahar).
+
+ACTION_IF FILE_EXISTS ~override/M___EEex.lua~ BEGIN
+  COPY ~chriz-bg-modpack/store-vigilance/czstl.lua~   ~override/CZSTL.lua~
+       ~chriz-bg-modpack/store-vigilance/m_czstl.lua~ ~override/M_CZSTL.lua~
+       ~chriz-bg-modpack/store-vigilance/czstl.menu~  ~override/CZSTL.menu~
+
+  ACTION_IF (~%LANGUAGE%~ STRING_EQUAL_CASE ~english~) BEGIN
+    ACTION_IF FILE_EXISTS_IN_GAME ~ENGINEST.2DA~ BEGIN
+      ACTION_IF GAME_IS ~iwdee~ BEGIN
+        OUTER_SET cbm_stl_help_ref = RESOLVE_STR_REF (@7014)
+      END ELSE BEGIN
+        OUTER_SET cbm_stl_help_ref = RESOLVE_STR_REF (@7013)
+      END
+      COPY_EXISTING ~ENGINEST.2DA~ ~override/ENGINEST.2DA~
+        SET cbm_stl_found_row = 0
+        READ_2DA_ENTRIES_NOW cbm_stl_rows 2
+        FOR (r = 0; r < cbm_stl_rows; ++r) BEGIN
+          READ_2DA_ENTRY_FORMER cbm_stl_rows r 0 cbm_stl_key
+          PATCH_IF (~%cbm_stl_key%~ STRING_EQUAL_CASE ~STRREF_GUI_HELP_PICK_POCKETS~) BEGIN
+            SET_2DA_ENTRY_LATER cbm_stl_out r 1 ~%cbm_stl_help_ref%~
+            SET cbm_stl_found_row = 1
+          END
+        END
+        PATCH_IF cbm_stl_found_row BEGIN
+          SET_2DA_ENTRIES_NOW cbm_stl_out 2
+        END
+      ACTION_IF NOT cbm_stl_found_row BEGIN
+        APPEND ~ENGINEST.2DA~ ~STRREF_GUI_HELP_PICK_POCKETS                             %cbm_stl_help_ref%~
+      END
+    END
+  END
+
+  ACTION_IF GAME_IS ~iwdee~ BEGIN
+    // Enable store stealing (0x08) on honest / guarded Icewind Dale merchants with stock.
+    ACTION_FOR_EACH cbm_iwd_shop IN
+      ~EHINN~ ~EHPOMAB~
+      ~KUINN1~ ~KUINN2~ ~KUINN3~ ~KUSMITH~ ~KUGERTH~ ~KUTEMPLE~ ~KUOSWALD~
+      ~KUORK0~ ~KUORK1~ ~KUORK2~ ~KUORK3~
+      ~EHTEMPLE~ ~EDTEMPLE~ ~LDD_BEOR~
+      ~SHLEHLAN~ ~BANDOTH~ ~DE_LIB~ ~TIERNON~
+      ~EMMERIC~ ~KIERAN2~ ~WAUKEEN~ ~EDION~
+    BEGIN
+      ACTION_IF FILE_EXISTS_IN_GAME ~%cbm_iwd_shop%.STO~ BEGIN
+        COPY_EXISTING ~%cbm_iwd_shop%.STO~ ~override~
+          PATCH_IF (SOURCE_SIZE >= 0x40) BEGIN
+            READ_LONG 0x10 cbm_sto_flags
+            WRITE_LONG 0x10 ((cbm_sto_flags BOR 0x0008) BAND (BNOT 0x1000))
+          END
+        BUT_ONLY
+      END
+    END
+
+    // Configure Icewind Dale underworld Fences (0x1000 Fence ON, 0x08 CanSteal OFF):
+    // Whitcomb at The Root Cellar (Kuldahar early/mid hub), Dirty Llew & Nym (Dorn's Deep), Hobart (Lonelywood).
+    ACTION_IF FILE_EXISTS_IN_GAME ~KUTAV.STO~ BEGIN
+      COPY_EXISTING ~KUTAV.STO~ ~override~
+        PATCH_IF (SOURCE_SIZE >= 0x40) BEGIN
+          READ_LONG 0x10 cbm_sto_flags
+          WRITE_LONG 0x10 ((cbm_sto_flags BOR 0x0003 BOR 0x1000) BAND (BNOT 0x0008))
+          WRITE_LONG 0x18 30
+          READ_LONG 0x30 cbm_buy_cnt
+          PATCH_IF (cbm_buy_cnt = 0) BEGIN
+            SET cbm_eof = SOURCE_SIZE
+            INSERT_BYTES cbm_eof (32 * 4)
+            SET cbm_idx = 0
+            PATCH_FOR_EACH cbm_cat IN
+              1 2 3 4 5 6 7 9 10 11 12 14 15 16 17 18
+              19 20 21 22 23 24 25 26 27 28 29 30 31 32 34 35
+            BEGIN
+              WRITE_LONG (cbm_eof + (cbm_idx * 4)) cbm_cat
+              SET cbm_idx += 1
+            END
+            WRITE_LONG 0x2C cbm_eof
+            WRITE_LONG 0x30 32
+          END
+        END
+      BUT_ONLY
+    END
+
+    ACTION_FOR_EACH cbm_iwd_fence IN ~LDD_DL1~ ~LDD_DL2~ ~LDD_DL3~ ~LDD_NYM~ ~HOBART~ BEGIN
+      ACTION_IF FILE_EXISTS_IN_GAME ~%cbm_iwd_fence%.STO~ BEGIN
+        COPY_EXISTING ~%cbm_iwd_fence%.STO~ ~override~
+          PATCH_IF (SOURCE_SIZE >= 0x40) BEGIN
+            READ_LONG 0x10 cbm_sto_flags
+            WRITE_LONG 0x10 ((cbm_sto_flags BOR 0x0002 BOR 0x1000) BAND (BNOT 0x0008))
+            PATCH_IF (~%cbm_iwd_fence%~ STRING_EQUAL_CASE ~HOBART~) BEGIN
+              WRITE_LONG 0x18 40
+            END
+          END
+        BUT_ONLY
+      END
+    END
+  END
+
+  PRINT @7012
+END ELSE BEGIN
+  PRINT @7011
+END

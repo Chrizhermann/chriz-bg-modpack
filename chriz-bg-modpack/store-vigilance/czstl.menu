@@ -1,0 +1,79 @@
+-- Chriz BG Modpack: Store Vigilance HUD prototypes & Caught Restitution modal (Component 701).
+-- Uses plain named items copied into STORE_BUYSELL via EEex_Menu_CreateTemplateFromCopy
+-- to avoid cross-menu template injection crashes on BG:EE 2.7.3.0 (eeex-ui.md).
+menu
+{
+	name 'CZSTL_PROTOTYPES'
+	ignoreEsc
+
+	label
+	{
+		name "CZSTL_PROTO_StatusBadge"
+		area 0 0 320 24
+		enabled "CZSTL.IsHudVisible() and CZSTL.OnTick() == nil"
+		rectangle 3
+		rectangle opacity 180
+		text lua "CZSTL.GetHudStatusText()"
+		text style "normal"
+		text align center center
+		ignoreEvents
+	}
+
+	button
+	{
+		name "CZSTL_PROTO_FineButton"
+		area 0 0 201 43
+		bam GUIOSTUM
+		enabled "CZSTL.IsFineButtonVisible()"
+		clickable lua "CZSTL.IsFineButtonClickable()"
+		text lua "CZSTL.GetFineButtonText()"
+		text style "button"
+		action "CZSTL.OnPayStoreBanFineClick()"
+	}
+}
+
+menu
+{
+	name 'CZSTL_CAUGHT'
+	align center center
+	modal
+	ignoreEsc
+	size 520 290
+
+	label
+	{
+		area 0 0 520 290
+		rectangle 3
+		rectangle opacity 235
+	}
+	label
+	{
+		area 24 18 472 36
+		text lua "CZSTL.GetCaughtTitle()"
+		text style "title"
+		text align center center
+	}
+	text
+	{
+		area 32 64 456 148
+		text lua "CZSTL.GetCaughtBodyText()"
+		text style "normal"
+	}
+	button
+	{
+		area 32 226 218 44
+		bam GUIOSTUM
+		clickable lua "CZSTL.CanAffordCaughtFine()"
+		text lua "CZSTL.GetCaughtPayButtonText()"
+		text style "button"
+		action "CZSTL.OnCaughtPayFine()"
+	}
+	button
+	{
+		area 270 226 218 44
+		bam GUIOSTUM
+		text lua "CZSTL.GetCaughtRefuseButtonText()"
+		text style "button"
+		action "CZSTL.OnCaughtRefuseAndLeave()"
+	}
+}

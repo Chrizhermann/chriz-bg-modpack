@@ -6,7 +6,7 @@ early-party XP boost (`695`), and engine/quest fixes for **Baldur's Gate II: Enh
 Edition** and **EET** (with standalone **BG:EE**, **SoD**, and **IWD:EE `2.7.3.0`**
 support where applicable).
 
-**Release:** `v0.2.0-alpha.23`
+**Release:** `v0.2.0-alpha.24`
 
 **[Chriz Easy BG](https://bg.chrizfader.org/collection)** · **[Rules & Balance](https://bg.chrizfader.org/rules)** · **[Latest Release](https://github.com/Chrizhermann/chriz-bg-modpack/releases/latest)**
 
@@ -53,6 +53,14 @@ building blocks of **[Chriz Easy BG](https://bg.chrizfader.org/collection)**.
   or **during combat only (`700`)**, automatically unpausing if a fight starts
   while paused inside Inventory across **BG:EE, SoD, BG2:EE, EET, and IWD:EE**. See
   the [Unpaused Inventory guide](docs/unpaused-inventory.md).
+- **Merchant Vigilance, Store Stealing & Fence Economy (`701`, EEex):** Replaces
+  exploitable shop stealing across **BG:EE, SoD, BG2:EE, EET, and IWD:EE** with store
+  security tiers (`Tier I`–`IV`), S-curve `Pick Pockets` checks against value/bulk
+  (mitigated by `Bags of Holding`), 4 visible vigilance stages with persistent ledgers,
+  no-reload-safe restitution/ban consequences instead of town-wide hostility, stack-laundering
+  protection, and underworld fence commissions (`-20%` in BG/SoD/BG2/EET, `-65%` in
+  IWD:EE with shop stealing & Kuldahar Root Cellar fencing enabled). See the
+  [Store Vigilance & Fence guide](docs/store-vigilance.md).
 - **BG1 Early-Party XP Boost (`695`, Windows EEex):** Scales party-divided XP
   in **Baldur's Gate 1** (`BG:EE` and `EET`) by +70% per additional living
   companion (`1.0×` solo / `1.7×` duo / `2.4×` trio / `3.1×` four / `3.8×` five /
@@ -189,6 +197,7 @@ integrates *Chriz Fast Traps* directly into the modpack:
 | `698` | `cbm_area_effects_clear_on_leave` | Clear lingering room-pulsed effects (Dead Magic, Wild Magic, Vicross, Ice Library Slow Freeze) immediately on room/area exit (BG:EE/SoD/BG2:EE/EET + Windows EEex) |
 | `699` | `cbm_unpaused_inventory_always` | Keep singleplayer Inventory unpaused at all times and cancel pause on entry (BG:EE/SoD/BG2:EE/EET/IWD:EE + Windows EEex; excludes `700`) |
 | `700` | `cbm_unpaused_inventory_combat` | Keep singleplayer Inventory unpaused only during combat, auto-unpausing on combat start (BG:EE/SoD/BG2:EE/EET/IWD:EE + Windows EEex; excludes `699`) |
+| `701` | `cbm_store_vigilance_and_fence` | Merchant Vigilance, Store Stealing & Fence Economy across BG:EE/SoD/BG2:EE/EET (`-20%` fence cut) and IWD:EE (`-65%` fence cut + IWD shop stealing & fences; EEex) |
 
 > Component IDs `191` and `600` are reserved and are not exposed by this release.
 

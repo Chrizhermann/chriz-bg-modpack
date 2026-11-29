@@ -74,6 +74,7 @@ PUBLIC_COMPONENTS = {
     698,
     699,
     700,
+    701,
 }
 
 
@@ -142,6 +143,7 @@ class PublicSurfaceTests(unittest.TestCase):
             695: "cbm_bg1_early_party_xp",
             697: "cbm_watchers_keep_teleporters",
             698: "cbm_area_effects_clear_on_leave",
+            701: "cbm_store_vigilance_and_fence",
             470: "cbm_scroll_learn_fix",
         }
         for component, label in expected.items():
@@ -197,6 +199,7 @@ class PublicSurfaceTests(unittest.TestCase):
             "docs/watchers-keep-teleporters.md",
             "docs/area-effects-clear.md",
             "docs/unpaused-inventory.md",
+            "docs/store-vigilance.md",
         ):
             self.assertIn(required, files)
         forbidden_fragments = (
@@ -246,8 +249,9 @@ class PublicSurfaceTests(unittest.TestCase):
                 "docs/area-effects-clear.md",
                 "docs/combat-quickloot.md",
                 "docs/unpaused-inventory.md",
+                "docs/store-vigilance.md",
                 "docs/rasaad-gamaz-guard.md",
-                "docs/releases/v0.2.0-alpha.23.md",
+                "docs/releases/v0.2.0-alpha.24.md",
                 "docs/we-overwrite.md",
             },
             {path for path in files if path.startswith("docs/")},
