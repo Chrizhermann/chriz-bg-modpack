@@ -192,3 +192,114 @@ Every stolen item raises a merchant's vigilance and leaves a lasting mark on the
 In shops, each theft attempt is weighed against the merchant's security tier (from simple country peddlers up to guarded emporiums and arcane vaults), the item's value and bulk, the party's reputation among surface merchants, and the shop's current vigilance (Unnoticed, Watched, On Alert, or Locked Down). Carrying a Bag of Holding makes concealing medium and bulky merchandise substantially easier.
 
 Every stolen item raises a merchant's vigilance and leaves a lasting mark on their inventory ledger; resting does not clear suspicion. Honest merchants refuse stolen goods, whereas frontier underworld fences (such as The Root Cellar in Kuldahar) purchase them at a steep 65% risk commission and never tolerate theft from their own tables.~
+@702 = ~Classic Grouped Weapon Proficiencies: 9 weapon groups and 4 fighting styles (BG:EE, SoD, BG2:EE, EET, IWD:EE)~
+@7020 = ~[CBM grouped proficiencies] Installed 9 classic weapon groups + 4 fighting styles across items, tables, scripts, and companions.~
+@7021 = ~Large Swords~
+@7022 = ~Curved Blades~
+@7023 = ~Small Swords~
+@7024 = ~Blunt Weapons~
+@7025 = ~Spiked Weapons~
+@7026 = ~Axes~
+@7027 = ~Polearms~
+@7028 = ~Bows~
+@7029 = ~Missile Weapons~
+@7030 = ~Grouped weapon proficiencies require BG:EE, SoD, BG2:EE, EET, or IWD:EE.~
+@7031 = ~LARGE SWORDS: This weapon class allows the character to master long swords, bastard swords, and two-handed swords. Class and kit equipment restrictions still apply to individual weapons.
+
+<DOTS1>
+
+<DOTS2>
+
+<DOTS3>
+
+<DOTS4>
+
+<DOTS5>~
+@7032 = ~CURVED BLADES: This weapon class allows the character to master scimitars, katanas, wakizashis, and ninjatos. Class and kit equipment restrictions still apply (for example, Druids and Shamans remain limited to scimitars unless otherwise permitted).
+
+<DOTS1>
+
+<DOTS2>
+
+<DOTS3>
+
+<DOTS4>
+
+<DOTS5>~
+@7033 = ~SMALL SWORDS: This weapon class allows the character to master short swords and daggers (including throwing daggers). Class and kit equipment restrictions still apply (for example, Mages remain limited to daggers unless otherwise permitted).
+
+<DOTS1>
+
+<DOTS2>
+
+<DOTS3>
+
+<DOTS4>
+
+<DOTS5>~
+@7034 = ~BLUNT WEAPONS: This weapon class allows the character to master war hammers, maces, quarterstaves, and clubs. Class and kit equipment restrictions still apply (for example, Mages remain limited to quarterstaves and Druids to clubs and quarterstaves).
+
+<DOTS1>
+
+<DOTS2>
+
+<DOTS3>
+
+<DOTS4>
+
+<DOTS5>~
+@7035 = ~SPIKED WEAPONS: This weapon class allows the character to master flails and morning stars. Class and kit equipment restrictions still apply to individual weapons.
+
+<DOTS1>
+
+<DOTS2>
+
+<DOTS3>
+
+<DOTS4>
+
+<DOTS5>~
+@7036 = ~AXES: This weapon class allows the character to master battle axes and throwing axes. Class and kit equipment restrictions still apply to individual weapons.
+
+<DOTS1>
+
+<DOTS2>
+
+<DOTS3>
+
+<DOTS4>
+
+<DOTS5>~
+@7037 = ~POLEARMS: This weapon class allows the character to master spears and halberds. Class and kit equipment restrictions still apply (for example, Druids and Shamans remain limited to spears unless otherwise permitted).
+
+<DOTS1>
+
+<DOTS2>
+
+<DOTS3>
+
+<DOTS4>
+
+<DOTS5>~
+@7038 = ~BOWS: This weapon class allows the character to master longbows, composite longbows, and shortbows. Class and kit equipment restrictions still apply (for example, Thieves and Shamans remain limited to shortbows unless otherwise permitted).
+
+<DOTS1>
+
+<DOTS2>
+
+<DOTS3>
+
+<DOTS4>
+
+<DOTS5>~
+@7039 = ~MISSILE WEAPONS: This weapon class allows the character to master crossbows, slings, and darts. Class and kit equipment restrictions still apply (for example, Clerics remain limited to slings and Mages/Druids to darts and slings).
+
+<DOTS1>
+
+<DOTS2>
+
+<DOTS3>
+
+<DOTS4>
+
+<DOTS5>~

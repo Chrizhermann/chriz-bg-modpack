@@ -1,0 +1,1183 @@
+// Component 702: Classic Grouped Weapon Proficiencies (9 weapon groups + 4 styles)
+// Supports BG:EE, SoD, BG2:EE, EET, and IWD:EE (pure WeiDU, We Overwrite).
+//
+// Group anchor IDs (STATS.IDS / WEAPPROF.2DA / ITM +0x31):
+//   90 = Large Swords   (89 Bastard Sword, 90 Long Sword, 93 Two-Handed Sword)
+//   95 = Curved Blades  (94 Katana, 95 Scimitar/Wakizashi/Ninjato)
+//   91 = Small Swords   (91 Short Sword, 96 Dagger)
+//  101 = Blunt Weapons  (97 War Hammer, 101 Mace, 102 Quarterstaff, 115 Club)
+//  100 = Spiked Weapons (100 Flail/Morning Star)
+//   92 = Axes           (92 Axe)
+//   98 = Polearms       (98 Spear, 99 Halberd)
+//  104 = Bows           (104 Longbow, 105 Shortbow)
+//  107 = Missile Weapons (103 Crossbow, 106 Dart, 107 Sling)
+// Unchanged fighting styles: 111..114. Never touches 108..110 or 116..134.
+
+OUTER_SET $cbm_gp_map(~89~)  = 90
+OUTER_SET $cbm_gp_map(~90~)  = 90
+OUTER_SET $cbm_gp_map(~93~)  = 90
+OUTER_SET $cbm_gp_map(~94~)  = 95
+OUTER_SET $cbm_gp_map(~95~)  = 95
+OUTER_SET $cbm_gp_map(~91~)  = 91
+OUTER_SET $cbm_gp_map(~96~)  = 91
+OUTER_SET $cbm_gp_map(~97~)  = 101
+OUTER_SET $cbm_gp_map(~101~) = 101
+OUTER_SET $cbm_gp_map(~102~) = 101
+OUTER_SET $cbm_gp_map(~115~) = 101
+OUTER_SET $cbm_gp_map(~100~) = 100
+OUTER_SET $cbm_gp_map(~92~)  = 92
+OUTER_SET $cbm_gp_map(~98~)  = 98
+OUTER_SET $cbm_gp_map(~99~)  = 98
+OUTER_SET $cbm_gp_map(~104~) = 104
+OUTER_SET $cbm_gp_map(~105~) = 104
+OUTER_SET $cbm_gp_map(~103~) = 107
+OUTER_SET $cbm_gp_map(~106~) = 107
+OUTER_SET $cbm_gp_map(~107~) = 107
+
+ACTION_DEFINE_ARRAY cbm_gp_retired BEGIN
+  89 93 94 96 97 99 102 103 105 106 115
+END
+
+ACTION_DEFINE_ARRAY cbm_gp_anchors BEGIN
+  90 95 91 101 100 92 98 104 107
+END
+
+ACTION_DEFINE_ARRAY cbm_gp_all_slots BEGIN
+  90 95 91 101 100 92 98 104 107 111 112 113 114
+END
+
+OUTER_SPRINT $cbm_gp_label(~90~)  ~LARGE_SWORDS~
+OUTER_SPRINT $cbm_gp_label(~95~)  ~CURVED_BLADES~
+OUTER_SPRINT $cbm_gp_label(~91~)  ~SMALL_SWORDS~
+OUTER_SPRINT $cbm_gp_label(~101~) ~BLUNT_WEAPONS~
+OUTER_SPRINT $cbm_gp_label(~100~) ~SPIKED_WEAPONS~
+OUTER_SPRINT $cbm_gp_label(~92~)  ~AXES~
+OUTER_SPRINT $cbm_gp_label(~98~)  ~POLEARMS~
+OUTER_SPRINT $cbm_gp_label(~104~) ~BOWS~
+OUTER_SPRINT $cbm_gp_label(~107~) ~MISSILE_WEAPONS~
+
+OUTER_SPRINT $cbm_gp_stats_sym(~90~)  ~PROFICIENCYLARGESWORDS~
+OUTER_SPRINT $cbm_gp_stats_sym(~95~)  ~PROFICIENCYCURVEDBLADES~
+OUTER_SPRINT $cbm_gp_stats_sym(~91~)  ~PROFICIENCYSMALLSWORDS~
+OUTER_SPRINT $cbm_gp_stats_sym(~101~) ~PROFICIENCYBLUNTWEAPONS~
+OUTER_SPRINT $cbm_gp_stats_sym(~100~) ~PROFICIENCYSPIKEDWEAPONS~
+OUTER_SPRINT $cbm_gp_stats_sym(~92~)  ~PROFICIENCYAXE~
+OUTER_SPRINT $cbm_gp_stats_sym(~98~)  ~PROFICIENCYPOLEARMS~
+OUTER_SPRINT $cbm_gp_stats_sym(~104~) ~PROFICIENCYBOWS~
+OUTER_SPRINT $cbm_gp_stats_sym(~107~) ~PROFICIENCYMISSILEWEAPONS~
+
+OUTER_SPRINT $cbm_gp_name(~90~)  @7021
+OUTER_SPRINT $cbm_gp_name(~95~)  @7022
+OUTER_SPRINT $cbm_gp_name(~91~)  @7023
+OUTER_SPRINT $cbm_gp_name(~101~) @7024
+OUTER_SPRINT $cbm_gp_name(~100~) @7025
+OUTER_SPRINT $cbm_gp_name(~92~)  @7026
+OUTER_SPRINT $cbm_gp_name(~98~)  @7027
+OUTER_SPRINT $cbm_gp_name(~104~) @7028
+OUTER_SPRINT $cbm_gp_name(~107~) @7029
+
+OUTER_SET $cbm_gp_name_ref(~90~)  = RESOLVE_STR_REF (@7021)
+OUTER_SET $cbm_gp_name_ref(~95~)  = RESOLVE_STR_REF (@7022)
+OUTER_SET $cbm_gp_name_ref(~91~)  = RESOLVE_STR_REF (@7023)
+OUTER_SET $cbm_gp_name_ref(~101~) = RESOLVE_STR_REF (@7024)
+OUTER_SET $cbm_gp_name_ref(~100~) = RESOLVE_STR_REF (@7025)
+OUTER_SET $cbm_gp_name_ref(~92~)  = RESOLVE_STR_REF (@7026)
+OUTER_SET $cbm_gp_name_ref(~98~)  = RESOLVE_STR_REF (@7027)
+OUTER_SET $cbm_gp_name_ref(~104~) = RESOLVE_STR_REF (@7028)
+OUTER_SET $cbm_gp_name_ref(~107~) = RESOLVE_STR_REF (@7029)
+
+OUTER_SET $cbm_gp_desc_ref(~90~)  = RESOLVE_STR_REF (@7031)
+OUTER_SET $cbm_gp_desc_ref(~95~)  = RESOLVE_STR_REF (@7032)
+OUTER_SET $cbm_gp_desc_ref(~91~)  = RESOLVE_STR_REF (@7033)
+OUTER_SET $cbm_gp_desc_ref(~101~) = RESOLVE_STR_REF (@7034)
+OUTER_SET $cbm_gp_desc_ref(~100~) = RESOLVE_STR_REF (@7035)
+OUTER_SET $cbm_gp_desc_ref(~92~)  = RESOLVE_STR_REF (@7036)
+OUTER_SET $cbm_gp_desc_ref(~98~)  = RESOLVE_STR_REF (@7037)
+OUTER_SET $cbm_gp_desc_ref(~104~) = RESOLVE_STR_REF (@7038)
+OUTER_SET $cbm_gp_desc_ref(~107~) = RESOLVE_STR_REF (@7039)
+
+ACTION_DEFINE_ASSOCIATIVE_ARRAY cbm_gp_text_map BEGIN
+  PROFICIENCYBASTARDSWORD             => 90
+  PROFICIENCYLONGSWORD                => 90
+  PROFICIENCYTWOHANDEDSWORD           => 90
+  PROFICIENCYKATANA                   => 95
+  PROFICIENCYSCIMITARWAKISASHININJATO => 95
+  PROFICIENCYSHORTSWORD               => 91
+  PROFICIENCYDAGGER                   => 91
+  PROFICIENCYWARHAMMER                => 101
+  PROFICIENCYMACE                     => 101
+  PROFICIENCYQUARTERSTAFF             => 101
+  PROFICIENCYCLUB                     => 101
+  EXTRAPROFICIENCY1                   => 101
+  PROFICIENCYFLAILMORNINGSTAR         => 100
+  PROFICIENCYAXE                      => 92
+  PROFICIENCYSPEAR                    => 98
+  PROFICIENCYHALBERD                  => 98
+  PROFICIENCYLONGBOW                  => 104
+  PROFICIENCYSHORTBOW                 => 104
+  PROFICIENCYCROSSBOW                 => 107
+  PROFICIENCYDART                     => 107
+  PROFICIENCYSLING                    => 107
+  UNUSEDPROF89                        => 90
+  UNUSEDPROF93                        => 90
+  UNUSEDPROF94                        => 95
+  UNUSEDPROF96                        => 91
+  UNUSEDPROF97                        => 101
+  UNUSEDPROF99                        => 98
+  UNUSEDPROF102                       => 101
+  UNUSEDPROF103                       => 107
+  UNUSEDPROF105                       => 104
+  UNUSEDPROF106                       => 107
+  UNUSEDPROF115                       => 101
+END
+
+// Helper: remap a single SPL/ITM 0x30-byte effect block's opcode 233 low word.
+DEFINE_PATCH_FUNCTION cbm_gp_remap_fx_v1
+  INT_VAR fx_at = 0
+BEGIN
+  PATCH_IF SHORT_AT fx_at = 233 BEGIN
+    READ_SHORT (fx_at + 0x08) p2_lo
+    PATCH_IF VARIABLE_IS_SET $cbm_gp_map(~%p2_lo%~) BEGIN
+      SET mapped = $cbm_gp_map(~%p2_lo%~)
+      PATCH_IF mapped != p2_lo BEGIN
+        WRITE_SHORT (fx_at + 0x08) mapped
+      END
+    END
+  END
+END
+
+// Helper: remap all opcode 233 records in a validated SPL or ITM buffer.
+DEFINE_PATCH_FUNCTION cbm_gp_remap_spl_itm_effects
+  INT_VAR effects_off = 0 cast_first = 0 cast_count = 0
+          headers_off = 0 header_count = 0 header_size = 40
+BEGIN
+  FOR (fi = 0; fi < cast_count; ++fi) BEGIN
+    LPF cbm_gp_remap_fx_v1 INT_VAR fx_at = (effects_off + (cast_first + fi) * 0x30) END
+  END
+  FOR (ai = 0; ai < header_count; ++ai) BEGIN
+    SET hdr = headers_off + ai * header_size
+    SET cnt = SHORT_AT (hdr + 0x1e)
+    SET idx = SHORT_AT (hdr + 0x20)
+    FOR (fi = 0; fi < cnt; ++fi) BEGIN
+      LPF cbm_gp_remap_fx_v1 INT_VAR fx_at = (effects_off + (idx + fi) * 0x30) END
+    END
+  END
+END
+
+// =====================================================================
+// 1. Patch all .ITM files (0x31 proficiency byte, descriptions, op233)
+// =====================================================================
+COPY_EXISTING_REGEXP GLOB ~^.+\.itm$~ ~override~
+  LPF cbmo_spell_layout RET cbmo_writable cbmo_headers cbmo_count cbmo_effects
+      cbmo_cast_first cbmo_cast_count cbmo_header_size END
+  PATCH_IF cbmo_writable BEGIN
+    READ_ASCII 0x00 sig (8)
+    PATCH_IF ~%sig%~ STRING_EQUAL ~ITM V1  ~ BEGIN
+      READ_BYTE 0x31 cur_prof
+      PATCH_IF VARIABLE_IS_SET $cbm_gp_map(~%cur_prof%~) BEGIN
+        SET new_prof = $cbm_gp_map(~%cur_prof%~)
+        PATCH_IF new_prof != cur_prof BEGIN
+          WRITE_BYTE 0x31 new_prof
+        END
+        SPRINT new_label $cbm_gp_name(~%new_prof%~)
+        PATCH_FOR_EACH desc_off IN 0x50 0x54 BEGIN
+          READ_SLONG desc_off desc_ref
+          PATCH_IF desc_ref >= 0 BEGIN
+            GET_STRREF desc_ref desc_txt
+            INNER_PATCH_SAVE new_txt ~%desc_txt%~ BEGIN
+              REPLACE_TEXTUALLY CASE_INSENSITIVE
+                ~^\([ %TAB%]*\(Proficiency\( Type\)?\|Fertigkeit\(styp\)?\|Waffenfertigkeit\|Art der Fertigkeit\)[ %TAB%]*:[ %TAB%]*\)[^\r\n]+~
+                ~\1%new_label%~
+            END
+            PATCH_IF NOT (~%new_txt%~ STRING_EQUAL ~%desc_txt%~) BEGIN
+              SAY_EVALUATED desc_off ~%new_txt%~
+            END
+          END
+        END
+      END
+      LPF cbm_gp_remap_spl_itm_effects
+        INT_VAR
+          effects_off = cbmo_effects
+          cast_first = cbmo_cast_first
+          cast_count = cbmo_cast_count
+          headers_off = cbmo_headers
+          header_count = cbmo_count
+          header_size = cbmo_header_size
+      END
+    END ELSE BEGIN
+      PATCH_PRINT ~CBM 702: %SOURCE_FILE% is not ITM V1; leaving alone.~
+    END
+  END ELSE BEGIN
+    PATCH_PRINT ~CBM 702: %SOURCE_FILE% is too damaged to write; leaving alone.~
+  END
+  BUT_ONLY
+
+// =====================================================================
+// 2. Patch WEAPPROF.2DA (9 groups on anchor rows, 0 on 11 retired rows)
+// =====================================================================
+ACTION_IF FILE_EXISTS_IN_GAME ~WEAPPROF.2DA~ BEGIN
+  COPY_EXISTING ~WEAPPROF.2DA~ ~override~
+    COUNT_2DA_COLS wp_cols
+    PATCH_IF wp_cols >= 5 BEGIN
+      READ_2DA_ENTRIES_NOW wp_rows wp_cols
+      // Map numeric row ID -> row index, and collect max caps per group.
+      CLEAR_ARRAY wp_id_to_row
+      FOR (r = 0; r < wp_rows; ++r) BEGIN
+        READ_2DA_ENTRY_FORMER wp_rows r 1 rid
+        PATCH_IF IS_AN_INT ~%rid%~ BEGIN
+          SET $wp_id_to_row(~%rid%~) = r
+        END
+      END
+
+      FOR (c = 4; c < wp_cols; ++c) BEGIN
+        PATCH_FOR_EACH anc IN 90 95 91 101 100 92 98 104 107 BEGIN
+          SET $grp_max(~%anc%~) = 0
+        END
+        FOR (r = 0; r < wp_rows; ++r) BEGIN
+          READ_2DA_ENTRY_FORMER wp_rows r 1 rid
+          PATCH_IF IS_AN_INT ~%rid%~ AND VARIABLE_IS_SET $cbm_gp_map(~%rid%~) BEGIN
+            SET target = $cbm_gp_map(~%rid%~)
+            READ_2DA_ENTRY_FORMER wp_rows r c val
+            PATCH_IF IS_AN_INT ~%val%~ BEGIN
+              SET prev = $grp_max(~%target%~)
+              PATCH_IF val > prev BEGIN
+                SET $grp_max(~%target%~) = val
+              END
+            END
+          END
+        END
+        FOR (r = 0; r < wp_rows; ++r) BEGIN
+          READ_2DA_ENTRY_FORMER wp_rows r 1 rid
+          PATCH_IF IS_AN_INT ~%rid%~ AND VARIABLE_IS_SET $cbm_gp_map(~%rid%~) BEGIN
+            SET target = $cbm_gp_map(~%rid%~)
+            PATCH_IF rid = target BEGIN
+              SET merged_val = $grp_max(~%target%~)
+              SET_2DA_ENTRY_LATER wp_out r c ~%merged_val%~
+            END ELSE BEGIN
+              SET_2DA_ENTRY_LATER wp_out r c ~0~
+            END
+          END
+        END
+      END
+
+      FOR (r = 0; r < wp_rows; ++r) BEGIN
+        READ_2DA_ENTRY_FORMER wp_rows r 1 rid
+        PATCH_IF IS_AN_INT ~%rid%~ AND VARIABLE_IS_SET $cbm_gp_map(~%rid%~) BEGIN
+          SET target = $cbm_gp_map(~%rid%~)
+          PATCH_IF rid = target BEGIN
+            SPRINT g_lbl $cbm_gp_label(~%target%~)
+            SET g_nref = $cbm_gp_name_ref(~%target%~)
+            SET g_dref = $cbm_gp_desc_ref(~%target%~)
+            SET_2DA_ENTRY_LATER wp_out r 0 ~%g_lbl%~
+            SET_2DA_ENTRY_LATER wp_out r 2 ~%g_nref%~
+            SET_2DA_ENTRY_LATER wp_out r 3 ~%g_dref%~
+          END ELSE BEGIN
+            SET_2DA_ENTRY_LATER wp_out r 0 ~UNUSED_%rid%~
+            SET_2DA_ENTRY_LATER wp_out r 2 ~4294967296~
+            SET_2DA_ENTRY_LATER wp_out r 3 ~4294967296~
+          END
+        END
+      END
+      SET_2DA_ENTRIES_NOW wp_out wp_cols
+      PRETTY_PRINT_2DA
+    END ELSE BEGIN
+      PATCH_PRINT ~CBM 702: WEAPPROF.2DA has fewer than 5 columns; leaving alone.~
+    END
+  BUT_ONLY
+END ELSE BEGIN
+  PRINT ~CBM 702: WEAPPROF.2DA is absent.~
+END
+
+// =====================================================================
+// 3. Patch RACETHAC.2DA if present (absent in base IWD:EE)
+// =====================================================================
+ACTION_IF FILE_EXISTS_IN_GAME ~RACETHAC.2DA~ BEGIN
+  COPY_EXISTING ~RACETHAC.2DA~ ~override~
+    COUNT_2DA_COLS rt_cols
+    PATCH_IF rt_cols >= 3 BEGIN
+      READ_2DA_ENTRIES_NOW rt_rows rt_cols
+      FOR (c = 2; c < rt_cols; ++c) BEGIN
+        PATCH_FOR_EACH anc IN 90 95 91 101 100 92 98 104 107 BEGIN
+          SET $rt_max(~%anc%~) = 0
+        END
+        FOR (r = 0; r < rt_rows; ++r) BEGIN
+          READ_2DA_ENTRY_FORMER rt_rows r 0 rid
+          PATCH_IF IS_AN_INT ~%rid%~ AND VARIABLE_IS_SET $cbm_gp_map(~%rid%~) BEGIN
+            SET target = $cbm_gp_map(~%rid%~)
+            READ_2DA_ENTRY_FORMER rt_rows r c val
+            PATCH_IF IS_AN_INT ~%val%~ BEGIN
+              SET prev = $rt_max(~%target%~)
+              PATCH_IF val > prev BEGIN
+                SET $rt_max(~%target%~) = val
+              END
+            END
+          END
+        END
+        FOR (r = 0; r < rt_rows; ++r) BEGIN
+          READ_2DA_ENTRY_FORMER rt_rows r 0 rid
+          PATCH_IF IS_AN_INT ~%rid%~ AND VARIABLE_IS_SET $cbm_gp_map(~%rid%~) BEGIN
+            SET target = $cbm_gp_map(~%rid%~)
+            PATCH_IF rid = target BEGIN
+              SET merged_val = $rt_max(~%target%~)
+              SET_2DA_ENTRY_LATER rt_out r c ~%merged_val%~
+            END ELSE BEGIN
+              SET_2DA_ENTRY_LATER rt_out r c ~0~
+            END
+          END
+        END
+      END
+      FOR (r = 0; r < rt_rows; ++r) BEGIN
+        READ_2DA_ENTRY_FORMER rt_rows r 0 rid
+        PATCH_IF IS_AN_INT ~%rid%~ AND VARIABLE_IS_SET $cbm_gp_map(~%rid%~) BEGIN
+          SET target = $cbm_gp_map(~%rid%~)
+          PATCH_IF rid = target BEGIN
+            SPRINT g_lbl $cbm_gp_label(~%target%~)
+            SET_2DA_ENTRY_LATER rt_out r 1 ~%g_lbl%~
+          END ELSE BEGIN
+            SET_2DA_ENTRY_LATER rt_out r 1 ~UNUSED_%rid%~
+          END
+        END
+      END
+      SET_2DA_ENTRIES_NOW rt_out rt_cols
+      PRETTY_PRINT_2DA
+    END
+  BUT_ONLY
+END ELSE BEGIN
+  PRINT ~CBM 702: RACETHAC.2DA is absent; skipping.~
+END
+
+// =====================================================================
+// 4. Patch CBKWPN.2DA if chriz-bg-kits is installed (PROF rows -> groups)
+// =====================================================================
+ACTION_IF FILE_EXISTS_IN_GAME ~CBKWPN.2DA~ BEGIN
+  COPY_EXISTING ~CBKWPN.2DA~ ~override~
+    COUNT_2DA_COLS cw_cols
+    PATCH_IF cw_cols = 6 BEGIN
+      READ_2DA_ENTRIES_NOW cw_rows 6
+      SPRINT rebuilt ~2DA V1.0%WNL%*%WNL%            CLASS KIT TARGET_TYPE TARGET_ID RULE%WNL%~
+      SPRINT seen_tuples ~ ~
+      SET cw_changed = 0
+      FOR (r = 0; r < cw_rows; ++r) BEGIN
+        READ_2DA_ENTRY_FORMER cw_rows r 0 c_key
+        READ_2DA_ENTRY_FORMER cw_rows r 1 c_cls
+        READ_2DA_ENTRY_FORMER cw_rows r 2 c_kit
+        READ_2DA_ENTRY_FORMER cw_rows r 3 c_ttype
+        READ_2DA_ENTRY_FORMER cw_rows r 4 c_tid
+        READ_2DA_ENTRY_FORMER cw_rows r 5 c_rule
+        SPRINT new_tid ~%c_tid%~
+        PATCH_IF (~%c_ttype%~ STRING_EQUAL_CASE ~PROF~) AND IS_AN_INT ~%c_tid%~ BEGIN
+          PATCH_IF VARIABLE_IS_SET $cbm_gp_map(~%c_tid%~) BEGIN
+            SET mapped_tid = $cbm_gp_map(~%c_tid%~)
+            SPRINT new_tid ~%mapped_tid%~
+            PATCH_IF mapped_tid != c_tid BEGIN
+              SET cw_changed = 1
+            END
+          END
+        END
+        SPRINT tuple ~#%c_cls%#%c_kit%#%c_ttype%#%new_tid%#%c_rule%#~
+        TO_UPPER tuple
+        SET seen_dup = 0
+        INNER_PATCH ~%seen_tuples%~ BEGIN
+          PATCH_IF INDEX_BUFFER (CASE_INSENSITIVE EXACT_MATCH ~%tuple%~) >= 0 BEGIN
+            SET seen_dup = 1
+          END
+        END
+        PATCH_IF seen_dup BEGIN
+          // Duplicate row created by merging two vanilla profs into one group.
+          SET cw_changed = 1
+        END ELSE BEGIN
+          SPRINT seen_tuples ~%seen_tuples%%tuple% ~
+          SPRINT rebuilt ~%rebuilt%%c_key% %c_cls% %c_kit% %c_ttype% %new_tid% %c_rule%%WNL%~
+        END
+      END
+      PATCH_IF cw_changed BEGIN
+        DELETE_BYTES 0 BUFFER_LENGTH
+        INSERT_BYTES 0 (STRING_LENGTH ~%rebuilt%~)
+        WRITE_ASCIIE 0 ~%rebuilt%~
+        PRETTY_PRINT_2DA
+      END
+    END
+  BUT_ONLY
+END
+
+// =====================================================================
+// 5. Patch .SPL and .EFF opcode 233 references
+// =====================================================================
+COPY_EXISTING_REGEXP GLOB ~^.+\.spl$~ ~override~
+  LPF cbmo_spell_layout RET cbmo_writable cbmo_headers cbmo_count cbmo_effects
+      cbmo_cast_first cbmo_cast_count cbmo_header_size END
+  PATCH_IF cbmo_writable BEGIN
+    READ_ASCII 0x00 sig (8)
+    PATCH_IF ~%sig%~ STRING_EQUAL ~SPL V1  ~ BEGIN
+      LPF cbm_gp_remap_spl_itm_effects
+        INT_VAR
+          effects_off = cbmo_effects
+          cast_first = cbmo_cast_first
+          cast_count = cbmo_cast_count
+          headers_off = cbmo_headers
+          header_count = cbmo_count
+          header_size = cbmo_header_size
+      END
+    END
+  END ELSE BEGIN
+    PATCH_PRINT ~CBM 702: %SOURCE_FILE% is too damaged to write; leaving alone.~
+  END
+  BUT_ONLY
+
+COPY_EXISTING_REGEXP GLOB ~^.+\.eff$~ ~override~
+  PATCH_IF BUFFER_LENGTH >= 0x110 BEGIN
+    READ_ASCII 0x00 sig (8)
+    PATCH_IF ~%sig%~ STRING_EQUAL ~EFF V2.0~ BEGIN
+      PATCH_IF LONG_AT 0x10 = 233 BEGIN
+        READ_SHORT 0x20 p2_lo
+        PATCH_IF VARIABLE_IS_SET $cbm_gp_map(~%p2_lo%~) BEGIN
+          SET mapped = $cbm_gp_map(~%p2_lo%~)
+          PATCH_IF mapped != p2_lo BEGIN
+            WRITE_SHORT 0x20 mapped
+          END
+        END
+      END
+    END
+  END
+  BUT_ONLY
+
+// =====================================================================
+// 6. Patch .BCS scripts (CheckStat/GT/LT referencing retired stats)
+//    Run BEFORE updating STATS.IDS so DECOMPILE resolves current names.
+// =====================================================================
+COPY_EXISTING_REGEXP GLOB ~^.+\.bcs$~ ~override~
+  LPF cbmo_bcs_writable RET cbmo_bcs_ok END
+  PATCH_IF cbmo_bcs_ok AND (INDEX_BUFFER (~1645[234]~) >= 0) BEGIN
+    DECOMPILE_AND_PATCH BEGIN
+      PHP_EACH cbm_gp_text_map AS old_sym => target_id BEGIN
+        REPLACE_TEXTUALLY CASE_SENSITIVE
+          ~\(CheckStat[GL]?T?([^,]+,[^,]+,[ %TAB%]*\)%old_sym%\([ %TAB%]*)\)~
+          ~\1%target_id%\2~
+      END
+      PATCH_FOR_EACH ret_id IN 89 93 94 96 97 99 102 103 105 106 115 BEGIN
+        SET target_id = $cbm_gp_map(~%ret_id%~)
+        REPLACE_TEXTUALLY CASE_SENSITIVE
+          ~\(CheckStat[GL]?T?([^,]+,[^,]+,[ %TAB%]*\)%ret_id%\([ %TAB%]*)\)~
+          ~\1%target_id%\2~
+      END
+    END
+  END
+  BUT_ONLY
+
+// =====================================================================
+// 7. Patch STATS.IDS (rewrite primary names + ensure aliases without dupes)
+// =====================================================================
+ACTION_IF FILE_EXISTS_IN_GAME ~STATS.IDS~ BEGIN
+  COPY_EXISTING ~STATS.IDS~ ~override~
+    PATCH_FOR_EACH ret_id IN 89 93 94 96 97 99 102 103 105 106 115 BEGIN
+      REPLACE_TEXTUALLY ~^[ %TAB%]*%ret_id%[ %TAB%]+.+$~ ~%ret_id% UNUSEDPROF%ret_id%~
+    END
+    PATCH_FOR_EACH anc IN 90 95 91 101 100 92 98 104 107 BEGIN
+      SPRINT sym $cbm_gp_stats_sym(~%anc%~)
+      REPLACE_TEXTUALLY ~^[ %TAB%]*%anc%[ %TAB%]+.+$~ ~%anc% %sym%~
+    END
+    // Ensure old PROFICIENCY* symbols resolve to the new group IDs without duplicating lines.
+    PHP_EACH cbm_gp_text_map AS old_sym => target_id BEGIN
+      PATCH_IF NOT ((~%old_sym%~ STRING_MATCHES_REGEXP ~^UNUSEDPROF~) = 0) BEGIN
+        PATCH_IF INDEX_BUFFER (~^[ %TAB%]*%target_id%[ %TAB%]+%old_sym%[ %TAB%%MNL%]*$~) < 0 BEGIN
+          SET eof = BUFFER_LENGTH
+          SPRINT add_line ~%WNL%%target_id% %old_sym%~
+          INSERT_BYTES eof (STRING_LENGTH ~%add_line%~)
+          WRITE_ASCIIE eof ~%add_line%~
+        END
+      END
+    END
+  BUT_ONLY
+END
+
+// =====================================================================
+// 8. Patch .CRE files & reallocate joinable companion proficiencies
+// =====================================================================
+
+// Helper: parse 2DA header columns (token -> 1-based data column index).
+DEFINE_PATCH_FUNCTION cbm_gp_read_header_cols
+  RET_ARRAY hdr_col
+BEGIN
+  SET hdr_line = 0
+  REPLACE_EVALUATE ~\([^%LNL%%MNL%]+\)~ BEGIN
+    INNER_PATCH ~%MATCH1%~ BEGIN
+      REPLACE_TEXTUALLY ~//.*~ ~~
+      COUNT_2DA_COLS w
+      PATCH_IF w > 0 BEGIN
+        PATCH_IF hdr_line = 2 BEGIN
+          FOR (ci = 0; ci < w; ++ci) BEGIN
+            READ_2DA_ENTRY 0 ci 1 tok
+            TO_UPPER tok
+            PATCH_IF NOT VARIABLE_IS_SET $hdr_col(~%tok%~) BEGIN
+              SET $hdr_col(~%tok%~) = ci + 1
+            END
+          END
+        END
+        SET hdr_line += 1
+      END
+    END
+  END ~%MATCH1%~
+END
+
+// Collect all joinable companion Death Variables from PDIALOG and CAMPAIGN tables.
+ACTION_CLEAR_ARRAY cbm_gp_pdialog_tables
+OUTER_SPRINT $cbm_gp_pdialog_tables(~PDIALOG~) ~1~
+ACTION_IF FILE_EXISTS_IN_GAME ~CAMPAIGN.2DA~ BEGIN
+  COPY_EXISTING - ~CAMPAIGN.2DA~ ~override~
+    CLEAR_ARRAY camp_hdr
+    LPF cbm_gp_read_header_cols RET_ARRAY camp_hdr = hdr_col END
+    PATCH_IF VARIABLE_IS_SET $camp_hdr(~PDIALOG~) BEGIN
+      SET pd_col = $camp_hdr(~PDIALOG~)
+      COUNT_2DA_COLS camp_cols
+      PATCH_IF pd_col < camp_cols BEGIN
+        READ_2DA_ENTRIES_NOW camp_rows camp_cols
+        FOR (r = 0; r < camp_rows; ++r) BEGIN
+          READ_2DA_ENTRY_FORMER camp_rows r pd_col tbl_name
+          TO_UPPER tbl_name
+          PATCH_IF NOT (~%tbl_name%~ STRING_EQUAL ~*~) AND NOT (~%tbl_name%~ STRING_EQUAL ~~) BEGIN
+            SET $cbm_gp_pdialog_tables(~%tbl_name%~) = 1
+          END
+        END
+      END
+    END
+END
+
+ACTION_CLEAR_ARRAY cbm_gp_joinable
+ACTION_PHP_EACH cbm_gp_pdialog_tables AS pd_tbl => _unused BEGIN
+  ACTION_IF FILE_EXISTS_IN_GAME ~%pd_tbl%.2DA~ BEGIN
+    COPY_EXISTING - ~%pd_tbl%.2DA~ ~override~
+      SET pd_line = 0
+      REPLACE_EVALUATE ~\([^%LNL%%MNL%]+\)~ BEGIN
+        INNER_PATCH ~%MATCH1%~ BEGIN
+          REPLACE_TEXTUALLY ~//.*~ ~~
+          COUNT_2DA_COLS w
+          PATCH_IF w > 0 BEGIN
+            PATCH_IF pd_line > 2 BEGIN
+              READ_2DA_ENTRY 0 0 1 dv_tok
+              TO_UPPER dv_tok
+              PATCH_IF NOT (~%dv_tok%~ STRING_EQUAL ~*~) AND NOT (~%dv_tok%~ STRING_EQUAL ~~) BEGIN
+                SET $cbm_gp_joinable(~%dv_tok%~) = 1
+              END
+            END
+            SET pd_line += 1
+          END
+        END
+      END ~%MATCH1%~
+  END
+END
+
+// Load updated WEAPPROF caps by column header name.
+ACTION_CLEAR_ARRAY cbm_gp_wp_cols
+ACTION_CLEAR_ARRAY cbm_gp_wp_caps
+ACTION_CLEAR_ARRAY cbm_gp_wp_idx_to_hdr
+ACTION_IF FILE_EXISTS_IN_GAME ~WEAPPROF.2DA~ BEGIN
+  COPY_EXISTING - ~WEAPPROF.2DA~ ~override~
+    LPF cbm_gp_read_header_cols RET_ARRAY wp_hdr = hdr_col END
+    PHP_EACH wp_hdr AS hname => dcol BEGIN
+      SET $cbm_gp_wp_cols(~%hname%~) = dcol
+      SPRINT $cbm_gp_wp_idx_to_hdr(~%dcol%~) ~%hname%~
+    END
+    COUNT_2DA_COLS wp_cols
+    READ_2DA_ENTRIES_NOW wp_rows wp_cols
+    FOR (r = 0; r < wp_rows; ++r) BEGIN
+      READ_2DA_ENTRY_FORMER wp_rows r 1 rid
+      PATCH_IF IS_AN_INT ~%rid%~ BEGIN
+        PATCH_IF VARIABLE_IS_SET $cbm_gp_map(~%rid%~) OR ((rid >= 111) AND (rid <= 114)) BEGIN
+          FOR (c = 4; c < wp_cols; ++c) BEGIN
+            READ_2DA_ENTRY_FORMER wp_rows r c cval
+            PATCH_IF IS_AN_INT ~%cval%~ BEGIN
+              SET $cbm_gp_wp_caps(~%c%~ ~%rid%~) = cval
+            END
+          END
+        END
+      END
+    END
+END
+
+// Load KITLIST (KITIDS -> CLASS, PROFICIENCY) and optional CBRKPKIT (multiclass kit redirect).
+ACTION_CLEAR_ARRAY cbm_gp_kit_class
+ACTION_CLEAR_ARRAY cbm_gp_kit_prof
+ACTION_IF FILE_EXISTS_IN_GAME ~KITLIST.2DA~ BEGIN
+  COPY_EXISTING - ~KITLIST.2DA~ ~override~
+    LPF cbm_gp_read_header_cols RET_ARRAY kl_hdr = hdr_col END
+    COUNT_2DA_COLS kl_cols
+    PATCH_IF VARIABLE_IS_SET $kl_hdr(~KITIDS~)
+         AND VARIABLE_IS_SET $kl_hdr(~CLASS~)
+         AND VARIABLE_IS_SET $kl_hdr(~PROFICIENCY~) BEGIN
+      SET k_ids_col = $kl_hdr(~KITIDS~)
+      SET k_cls_col = $kl_hdr(~CLASS~)
+      SET k_prf_col = $kl_hdr(~PROFICIENCY~)
+      READ_2DA_ENTRIES_NOW kl_rows kl_cols
+      FOR (r = 0; r < kl_rows; ++r) BEGIN
+        READ_2DA_ENTRY_FORMER kl_rows r k_ids_col k_ids_tok
+        READ_2DA_ENTRY_FORMER kl_rows r k_cls_col k_cls_tok
+        READ_2DA_ENTRY_FORMER kl_rows r k_prf_col k_prf_tok
+        PATCH_IF IS_AN_INT ~%k_ids_tok%~ AND IS_AN_INT ~%k_cls_tok%~ AND IS_AN_INT ~%k_prf_tok%~ BEGIN
+          SET k_ids_num = k_ids_tok
+          SET $cbm_gp_kit_class(~%k_ids_num%~) = k_cls_tok
+          // KITLIST PROFICIENCY is 0-based header token index (label col excluded) -> data col = prof + 1.
+          SET $cbm_gp_kit_prof(~%k_ids_num%~) = k_prf_tok + 1
+        END
+      END
+    END
+END
+
+ACTION_CLEAR_ARRAY cbm_gp_mc_kit_redirect
+ACTION_IF FILE_EXISTS_IN_GAME ~CBRKPKIT.2DA~ BEGIN
+  COPY_EXISTING - ~CBRKPKIT.2DA~ ~override~
+    COUNT_2DA_COLS rk_cols
+    PATCH_IF rk_cols >= 3 BEGIN
+      READ_2DA_ENTRIES_NOW rk_rows rk_cols
+      FOR (r = 0; r < rk_rows; ++r) BEGIN
+        READ_2DA_ENTRY_FORMER rk_rows r 1 rk_cls
+        READ_2DA_ENTRY_FORMER rk_rows r 2 rk_kit
+        PATCH_IF IS_AN_INT ~%rk_cls%~ AND IS_AN_INT ~%rk_kit%~ BEGIN
+          SET rk_cls_n = rk_cls
+          SET rk_kit_n = rk_kit
+          SET $cbm_gp_mc_kit_redirect(~%rk_cls_n%~ ~%rk_kit_n%~) = 1
+        END
+      END
+    END
+END
+
+// Curated priority preferences for BG1/SoD/BG2/EET joinable companions (by uppercase DV).
+OUTER_SPRINT $cbm_gp_pref(~MINSC~)     ~90 111 101 104 92 114~
+OUTER_SPRINT $cbm_gp_pref(~VALYGAR~)   ~95 114 98 104 90~
+OUTER_SPRINT $cbm_gp_pref(~KELDORN~)   ~90 111 107 101 112~
+OUTER_SPRINT $cbm_gp_pref(~KORGAN~)    ~92 114 101 112 90~
+OUTER_SPRINT $cbm_gp_pref(~MAZZY~)     ~104 91 90 112 113~
+OUTER_SPRINT $cbm_gp_pref(~HAERDALIS~) ~91 114 90 95 107~
+OUTER_SPRINT $cbm_gp_pref(~ANOMEN~)    ~101 100 98 112 107~
+OUTER_SPRINT $cbm_gp_pref(~JAHEIRA~)   ~101 95 98 112 107~
+OUTER_SPRINT $cbm_gp_pref(~KHALID~)    ~90 104 112 92 101~
+OUTER_SPRINT $cbm_gp_pref(~SHARTEEL~)  ~90 91 114 92 107~
+OUTER_SPRINT $cbm_gp_pref(~AJANTIS~)   ~90 112 111 104 101~
+OUTER_SPRINT $cbm_gp_pref(~KIVAN~)     ~104 98 90 111 114~
+OUTER_SPRINT $cbm_gp_pref(~CORAN~)     ~104 90 91 113 114~
+OUTER_SPRINT $cbm_gp_pref(~IMOEN~)     ~104 91 107 101 113~
+OUTER_SPRINT $cbm_gp_pref(~IMOEN2~)    ~104 91 107 101 113~
+OUTER_SPRINT $cbm_gp_pref(~SAFANA~)    ~91 107 95 113 114~
+OUTER_SPRINT $cbm_gp_pref(~ALORA~)     ~91 107 104 113~
+OUTER_SPRINT $cbm_gp_pref(~MONTARON~)  ~91 107 104 114 113~
+OUTER_SPRINT $cbm_gp_pref(~YOSHIMO~)   ~95 104 91 113 114~
+OUTER_SPRINT $cbm_gp_pref(~HEXXAT~)    ~91 95 107 114 113~
+OUTER_SPRINT $cbm_gp_pref(~NALIA~)     ~104 91 101 107~
+OUTER_SPRINT $cbm_gp_pref(~DORN~)      ~90 111 98 107 92~
+OUTER_SPRINT $cbm_gp_pref(~RASAAD~)    ~95 91 107 113~
+OUTER_SPRINT $cbm_gp_pref(~YESLICK~)   ~92 101 100 112 107~
+OUTER_SPRINT $cbm_gp_pref(~BRANWEN~)   ~101 100 92 112 107~
+OUTER_SPRINT $cbm_gp_pref(~VICONIA~)   ~101 100 107 91 112~
+OUTER_SPRINT $cbm_gp_pref(~XAN~)       ~90 91 107 101 113~
+OUTER_SPRINT $cbm_gp_pref(~GARRICK~)   ~107 90 91 104 113~
+OUTER_SPRINT $cbm_gp_pref(~ELDOTH~)    ~104 91 107 90 113~
+OUTER_SPRINT $cbm_gp_pref(~C0SIRENE~)  ~90 111 98 101 107~
+OUTER_SPRINT $cbm_gp_pref(~E3FADE~)    ~91 114 104 107~
+OUTER_SPRINT $cbm_gp_pref(~K#SARAH~)   ~104 90 114 91~
+OUTER_SPRINT $cbm_gp_pref(~C0AURA~)    ~107 91 104 101 113~
+
+// Helper: resolve WEAPPROF data column for a numeric class ID.
+DEFINE_PATCH_FUNCTION cbm_gp_class_wp_col
+  INT_VAR class_id = 0
+  RET col_idx
+BEGIN
+  SET col_idx = 0 - 1
+  LOOKUP_IDS_SYMBOL_OF_INT cls_sym ~class~ class_id
+  TO_UPPER cls_sym
+  PATCH_IF VARIABLE_IS_SET $cbm_gp_wp_cols(~%cls_sym%~) BEGIN
+    SET col_idx = $cbm_gp_wp_cols(~%cls_sym%~)
+  END ELSE PATCH_IF class_id = 19 AND VARIABLE_IS_SET $cbm_gp_wp_cols(~MAGE~) BEGIN
+    // SORCERER uses the MAGE proficiency table.
+    SET col_idx = $cbm_gp_wp_cols(~MAGE~)
+  END
+END
+
+// Helper: resolve per-proficiency caps for the current CRE (respecting kits & dual-classes).
+DEFINE_PATCH_FUNCTION cbm_gp_resolve_cre_caps
+  RET_ARRAY cre_cap
+BEGIN
+  PATCH_FOR_EACH slot_id IN 90 95 91 101 100 92 98 104 107 111 112 113 114 BEGIN
+    SET $cre_cap(~%slot_id%~) = 0
+  END
+
+  READ_BYTE 0x273 cre_cls
+  READ_SHORT 0x010 dual_flags
+  READ_LONG 0x244 encoded_kit
+  SET kit_ids = ((encoded_kit BAND 0xffff) BLSL 16) BOR ((encoded_kit BLSR 16) BAND 0xffff)
+
+  SET prim_col = 0 - 1
+  SET sec_col  = 0 - 1
+
+  PATCH_IF (kit_ids = 0x40000000) AND (cre_cls = 2) AND VARIABLE_IS_SET $cbm_gp_wp_cols(~BARBARIAN~) BEGIN
+    SET prim_col = $cbm_gp_wp_cols(~BARBARIAN~)
+  END ELSE PATCH_IF (kit_ids = 0x80000000) AND (cre_cls = 1) AND VARIABLE_IS_SET $cbm_gp_wp_cols(~WILDMAGE~) BEGIN
+    SET prim_col = $cbm_gp_wp_cols(~WILDMAGE~)
+  END ELSE PATCH_IF VARIABLE_IS_SET $cbm_gp_kit_prof(~%kit_ids%~) BEGIN
+    SET k_cls = $cbm_gp_kit_class(~%kit_ids%~)
+    PATCH_IF (k_cls = cre_cls) OR VARIABLE_IS_SET $cbm_gp_mc_kit_redirect(~%cre_cls%~ ~%kit_ids%~) BEGIN
+      SET cand_col = $cbm_gp_kit_prof(~%kit_ids%~)
+      PATCH_IF VARIABLE_IS_SET $cbm_gp_wp_idx_to_hdr(~%cand_col%~) BEGIN
+        SET prim_col = cand_col
+      END
+    END
+  END
+
+  // Handle dual-classing: reactivated original class takes max(orig_col, active_col).
+  PATCH_IF (dual_flags BAND 0x01f8) != 0 BEGIN
+    SET orig_cls = 0
+    PATCH_IF (dual_flags BAND 0x0008) != 0 BEGIN SET orig_cls = 2 END
+    ELSE PATCH_IF (dual_flags BAND 0x0010) != 0 BEGIN SET orig_cls = 1 END
+    ELSE PATCH_IF (dual_flags BAND 0x0020) != 0 BEGIN SET orig_cls = 3 END
+    ELSE PATCH_IF (dual_flags BAND 0x0040) != 0 BEGIN SET orig_cls = 4 END
+    ELSE PATCH_IF (dual_flags BAND 0x0080) != 0 BEGIN SET orig_cls = 11 END
+    ELSE PATCH_IF (dual_flags BAND 0x0100) != 0 BEGIN SET orig_cls = 12 END
+
+    SET act_cls = cre_cls
+    SET orig_lvl = BYTE_AT 0x234
+    SET act_lvl  = BYTE_AT 0x235
+    // Determine active class & levels for standard dual pairs.
+    PATCH_IF cre_cls = 7 BEGIN
+      PATCH_IF orig_cls = 2 BEGIN SET act_cls = 1 SET orig_lvl = BYTE_AT 0x234 SET act_lvl = BYTE_AT 0x235 END
+      ELSE BEGIN SET act_cls = 2 SET orig_lvl = BYTE_AT 0x235 SET act_lvl = BYTE_AT 0x234 END
+    END ELSE PATCH_IF cre_cls = 8 BEGIN
+      PATCH_IF orig_cls = 2 BEGIN SET act_cls = 3 SET orig_lvl = BYTE_AT 0x234 SET act_lvl = BYTE_AT 0x235 END
+      ELSE BEGIN SET act_cls = 2 SET orig_lvl = BYTE_AT 0x235 SET act_lvl = BYTE_AT 0x234 END
+    END ELSE PATCH_IF cre_cls = 9 BEGIN
+      PATCH_IF orig_cls = 2 BEGIN SET act_cls = 4 SET orig_lvl = BYTE_AT 0x234 SET act_lvl = BYTE_AT 0x235 END
+      ELSE BEGIN SET act_cls = 2 SET orig_lvl = BYTE_AT 0x235 SET act_lvl = BYTE_AT 0x234 END
+    END ELSE PATCH_IF cre_cls = 13 BEGIN
+      PATCH_IF orig_cls = 1 BEGIN SET act_cls = 4 SET orig_lvl = BYTE_AT 0x234 SET act_lvl = BYTE_AT 0x235 END
+      ELSE BEGIN SET act_cls = 1 SET orig_lvl = BYTE_AT 0x235 SET act_lvl = BYTE_AT 0x234 END
+    END ELSE PATCH_IF cre_cls = 14 BEGIN
+      PATCH_IF orig_cls = 3 BEGIN SET act_cls = 1 SET orig_lvl = BYTE_AT 0x234 SET act_lvl = BYTE_AT 0x235 END
+      ELSE BEGIN SET act_cls = 3 SET orig_lvl = BYTE_AT 0x235 SET act_lvl = BYTE_AT 0x234 END
+    END ELSE PATCH_IF cre_cls = 15 BEGIN
+      PATCH_IF orig_cls = 3 BEGIN SET act_cls = 4 SET orig_lvl = BYTE_AT 0x234 SET act_lvl = BYTE_AT 0x235 END
+      ELSE BEGIN SET act_cls = 3 SET orig_lvl = BYTE_AT 0x235 SET act_lvl = BYTE_AT 0x234 END
+    END ELSE PATCH_IF cre_cls = 16 BEGIN
+      PATCH_IF orig_cls = 2 BEGIN SET act_cls = 11 SET orig_lvl = BYTE_AT 0x234 SET act_lvl = BYTE_AT 0x235 END
+      ELSE BEGIN SET act_cls = 2 SET orig_lvl = BYTE_AT 0x235 SET act_lvl = BYTE_AT 0x234 END
+    END ELSE PATCH_IF cre_cls = 18 BEGIN
+      PATCH_IF orig_cls = 3 BEGIN SET act_cls = 12 SET orig_lvl = BYTE_AT 0x234 SET act_lvl = BYTE_AT 0x235 END
+      ELSE BEGIN SET act_cls = 3 SET orig_lvl = BYTE_AT 0x235 SET act_lvl = BYTE_AT 0x234 END
+    END
+
+    PATCH_IF prim_col < 0 BEGIN
+      LPF cbm_gp_class_wp_col INT_VAR class_id = act_cls RET prim_col = col_idx END
+    END
+    PATCH_IF (act_lvl > orig_lvl) AND (orig_cls > 0) BEGIN
+      LPF cbm_gp_class_wp_col INT_VAR class_id = orig_cls RET sec_col = col_idx END
+    END
+  END
+
+  PATCH_IF prim_col < 0 BEGIN
+    LPF cbm_gp_class_wp_col INT_VAR class_id = cre_cls RET prim_col = col_idx END
+  END
+
+  PATCH_FOR_EACH slot_id IN 90 95 91 101 100 92 98 104 107 111 112 113 114 BEGIN
+    SET v1 = 0
+    SET v2 = 0
+    PATCH_IF prim_col >= 4 AND VARIABLE_IS_SET $cbm_gp_wp_caps(~%prim_col%~ ~%slot_id%~) BEGIN
+      SET v1 = $cbm_gp_wp_caps(~%prim_col%~ ~%slot_id%~)
+    END
+    PATCH_IF sec_col >= 4 AND VARIABLE_IS_SET $cbm_gp_wp_caps(~%sec_col%~ ~%slot_id%~) BEGIN
+      SET v2 = $cbm_gp_wp_caps(~%sec_col%~ ~%slot_id%~)
+    END
+    SET $cre_cap(~%slot_id%~) = v1 > v2 ? v1 : v2
+  END
+END
+
+// Helper: delete one embedded CRE effect at index idx (relocating pointers >= end of effects).
+DEFINE_PATCH_FUNCTION cbm_gp_delete_cre_fx
+  INT_VAR idx = 0 fx_ver = 0
+BEGIN
+  READ_LONG 0x2c4 fx_off
+  READ_LONG 0x2c8 fx_cnt
+  SET stride = fx_ver = 1 ? 0x108 : 0x30
+  SET del_at = fx_off + idx * stride
+  SET fx_end = fx_off + fx_cnt * stride
+  DELETE_BYTES del_at stride
+  WRITE_LONG 0x2c8 (fx_cnt - 1)
+  PATCH_FOR_EACH ptr IN 0x2a0 0x2a8 0x2b0 0x2b8 0x2bc BEGIN
+    PATCH_IF (ptr = 0x2b8 OR LONG_AT (ptr + 4) > 0) AND LONG_AT ptr >= fx_end BEGIN
+      WRITE_LONG ptr (LONG_AT ptr - stride)
+    END
+  END
+END
+
+// Helper: write a set-mode op233 record into an existing CRE effect slot.
+DEFINE_PATCH_FUNCTION cbm_gp_write_cre_fx
+  INT_VAR idx = 0 fx_ver = 0 stat_id = 0 pips = 0
+BEGIN
+  READ_LONG 0x2c4 fx_off
+  SET stride = fx_ver = 1 ? 0x108 : 0x30
+  SET at = fx_off + idx * stride
+  PATCH_IF fx_ver = 1 BEGIN
+    WRITE_LONG (at + 0x08) 233
+    WRITE_LONG (at + 0x0c) 1
+    WRITE_LONG (at + 0x10) 0
+    WRITE_LONG (at + 0x14) pips
+    WRITE_SHORT (at + 0x18) stat_id
+    WRITE_SHORT (at + 0x1a) 0
+    WRITE_LONG (at + 0x1c) 9
+    WRITE_SHORT (at + 0x24) 100
+    WRITE_SHORT (at + 0x26) 0
+    WRITE_LONG (at + 0x28) 0
+  END ELSE BEGIN
+    WRITE_SHORT (at + 0x00) 233
+    WRITE_BYTE  (at + 0x02) 1
+    WRITE_BYTE  (at + 0x03) 0
+    WRITE_LONG  (at + 0x04) pips
+    WRITE_SHORT (at + 0x08) stat_id
+    WRITE_SHORT (at + 0x0a) 0
+    WRITE_BYTE  (at + 0x0c) 9
+    WRITE_LONG  (at + 0x0e) 0
+    WRITE_BYTE  (at + 0x12) 100
+    WRITE_BYTE  (at + 0x13) 0
+  END
+END
+
+// Helper: append a fresh set-mode op233 record to the CRE effects block.
+DEFINE_PATCH_FUNCTION cbm_gp_append_cre_fx
+  INT_VAR fx_ver = 0 stat_id = 0 pips = 0
+BEGIN
+  READ_LONG 0x2c4 fx_off
+  READ_LONG 0x2c8 fx_cnt
+  SET stride = fx_ver = 1 ? 0x108 : 0x30
+  PATCH_IF (fx_cnt = 0) AND (fx_off < 0x2d4 OR fx_off > BUFFER_LENGTH) BEGIN
+    SET fx_off = BUFFER_LENGTH
+    WRITE_LONG 0x2c4 fx_off
+  END
+  SET ins_at = fx_off + fx_cnt * stride
+  INSERT_BYTES ins_at stride
+  PATCH_IF fx_ver = 1 BEGIN
+    WRITE_LONG (ins_at + 0x78) (0 - 1)
+    WRITE_LONG (ins_at + 0x7c) (0 - 1)
+    WRITE_LONG (ins_at + 0x80) (0 - 1)
+    WRITE_LONG (ins_at + 0x84) (0 - 1)
+    WRITE_LONG (ins_at + 0x9c) (0 - 1)
+  END
+  WRITE_LONG 0x2c8 (fx_cnt + 1)
+  PATCH_FOR_EACH ptr IN 0x2a0 0x2a8 0x2b0 0x2b8 0x2bc BEGIN
+    PATCH_IF (ptr = 0x2b8 OR LONG_AT (ptr + 4) > 0) AND LONG_AT ptr >= ins_at BEGIN
+      WRITE_LONG ptr (LONG_AT ptr + stride)
+    END
+  END
+  LPF cbm_gp_write_cre_fx INT_VAR idx = fx_cnt fx_ver = fx_ver stat_id = stat_id pips = pips END
+END
+
+// Helper macro: allocate up to cap[alloc_slot] from free_pips in caller scope.
+DEFINE_PATCH_MACRO cbm_gp_try_allocate
+BEGIN
+  PATCH_IF free_pips > 0 BEGIN
+    SET cur_v = $cur(~%alloc_slot%~)
+    SET cap_v = $cre_cap(~%alloc_slot%~)
+    PATCH_IF cap_v > cur_v BEGIN
+      SET room = cap_v - cur_v
+      SET add = free_pips < room ? free_pips : room
+      SET $cur(~%alloc_slot%~) = cur_v + add
+      SET free_pips -= add
+    END
+  END
+END
+
+// Cache of item metadata for carried-weapon inspection during CRE reallocation.
+ACTION_CLEAR_ARRAY cbm_gp_itm_prof
+ACTION_CLEAR_ARRAY cbm_gp_itm_cat
+ACTION_CLEAR_ARRAY cbm_gp_itm_2h
+
+COPY_EXISTING_REGEXP GLOB ~^.+\.cre$~ ~override~
+  LPF cbmo_cre_writable RET cbmo_writable END
+  PATCH_IF cbmo_writable BEGIN
+    READ_BYTE 0x33 fx_ver
+    READ_LONG 0x2c4 fx_off
+    READ_LONG 0x2c8 fx_cnt
+    SET stride = fx_ver = 1 ? 0x108 : 0x30
+
+    READ_ASCII 0x280 cre_dv (32) NULL
+    INNER_PATCH_SAVE cre_dv ~%cre_dv%~ BEGIN
+      REPLACE_TEXTUALLY ~^[ %TAB%]+~ ~~
+      REPLACE_TEXTUALLY ~[ %TAB%]+$~ ~~
+    END
+    TO_UPPER cre_dv
+    SET is_joinable = VARIABLE_IS_SET $cbm_gp_joinable(~%cre_dv%~)
+
+    // Inspect existing op233 effects.
+    SET has_set_retired_or_dup = 0
+    PATCH_FOR_EACH slot_id IN 90 95 91 101 100 92 98 104 107 111 112 113 114 BEGIN
+      SET $raw_sum(~%slot_id%~) = 0
+      SET $raw_max(~%slot_id%~) = 0
+      SET $raw_cnt(~%slot_id%~) = 0
+      SET $cur(~%slot_id%~) = 0
+    END
+
+    FOR (fi = 0; fi < fx_cnt; ++fi) BEGIN
+      SET at = fx_off + fi * stride
+      SET op = fx_ver = 1 ? LONG_AT (at + 0x08) : SHORT_AT at
+      PATCH_IF op = 233 BEGIN
+        SET p1 = fx_ver = 1 ? LONG_AT (at + 0x14) : LONG_AT (at + 0x04)
+        SET p2_lo = fx_ver = 1 ? SHORT_AT (at + 0x18) : SHORT_AT (at + 0x08)
+        SET p2_hi = fx_ver = 1 ? SHORT_AT (at + 0x1a) : SHORT_AT (at + 0x0a)
+        PATCH_IF VARIABLE_IS_SET $cbm_gp_map(~%p2_lo%~) BEGIN
+          SET mapped = $cbm_gp_map(~%p2_lo%~)
+          PATCH_IF p2_hi != 0 BEGIN
+            // Increment-mode op233: preserve high word and pips, remap stat ID only.
+            PATCH_IF mapped != p2_lo BEGIN
+              WRITE_SHORT (at + (fx_ver = 1 ? 0x18 : 0x08)) mapped
+            END
+          END ELSE BEGIN
+            PATCH_IF mapped != p2_lo BEGIN
+              SET has_set_retired_or_dup = 1
+            END
+            SET $raw_cnt(~%mapped%~) = $raw_cnt(~%mapped%~) + 1
+            PATCH_IF $raw_cnt(~%mapped%~) > 1 BEGIN
+              SET has_set_retired_or_dup = 1
+            END
+            SET $raw_sum(~%mapped%~) = $raw_sum(~%mapped%~) + p1
+            PATCH_IF p1 > $raw_max(~%mapped%~) BEGIN
+              SET $raw_max(~%mapped%~) = p1
+            END
+          END
+        END ELSE PATCH_IF (p2_lo >= 111) AND (p2_lo <= 114) AND (p2_hi = 0) BEGIN
+          SET $raw_cnt(~%p2_lo%~) = $raw_cnt(~%p2_lo%~) + 1
+          PATCH_IF $raw_cnt(~%p2_lo%~) > 1 BEGIN
+            SET has_set_retired_or_dup = 1
+          END
+          SET $raw_sum(~%p2_lo%~) = $raw_sum(~%p2_lo%~) + p1
+          PATCH_IF p1 > $raw_max(~%p2_lo%~) BEGIN
+            SET $raw_max(~%p2_lo%~) = p1
+          END
+        END
+      END
+    END
+
+    PATCH_IF has_set_retired_or_dup BEGIN
+      PATCH_IF NOT is_joinable BEGIN
+        // Non-joinable CRE: remap all set-mode records, keep max pips on first per group, delete duplicates backwards.
+        FOR (fi = 0; fi < fx_cnt; ++fi) BEGIN
+          SET at = fx_off + fi * stride
+          SET op = fx_ver = 1 ? LONG_AT (at + 0x08) : SHORT_AT at
+          PATCH_IF op = 233 BEGIN
+            SET p2_lo = fx_ver = 1 ? SHORT_AT (at + 0x18) : SHORT_AT (at + 0x08)
+            SET p2_hi = fx_ver = 1 ? SHORT_AT (at + 0x1a) : SHORT_AT (at + 0x0a)
+            PATCH_IF (p2_hi = 0) AND VARIABLE_IS_SET $cbm_gp_map(~%p2_lo%~) BEGIN
+              SET mapped = $cbm_gp_map(~%p2_lo%~)
+              WRITE_SHORT (at + (fx_ver = 1 ? 0x18 : 0x08)) mapped
+              PATCH_IF $cur(~%mapped%~) = 0 BEGIN
+                SET $cur(~%mapped%~) = 1
+                SET max_v = $raw_max(~%mapped%~)
+                WRITE_LONG (at + (fx_ver = 1 ? 0x14 : 0x04)) max_v
+              END
+            END
+          END
+        END
+        FOR (fi = fx_cnt - 1; fi >= 0; --fi) BEGIN
+          SET at = LONG_AT 0x2c4 + fi * stride
+          SET op = fx_ver = 1 ? LONG_AT (at + 0x08) : SHORT_AT at
+          PATCH_IF op = 233 BEGIN
+            SET p2_lo = fx_ver = 1 ? SHORT_AT (at + 0x18) : SHORT_AT (at + 0x08)
+            SET p2_hi = fx_ver = 1 ? SHORT_AT (at + 0x1a) : SHORT_AT (at + 0x0a)
+            PATCH_IF (p2_hi = 0) AND VARIABLE_IS_SET $cbm_gp_map(~%p2_lo%~) BEGIN
+              // Keep the first matching record for each stat (walk forward count check).
+              SET seen_before = 0
+              FOR (fj = 0; fj < fi; ++fj) BEGIN
+                SET atj = LONG_AT 0x2c4 + fj * stride
+                SET opj = fx_ver = 1 ? LONG_AT (atj + 0x08) : SHORT_AT atj
+                PATCH_IF opj = 233 BEGIN
+                  SET pj_lo = fx_ver = 1 ? SHORT_AT (atj + 0x18) : SHORT_AT (atj + 0x08)
+                  SET pj_hi = fx_ver = 1 ? SHORT_AT (atj + 0x1a) : SHORT_AT (atj + 0x0a)
+                  PATCH_IF (pj_hi = 0) AND (pj_lo = p2_lo) BEGIN
+                    SET seen_before = 1
+                    SET fj = fi
+                  END
+                END
+              END
+              PATCH_IF seen_before BEGIN
+                LPF cbm_gp_delete_cre_fx INT_VAR idx = fi fx_ver = fx_ver END
+              END
+            END
+          END
+        END
+      END ELSE BEGIN
+        // Joinable companion: preserve total pip budget and reallocate spilled pips cleanly.
+        LPF cbm_gp_resolve_cre_caps RET_ARRAY cre_cap END
+
+        SET total_budget = 0
+        PATCH_FOR_EACH slot_id IN 90 95 91 101 100 92 98 104 107 111 112 113 114 BEGIN
+          SET total_budget += $raw_sum(~%slot_id%~)
+        END
+
+        SET used_pips = 0
+        PATCH_FOR_EACH slot_id IN 90 95 91 101 100 92 98 104 107 BEGIN
+          SET rsum = $raw_sum(~%slot_id%~)
+          SET rmax = $raw_max(~%slot_id%~)
+          SET ccap = $cre_cap(~%slot_id%~)
+          SET eff_cap = ccap > rmax ? ccap : rmax
+          SET val = rsum < eff_cap ? rsum : eff_cap
+          SET $cur(~%slot_id%~) = val
+          SET used_pips += val
+        END
+        PATCH_FOR_EACH slot_id IN 111 112 113 114 BEGIN
+          SET rsum = $raw_sum(~%slot_id%~)
+          SET rmax = $raw_max(~%slot_id%~)
+          SET ccap = $cre_cap(~%slot_id%~)
+          SET eff_cap = ccap > rmax ? ccap : rmax
+          SET val = rsum < eff_cap ? rsum : eff_cap
+          SET $cur(~%slot_id%~) = val
+          SET used_pips += val
+        END
+
+        SET free_pips = total_budget - used_pips
+        PATCH_IF free_pips > 0 BEGIN
+          // Inspect carried items (weapons in slots 9..12, shield slot 2, inventory 21..36).
+          SET has_shield = 0
+          SET has_2h = 0
+          SET oneh_count = 0
+          SPRINT carried_order ~~
+          READ_LONG 0x2b8 cre_slots
+          READ_LONG 0x2bc cre_items
+          READ_LONG 0x2c0 cre_icnt
+          PATCH_IF (cre_slots >= 0x2d4) AND (cre_slots <= BUFFER_LENGTH - 80) BEGIN
+            PATCH_FOR_EACH sl IN 9 10 11 12 2 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 BEGIN
+              READ_SSHORT (cre_slots + sl * 2) iref
+              PATCH_IF (iref >= 0) AND (iref < cre_icnt) BEGIN
+                READ_ASCII (cre_items + iref * 20) ires (8) NULL
+                TO_UPPER ires
+                PATCH_IF NOT (~%ires%~ STRING_EQUAL ~~) BEGIN
+                  PATCH_IF NOT VARIABLE_IS_SET $cbm_gp_itm_prof(~%ires%~) BEGIN
+                    SET $cbm_gp_itm_prof(~%ires%~) = 0
+                    SET $cbm_gp_itm_cat(~%ires%~) = 0
+                    SET $cbm_gp_itm_2h(~%ires%~) = 0
+                    INNER_ACTION BEGIN
+                      ACTION_IF FILE_EXISTS_IN_GAME ~%ires%.ITM~ BEGIN
+                        COPY_EXISTING - ~%ires%.ITM~ ~override~
+                          PATCH_IF BUFFER_LENGTH >= 0x72 BEGIN
+                            READ_BYTE 0x31 ip
+                            READ_SHORT 0x1c ic
+                            READ_BYTE 0x18 ifl
+                            SET $cbm_gp_itm_prof(~%ires%~) = ip
+                            SET $cbm_gp_itm_cat(~%ires%~) = ic
+                            SET $cbm_gp_itm_2h(~%ires%~) = ((ifl BAND 2) != 0) ? 1 : 0
+                          END
+                      END
+                    END
+                  END
+                  SET ip = $cbm_gp_itm_prof(~%ires%~)
+                  SET ic = $cbm_gp_itm_cat(~%ires%~)
+                  SET i2h = $cbm_gp_itm_2h(~%ires%~)
+                  PATCH_IF ic = 12 BEGIN
+                    SET has_shield = 1
+                  END
+                  PATCH_IF VARIABLE_IS_SET $cbm_gp_map(~%ip%~) BEGIN
+                    SET gp = $cbm_gp_map(~%ip%~)
+                    SPRINT carried_order ~%carried_order% %gp%~
+                    PATCH_IF i2h = 1 BEGIN
+                      SET has_2h = 1
+                    END ELSE PATCH_IF (gp != 104) AND (gp != 107) BEGIN
+                      SET oneh_count += 1
+                    END
+                  END
+                END
+              END
+            END
+          END
+
+          // 1) Carried weapon groups first.
+          INNER_PATCH ~%carried_order%~ BEGIN
+            REPLACE_EVALUATE ~\([0-9]+\)~ BEGIN
+              SET alloc_slot = MATCH1
+              LPM cbm_gp_try_allocate
+            END ~%MATCH1%~
+          END
+
+          // 2) Curated companion preference list if defined.
+          PATCH_IF (free_pips > 0) AND VARIABLE_IS_SET $cbm_gp_pref(~%cre_dv%~) BEGIN
+            SPRINT pref_str $cbm_gp_pref(~%cre_dv%~)
+            INNER_PATCH ~%pref_str%~ BEGIN
+              REPLACE_EVALUATE ~\([0-9]+\)~ BEGIN
+                SET alloc_slot = MATCH1
+                LPM cbm_gp_try_allocate
+              END ~%MATCH1%~
+            END
+          END
+
+          // 3) Context-aware fighting style fallback.
+          PATCH_IF free_pips > 0 BEGIN
+            PATCH_IF has_2h OR ($cur(~98~) > 0) BEGIN
+              SET alloc_slot = 111
+              LPM cbm_gp_try_allocate
+            END
+            READ_BYTE 0x273 c_cls
+            PATCH_IF (c_cls = 4) OR (c_cls = 5) OR (c_cls = 9) OR (c_cls = 10) OR (c_cls = 12) OR (c_cls = 13) OR (c_cls = 15) OR (c_cls = 18) OR (oneh_count >= 2) BEGIN
+              SET alloc_slot = 114
+              LPM cbm_gp_try_allocate
+            END
+            PATCH_IF has_shield BEGIN
+              SET alloc_slot = 112
+              LPM cbm_gp_try_allocate
+            END
+            SET alloc_slot = 113
+            LPM cbm_gp_try_allocate
+          END
+
+          // 4) Remaining allowed weapon groups, then styles.
+          PATCH_FOR_EACH fallback_id IN 90 95 91 101 100 92 98 104 107 113 114 111 112 BEGIN
+            PATCH_IF free_pips > 0 BEGIN
+              SET alloc_slot = fallback_id
+              LPM cbm_gp_try_allocate
+            END
+          END
+        END
+
+        // Rewrite set-mode op233 slots in deterministic order (reuse existing slots first).
+        CLEAR_ARRAY target_stats
+        CLEAR_ARRAY target_pips
+        SET target_cnt = 0
+        PATCH_FOR_EACH slot_id IN 90 95 91 101 100 92 98 104 107 111 112 113 114 BEGIN
+          SET pv = $cur(~%slot_id%~)
+          PATCH_IF pv > 0 BEGIN
+            SET $target_stats(~%target_cnt%~) = slot_id
+            SET $target_pips(~%target_cnt%~) = pv
+            SET target_cnt += 1
+          END
+        END
+
+        // Collect indices of existing set-mode weapon/style op233 effects.
+        CLEAR_ARRAY old_fx_indices
+        SET old_cnt = 0
+        FOR (fi = 0; fi < fx_cnt; ++fi) BEGIN
+          SET at = fx_off + fi * stride
+          SET op = fx_ver = 1 ? LONG_AT (at + 0x08) : SHORT_AT at
+          PATCH_IF op = 233 BEGIN
+            SET p2_lo = fx_ver = 1 ? SHORT_AT (at + 0x18) : SHORT_AT (at + 0x08)
+            SET p2_hi = fx_ver = 1 ? SHORT_AT (at + 0x1a) : SHORT_AT (at + 0x0a)
+            PATCH_IF (p2_hi = 0) AND (VARIABLE_IS_SET $cbm_gp_map(~%p2_lo%~) OR ((p2_lo >= 111) AND (p2_lo <= 114))) BEGIN
+              SET $old_fx_indices(~%old_cnt%~) = fi
+              SET old_cnt += 1
+            END
+          END
+        END
+
+        SET min_cnt = old_cnt < target_cnt ? old_cnt : target_cnt
+        FOR (wi = 0; wi < min_cnt; ++wi) BEGIN
+          SET fx_i = $old_fx_indices(~%wi%~)
+          SET st_v = $target_stats(~%wi%~)
+          SET pp_v = $target_pips(~%wi%~)
+          LPF cbm_gp_write_cre_fx INT_VAR idx = fx_i fx_ver = fx_ver stat_id = st_v pips = pp_v END
+        END
+        FOR (wi = old_cnt - 1; wi >= target_cnt; --wi) BEGIN
+          SET fx_i = $old_fx_indices(~%wi%~)
+          LPF cbm_gp_delete_cre_fx INT_VAR idx = fx_i fx_ver = fx_ver END
+        END
+        FOR (wi = old_cnt; wi < target_cnt; ++wi) BEGIN
+          SET st_v = $target_stats(~%wi%~)
+          SET pp_v = $target_pips(~%wi%~)
+          LPF cbm_gp_append_cre_fx INT_VAR fx_ver = fx_ver stat_id = st_v pips = pp_v END
+        END
+      END
+    END
+  END ELSE BEGIN
+    PATCH_PRINT ~CBM 702: %SOURCE_FILE% is too damaged to write; leaving alone.~
+  END
+  BUT_ONLY
+
+PRINT @7020

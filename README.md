@@ -6,7 +6,7 @@ early-party XP boost (`695`), and engine/quest fixes for **Baldur's Gate II: Enh
 Edition** and **EET** (with standalone **BG:EE**, **SoD**, and **IWD:EE `2.7.3.0`**
 support where applicable).
 
-**Release:** `v0.2.0-alpha.24`
+**Release:** `v0.2.0-alpha.25`
 
 **[Chriz Easy BG](https://bg.chrizfader.org/collection)** · **[Rules & Balance](https://bg.chrizfader.org/rules)** · **[Latest Release](https://github.com/Chrizhermann/chriz-bg-modpack/releases/latest)**
 
@@ -198,13 +198,14 @@ integrates *Chriz Fast Traps* directly into the modpack:
 | `699` | `cbm_unpaused_inventory_always` | Keep singleplayer Inventory unpaused at all times and cancel pause on entry (BG:EE/SoD/BG2:EE/EET/IWD:EE + Windows EEex; excludes `700`) |
 | `700` | `cbm_unpaused_inventory_combat` | Keep singleplayer Inventory unpaused only during combat, auto-unpausing on combat start (BG:EE/SoD/BG2:EE/EET/IWD:EE + Windows EEex; excludes `699`) |
 | `701` | `cbm_store_vigilance_and_fence` | Merchant Vigilance, Store Stealing & Fence Economy across BG:EE/SoD/BG2:EE/EET (`-20%` fence cut) and IWD:EE (`-65%` fence cut + IWD shop stealing & fences; EEex) |
+| `702` | `cbm_grouped_proficiencies` | Classic Grouped Weapon Proficiencies: 9 unified weapon groups + 4 unchanged fighting styles across BG:EE/SoD/BG2:EE/EET/IWD:EE (pure WeiDU) |
 
 > Component IDs `191` and `600` are reserved and are not exposed by this release.
 
 ### Key Load Order & We Overwrite Policy
 
 - **Pre-`EET_end` pass:** Install companion builds, class conversions (`220`–`223`), stats (`230`–`234`), `188`, and `199` continuity after upstream NPC/kit mods and before `EET_end` (`236` goes immediately after Artisan NPC `5102` and before Spell Revisions `60`; `235` after spellbook passes).
-- **Post-`EET_end` pass:** Install `430` (after spell/item mods), `470` (after EEex, or standalone BG:EE/SoD/IWD:EE), `610` or `611`, `620`, `630` (excluding Item Randomiser's cursed-appearance option), `650`–`652`, `680` (after worldmap, quest, and SoD mods), `690` (after EEex on EET, or standalone BG:EE/SoD/IWD:EE), `695` (after EEex on EET, or standalone BG:EE), `696` (after EEex on EET/BG:EE/SoD/BG2:EE/IWD:EE), `697` (`BG2:EE`/`EET`), `698` (after EEex on EET/BG2:EE/BG:EE/SoD), and at most one of `699` or `700` (after EEex on EET/BG:EE/SoD/BG2:EE/IWD:EE).
+- **Post-`EET_end` pass:** Install `430` (after spell/item mods), `470` (after EEex, or standalone BG:EE/SoD/IWD:EE), `610` or `611`, `620`, `630` (excluding Item Randomiser's cursed-appearance option), `650`–`652`, `680` (after worldmap, quest, and SoD mods), `690` (after EEex on EET, or standalone BG:EE/SoD/IWD:EE), `695` (after EEex on EET, or standalone BG:EE), `696` (after EEex on EET/BG:EE/SoD/BG2:EE/IWD:EE), `697` (`BG2:EE`/`EET`), `698` (after EEex on EET/BG2:EE/BG:EE/SoD), at most one of `699` or `700` (after EEex on EET/BG:EE/SoD/BG2:EE/IWD:EE), `701`, and `702` (after all item, spell, kit, and companion mods on BG:EE/SoD/BG2:EE/EET/IWD:EE).
 - **We Overwrite:** Every component writes its decided fields and behavior directly over pre-existing edits or other mods' versions of the same files ([We Overwrite Scope](docs/we-overwrite.md)). Missing optional targets and unreadable resources are logged individually without blocking remaining components; native memory signatures remain required.
 - **Further Guides & CI:** See [Detailed Load Order & Testing Notes](docs/load-order-and-testing.md), [Alpha.22 Release Notes](docs/releases/v0.2.0-alpha.22.md), [Alpha.21 Release Notes](docs/releases/v0.2.0-alpha.21.md), [Alpha.20 Release Notes](docs/releases/v0.2.0-alpha.20.md), [Unpaused Inventory (699/700)](docs/unpaused-inventory.md), [Disable Quick Loot in Combat (696)](docs/combat-quickloot.md), [Watcher's Keep Instant Teleporters (697)](docs/watchers-keep-teleporters.md), [Clear Lingering Room Effects (698)](docs/area-effects-clear.md), [BG1 Early-Party XP Boost (695)](docs/bg1-early-party-xp.md), [Spell Learning Fix (470)](docs/scroll-learn-fix.md), [Fast Traps (690)](docs/fast-traps.md), [EET World Progression (680)](docs/eet-world-progression.md), [Scroll Casting (430)](docs/scroll-casting.md), [Campaign XP Banking (650–652)](docs/campaign-xp-banking.md), [Story Utility XP (611)](docs/story-utility-xp.md), and the other guides in `docs/`. CI runs WeiDU 249 `--parse-check`, generated fixtures, deterministic archive builds (`tools/build_release.py`), and extracted-archive install/uninstall tests.
 

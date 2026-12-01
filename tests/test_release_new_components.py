@@ -30,6 +30,7 @@ from tests import test_area_effects_clear_on_leave as area_effects
 from tests import test_bg1_early_party_xp as early_xp
 from tests import test_combat_quickloot as combat_quickloot
 from tests import test_fast_traps as fast_traps
+from tests import test_grouped_proficiencies as grouped_prof
 from tests import test_marek_boomerang_dagger as marek
 from tests import test_recruitment_xp as recruitment
 from tests import test_release_archive as release_archive
@@ -771,6 +772,44 @@ class NewComponentReleaseAcceptanceTests(unittest.TestCase):
                     )
                 self.assertEqual(expected, after)
                 self.assert_restored(game, 701, before)
+
+    def test_702_extracted_grouped_proficiencies_installs_and_restores(self) -> None:
+        for mode in ("bg2ee", "iwdee"):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory(
+                prefix=f"cbm-release-gp702-{mode}-"
+            ) as raw:
+                game = grouped_prof.SyntheticGroupedProfGame(Path(raw) / "game", mode=mode)
+                before = {k: v for k, v in utility._file_tree(game.root).items() if not utility._is_weidu_artifact(k)}
+                # Replace development TP2/runtime with release-archive contents.
+                release_archive.ReleaseArchiveAcceptanceTests.extract_release(self, game.root)
+                before_release = self.game_files(game.root)
+                executable = release_archive.ReleaseArchiveAcceptanceTests.installer(self, game.root)
+                res = subprocess.run(
+                    [
+                        executable, utility.SETUP_NAME,
+                        "--game", str(game.root),
+                        "--force-install-list", "702", "--language", "0", "--use-lang", "en_us",
+                        "--no-exit-pause", "--noautoupdate", "--no-auto-tp2", "--quick-log",
+                    ],
+                    cwd=game.root, capture_output=True, text=True, timeout=60, check=False,
+                )
+                self.assertEqual(0, res.returncode, res.stdout + res.stderr)
+                self.assertIn("SUCCESSFULLY INSTALLED", res.stdout + res.stderr)
+                self.assertEqual(90, game.override_file("WP89.ITM").read_bytes()[0x31])
+                self.assertEqual(95, game.override_file("WP94.ITM").read_bytes()[0x31])
+                uninst = subprocess.run(
+                    [
+                        executable, utility.SETUP_NAME,
+                        "--game", str(game.root),
+                        "--force-uninstall-list", "702", "--language", "0", "--use-lang", "en_us",
+                        "--no-exit-pause", "--noautoupdate", "--no-auto-tp2", "--quick-log",
+                    ],
+                    cwd=game.root, capture_output=True, text=True, timeout=60, check=False,
+                )
+                self.assertEqual(0, uninst.returncode, uninst.stdout + uninst.stderr)
+                after_release = {k: v for k, v in self.game_files(game.root).items() if not k.endswith("DIALOG.TLK")}
+                expected_release = {k: v for k, v in before_release.items() if not k.endswith("DIALOG.TLK")}
+                self.assertEqual(expected_release, after_release)
 
 if __name__ == "__main__":
     unittest.main()

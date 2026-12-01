@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.2.0-alpha.25 - 2026-12-01
+
+Alpha.25 adds **702: Classic Grouped Weapon Proficiencies (`cbm_grouped_proficiencies`)** across `BG:EE`, `SoD`, `BG2:EE`, `EET`, and `IWD:EE` (`2.7.3.0`) without requiring EEex:
+
+- **702 (`cbm_grouped_proficiencies`)**: Adds Classic Grouped Weapon Proficiencies (**9 weapon groups** + **4 unchanged fighting styles**) across `BG:EE`, `SoD`, `BG2:EE`, `EET`, and `IWD:EE` in pure WeiDU: maps all `.ITM` proficiency bytes/descriptions, `WEAPPROF.2DA` caps, `RACETHAC.2DA`, `CBKWPN.2DA`, `.SPL`/`.EFF`/`.BCS` `op233`/`CheckStat*` references, `STATS.IDS`, and non-joinable/joinable `.CRE` pip allocations (preserving companion pip budgets across `PDIALOG`/`CAMPAIGN` tables). See the [Grouped Proficiencies guide](docs/grouped-proficiencies.md).
+
 ## v0.2.0-alpha.24 - 2026-11-29
 
 Alpha.24 adds **701: Merchant Vigilance, Store Stealing & Fence Economy (`cbm_store_vigilance_and_fence`)** across Windows x64 `BG:EE`, `SoD`, `BG2:EE`, `EET`, and `IWD:EE` (`2.7.3.0`) with EEex (`v1.2.0` / `v1.3.1`):
