@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.2.0-alpha.27 - 2026-12-02
+
+Alpha.27 adds **703: Spell & Buff-Expiry Audio Leveling (`cbm_spell_audio_leveling`)** across `BG:EE`, `SoD`, `BG2:EE`, `EET`, and `IWD:EE` (`2.7.3.0`):
+
+- **703 (`cbm_spell_audio_leveling`)**: Silences the hardcoded continuous ground-area loops on **Grease** (`ARE_M01`, `EFF_M31B`), **Web** (`ARE_M03`, `EFF_M19`), and **Entangle** (`ARE_P01`), updates `GREASE.PRO` / `WEB.PRO` to normalized deployment cues (`CBMGRFIR`/`CBMGRHIT`, `TRA_47`/`CBMWEBHT`), replaces 18 overdriven/clipping spell and buff-expiry `.wav` files with peak-leveled `<= -6.0 dBFS` assets without touching any `.SPL` files, and (with EEex installed) activates `M_CBMSND.lua` + `CBMSND.db` to coalesce same-tick duplicate `opcode 174` cues and collapse simultaneous Rest/Travel buff-expiry bursts into a single chime. See the [Spell Audio Leveling guide](docs/spell-audio-leveling.md).
+
 ## v0.2.0-alpha.26 - 2026-12-01
 
 Alpha.26 fixes **640: Legacy UI text compatibility (`cbm_legacy_ui_strings`)** with standalone **Dragonspear UI++ `22.01.3`** on `2.7.3.0`:

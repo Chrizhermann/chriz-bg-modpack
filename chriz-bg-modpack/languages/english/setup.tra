@@ -303,3 +303,7 @@ Every stolen item raises a merchant's vigilance and leaves a lasting mark on the
 <DOTS4>
 
 <DOTS5>~
+@703 = ~Spell & buff-expiry audio leveling: quiet Grease/Web loops, leveled WAVs, and EEex sound deduplication (BG:EE, SoD, BG2:EE, EET, IWD:EE)~
+@7040 = ~Spell audio leveling requires BG:EE, SoD, BG2:EE, EET, or IWD:EE.~
+@7041 = ~[CBM spell audio] Installed 27 leveled/silenced WAVs, Grease/Web projectiles, and EEex M_CBMSND.lua + CBMSND.db.~
+@7042 = ~[CBM spell audio] Installed 27 leveled/silenced WAVs and Grease/Web projectiles (EEex absent; simultaneous sound coalescing inactive).~
