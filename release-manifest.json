@@ -1,6 +1,6 @@
 {
-  "version": "v0.2.0-alpha.24",
-  "archive_basename": "chriz-bg-modpack-v0.2.0-alpha.24",
+  "version": "v0.2.0-alpha.25",
+  "archive_basename": "chriz-bg-modpack-v0.2.0-alpha.25",
   "weidu": {
     "version": "249.00",
     "url": "https://github.com/WeiDUorg/weidu/releases/download/v249.00/WeiDU-Windows-249-amd64.zip",
@@ -250,7 +250,7 @@
     "docs/npc-builds.md",
     "docs/rasaad-gamaz-guard.md",
     "docs/recruitment-xp.md",
-    "docs/releases/v0.2.0-alpha.24.md",
+    "docs/releases/v0.2.0-alpha.25.md",
     "docs/scroll-casting.md",
     "docs/scroll-learn-fix.md",
     "docs/store-vigilance.md",
