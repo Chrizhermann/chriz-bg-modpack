@@ -255,7 +255,7 @@ class PublicSurfaceTests(unittest.TestCase):
                 "docs/store-vigilance.md",
                 "docs/grouped-proficiencies.md",
                 "docs/rasaad-gamaz-guard.md",
-                "docs/releases/v0.2.0-alpha.25.md",
+                "docs/releases/v0.2.0-alpha.26.md",
                 "docs/we-overwrite.md",
             },
             {path for path in files if path.startswith("docs/")},

@@ -9,16 +9,23 @@ from **v0.2.0-alpha.8**. It supports BG2EE/EET and requires the game's `UTIL.LUA
 EEex and Hidden Gameplay Options are not required by this component.
 
 LeUI 4.9.1 and maintained Dragonspear UI 22.01.3 use the old global `t()` text
-helper. EE 2.7 exposes `getUiString` instead. Dragonspear's `M_dui.lua` captures
-`t` while it loads and wraps it for its own translations, so creating an alias
-in an independently ordered `M_` loader would be too late on some load orders.
+helper. EE 2.7 exposes `getUiString` instead and calls `getUiString` directly
+from the C++ engine when parsing `UI.MENU` text keys. Dragonspear's `M_dui.lua`
+captures `t` while it loads and wraps it lazily so its own `LD_<lang>.LUA`
+catalog (including `UIStrings`) loads on the first translated lookup. Because
+of that, a one-way `t = getUiString` alias never triggers `M_dui.lua`'s wrapper
+on `2.7.3.0`, leaving `UIStrings` nil when EET's `START` menu runs
+`duiInitSettings({ eet = true })`.
 
 Component 640 appends a guarded adapter to the installed `UTIL.LUA`, after the
 game's helper definitions and before the UI's `M_` scripts execute. If `t` is
 already a function, it is preserved exactly. Otherwise a function-valued
-`getUiString` becomes the alias. If neither is callable, the adapter logs the
-missing runtime requirement and leaves that helper unavailable. It does not
-guess how an unknown UI implements translations.
+`getUiString` is bridged two-way: `t` initially equals the bridged
+`getUiString`, and whenever a provider later wraps `t` (such as `M_dui.lua` at
+startup or on an in-game language change), direct engine `getUiString(...)`
+calls dispatch through the current `t` wrapper without recursion. If neither is
+callable, the adapter logs the missing runtime requirement and leaves that
+helper unavailable. It does not guess how an unknown UI implements translations.
 
 Install **after the selected LeUI/Dragonspear provider and before Bubb's Spell
 Menu**. The optional HGO alias is harmless but is not a prerequisite. Older
