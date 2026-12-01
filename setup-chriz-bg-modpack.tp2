@@ -612,6 +612,11 @@ INCLUDE ~chriz-bg-modpack/lib/cbm_unpaused_inventory_combat.tpa~
 BEGIN @701 DESIGNATED 701 GROUP @1600 LABEL ~cbm_store_vigilance_and_fence~
 INCLUDE ~chriz-bg-modpack/lib/cbm_store_vigilance.tpa~
 
+// Classic Grouped Weapon Proficiencies (9 weapon groups + 4 fighting styles; BG:EE, SoD, BG2:EE, EET, IWD:EE).
+BEGIN @702 DESIGNATED 702 GROUP @1600 LABEL ~cbm_grouped_proficiencies~
+  REQUIRE_PREDICATE GAME_IS ~bgee bg2ee eet iwdee~ @7030
+INCLUDE ~chriz-bg-modpack/lib/cbm_grouped_proficiencies.tpa~
+
 // Experimental/unreleased opt-in source; neither component installs by default.
 BEGIN @650 DESIGNATED 650 GROUP @1600 LABEL ~cbm_campaign_xp~
   REQUIRE_PREDICATE GAME_IS ~eet~ @1650
