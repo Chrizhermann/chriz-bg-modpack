@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.2.0-alpha.28 - 2026-12-02
+
+Alpha.28 adds **704: Combat & Targeting Quality of Life (`cbm_combat_targeting_qol`)** across `BG:EE`, `SoD`, `BG2:EE`, `EET`, and `IWD:EE` (`2.7.3.0`) with **EEex**:
+
+- **704 (`cbm_combat_targeting_qol`)**: Installs `M_CBMRNG.lua` + `CBMRNG.db` (ranged & conjured weapon depletion safety preventing bare-fisted melee charges, backup ranged weapon/quiver auto-switching, and manual Quick Weapon target preservation), `M_CBMUSE.lua` + `CBMUSE.db` (refunds `m_castCounter` personal round on interrupted wand/scroll/potion/item windups without clearing pre-existing cooldowns), and `M_CBMCON.lua` + `CBMCON.db` (true `4:3` isometric ground-space cone hit geometry & smooth `2°` cursor-aimed overlays with `24 px` close-range forward grace), coexisting idempotently alongside `chriz-bg-magic`. See the [Combat & Targeting QoL guide](docs/combat-targeting-qol.md).
+
 ## v0.2.0-alpha.27 - 2026-12-02
 
 Alpha.27 adds **703: Spell & Buff-Expiry Audio Leveling (`cbm_spell_audio_leveling`)** across `BG:EE`, `SoD`, `BG2:EE`, `EET`, and `IWD:EE` (`2.7.3.0`):

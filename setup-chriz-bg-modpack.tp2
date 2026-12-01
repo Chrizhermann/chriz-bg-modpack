@@ -1,6 +1,6 @@
 BACKUP ~weidu_external/backup/chriz-bg-modpack~
 AUTHOR ~Christopher Hermann (github.com/Chrizhermann/chriz-bg-modpack)~
-VERSION ~v0.2.0-alpha.27~
+VERSION ~v0.2.0-alpha.28~
 
 ALWAYS
   OUTER_SPRINT cbmo_data_root ~chriz-bg-modpack/data/progression~
@@ -621,6 +621,11 @@ INCLUDE ~chriz-bg-modpack/lib/cbm_grouped_proficiencies.tpa~
 BEGIN @703 DESIGNATED 703 GROUP @1600 LABEL ~cbm_spell_audio_leveling~
   REQUIRE_PREDICATE GAME_IS ~bgee bg2ee eet iwdee~ @7040
 INCLUDE ~chriz-bg-modpack/lib/cbm_spell_audio_leveling.tpa~
+
+// Combat & Targeting Quality of Life (ranged weapon depletion safety, cancelled item round refund, 4:3 cone geometry; EEex).
+BEGIN @704 DESIGNATED 704 GROUP @1600 LABEL ~cbm_combat_targeting_qol~
+  REQUIRE_PREDICATE GAME_IS ~bgee bg2ee eet iwdee~ @7050
+INCLUDE ~chriz-bg-modpack/lib/cbm_combat_targeting_qol.tpa~
 
 // Experimental/unreleased opt-in source; neither component installs by default.
 BEGIN @650 DESIGNATED 650 GROUP @1600 LABEL ~cbm_campaign_xp~

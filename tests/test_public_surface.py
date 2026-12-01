@@ -77,6 +77,7 @@ PUBLIC_COMPONENTS = {
     701,
     702,
     703,
+    704,
 }
 
 
@@ -148,6 +149,7 @@ class PublicSurfaceTests(unittest.TestCase):
             701: "cbm_store_vigilance_and_fence",
             702: "cbm_grouped_proficiencies",
             703: "cbm_spell_audio_leveling",
+            704: "cbm_combat_targeting_qol",
             470: "cbm_scroll_learn_fix",
         }
         for component, label in expected.items():
@@ -206,6 +208,7 @@ class PublicSurfaceTests(unittest.TestCase):
             "docs/store-vigilance.md",
             "docs/grouped-proficiencies.md",
             "docs/spell-audio-leveling.md",
+            "docs/combat-targeting-qol.md",
         ):
             self.assertIn(required, files)
         forbidden_fragments = (
@@ -258,8 +261,9 @@ class PublicSurfaceTests(unittest.TestCase):
                 "docs/store-vigilance.md",
                 "docs/grouped-proficiencies.md",
                 "docs/spell-audio-leveling.md",
+                "docs/combat-targeting-qol.md",
                 "docs/rasaad-gamaz-guard.md",
-                "docs/releases/v0.2.0-alpha.27.md",
+                "docs/releases/v0.2.0-alpha.28.md",
                 "docs/we-overwrite.md",
             },
             {path for path in files if path.startswith("docs/")},

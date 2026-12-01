@@ -307,3 +307,7 @@ Every stolen item raises a merchant's vigilance and leaves a lasting mark on the
 @7040 = ~Spell audio leveling requires BG:EE, SoD, BG2:EE, EET, or IWD:EE.~
 @7041 = ~[CBM spell audio] Installed 27 leveled/silenced WAVs, Grease/Web projectiles, and EEex M_CBMSND.lua + CBMSND.db.~
 @7042 = ~[CBM spell audio] Installed 27 leveled/silenced WAVs and Grease/Web projectiles (EEex absent; simultaneous sound coalescing inactive).~
+@704 = ~Combat & Targeting Quality of Life: ranged weapon depletion safety, quick-weapon target retention, item round refund, and 4:3 isometric cones (BG:EE, SoD, BG2:EE, EET, IWD:EE; EEex)~
+@7050 = ~Combat & Targeting Quality of Life requires BG:EE, SoD, BG2:EE, EET, or IWD:EE.~
+@7051 = ~[CBM combat QoL] Installed EEex hooks M_CBMRNG.lua, M_CBMUSE.lua, M_CBMCON.lua and pattern DBs (CBMRNG.db, CBMUSE.db, CBMCON.db).~
+@7052 = ~[CBM combat QoL] EEex (M___EEex.lua) not detected; Combat & Targeting Quality of Life left inactive.~
