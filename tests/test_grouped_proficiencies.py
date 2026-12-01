@@ -462,15 +462,15 @@ class SyntheticGroupedProfGame:
 
         _write_key_and_bif(root, resources)
 
-        # Optional CBKWPN.2DA + CBRKPKIT.2DA + a compiled BCS
-        (self.override / "CBKWPN.2DA").write_text(
+        # Optional cbkwpn.2da + cbrkpkit.2da + a compiled bcs (lowercase for Linux WeiDU)
+        (self.override / "cbkwpn.2da").write_text(
             "2DA V1.0\r\n*\r\nCLASS KIT TARGET_TYPE TARGET_ID RULE\r\n"
             "TEM_LS * 16386 PROF 90 ALLOW\r\n"
             "TEM_BS * 16386 PROF 89 ALLOW\r\n"
             "SHAR_DG * 16387 PROF 96 ALLOW\r\n",
             encoding="ascii",
         )
-        (self.override / "CBRKPKIT.2DA").write_text(
+        (self.override / "cbrkpkit.2da").write_text(
             "2DA V1.0\r\n*\r\nCLASS KIT TABLE\r\n"
             "YESL_FC 8 16386 ALAGHOR\r\n",
             encoding="ascii",
@@ -484,8 +484,19 @@ class SyntheticGroupedProfGame:
             cwd=root, capture_output=True, text=True, timeout=30, check=False,
         )
         assert res.returncode == 0, res.stdout + res.stderr
-        assert any(p.name.lower() == "test702.bcs" for p in self.override.iterdir()), "test702.bcs missing"
+        assert self.has_override("test702.bcs"), "test702.bcs missing"
         baf.unlink()
+
+    def override_file(self, name: str) -> Path:
+        target = name.lower()
+        for entry in self.override.iterdir():
+            if entry.name.lower() == target:
+                return entry
+        raise FileNotFoundError(self.override / name)
+
+    def has_override(self, name: str) -> bool:
+        target = name.lower()
+        return any(entry.name.lower() == target for entry in self.override.iterdir())
 
     def run_weidu(self, *, uninstall: bool = False) -> subprocess.CompletedProcess[str]:
         flag = "--force-uninstall-list" if uninstall else "--force-install-list"
@@ -518,25 +529,25 @@ class GroupedProficienciesInstallerTests(unittest.TestCase):
 
                 # 1. Items: 0x31 mapped, descriptions updated via fresh strrefs, ring byte-identical
                 for old_id, expected_id in EXPECTED_GROUP_MAP.items():
-                    itm = (game.override / f"WP{old_id}.ITM").read_bytes()
+                    itm = game.override_file(f"WP{old_id}.ITM").read_bytes()
                     self.assertEqual(expected_id, itm[0x31])
                     u_ref = struct.unpack_from("<i", itm, 0x50)[0]
                     self.assertGreater(u_ref, 3)
                     self.assertNotIn("Long Sword", _read_tlk(tlk, u_ref))
 
-                de_itm = (game.override / "DEWPN.ITM").read_bytes()
+                de_itm = game.override_file("DEWPN.ITM").read_bytes()
                 self.assertEqual(90, de_itm[0x31])
                 self.assertIn("Fertigkeit: Large Swords", _read_tlk(tlk, struct.unpack_from("<i", de_itm, 0x50)[0]))
-                self.assertFalse((game.override / "RING01.ITM").exists())
+                self.assertFalse(game.has_override("RING01.ITM"))
 
-                eq_itm = (game.override / "EQ233.ITM").read_bytes()
+                eq_itm = game.override_file("EQ233.ITM").read_bytes()
                 self.assertEqual(95, eq_itm[0x31])
                 fx_off = struct.unpack_from("<I", eq_itm, 0x6A)[0]
                 self.assertEqual((95, 0), struct.unpack_from("<HH", eq_itm, fx_off + 0x08))
                 self.assertEqual((91, 1), struct.unpack_from("<HH", eq_itm, fx_off + 0x30 + 0x08))
 
                 # 2. WEAPPROF.2DA: 9 groups merged, 11 retired zeroed, styles & EXTRA2 preserved
-                wp_lines = (game.override / "WEAPPROF.2DA").read_text(encoding="ascii").splitlines()
+                wp_lines = game.override_file("WEAPPROF.2DA").read_text(encoding="ascii").splitlines()
                 wp_by_id = {}
                 for line in wp_lines[3:]:
                     toks = line.split()
@@ -556,58 +567,58 @@ class GroupedProficienciesInstallerTests(unittest.TestCase):
 
                 # 3. RACETHAC.2DA (when present)
                 if mode in ("bg2ee", "eet"):
-                    rt_lines = (game.override / "RACETHAC.2DA").read_text(encoding="ascii").splitlines()
+                    rt_lines = game.override_file("RACETHAC.2DA").read_text(encoding="ascii").splitlines()
                     rt_by_id = {int(l.split()[0]): l.split() for l in rt_lines[3:] if l.split() and l.split()[0].isdigit()}
                     self.assertEqual("2", rt_by_id[90][5])  # CUSTOM_RACE max(89=2,90=0,93=0)
                     self.assertEqual("1", rt_by_id[91][5])  # CUSTOM_RACE max(91=0,96=1)
                     self.assertEqual("0", rt_by_id[89][5])
                 else:
-                    self.assertFalse((game.override / "RACETHAC.2DA").exists())
+                    self.assertFalse(game.has_override("RACETHAC.2DA"))
 
                 # 4. CBKWPN.2DA remapped & deduplicated (90 + 89 -> single 90)
-                cbk_rows = [l.split() for l in (game.override / "CBKWPN.2DA").read_text(encoding="ascii").splitlines()[3:] if l.split()]
+                cbk_rows = [l.split() for l in game.override_file("CBKWPN.2DA").read_text(encoding="ascii").splitlines()[3:] if l.split()]
                 self.assertEqual(2, len(cbk_rows))
                 self.assertEqual(["90", "91"], [r[4] for r in cbk_rows])
 
                 # 5. SPL, EFF, BCS, STATS.IDS
-                spl = (game.override / "SPL233.SPL").read_bytes()
+                spl = game.override_file("SPL233.SPL").read_bytes()
                 spl_fx = struct.unpack_from("<I", spl, 0x6A)[0]
                 self.assertEqual((95, 0), struct.unpack_from("<HH", spl, spl_fx + 0x08))
                 self.assertEqual((91, 1), struct.unpack_from("<HH", spl, spl_fx + 0x30 + 0x08))
-                eff = (game.override / "EFF233.EFF").read_bytes()
+                eff = game.override_file("EFF233.EFF").read_bytes()
                 self.assertEqual(107, struct.unpack_from("<I", eff, 0x20)[0])
-                bcs_txt = (game.override / "TEST702.BCS").read_text(encoding="ascii")
+                bcs_txt = game.override_file("TEST702.BCS").read_text(encoding="ascii")
                 self.assertIn("95", bcs_txt)
-                stats_txt = (game.override / "STATS.IDS").read_text(encoding="ascii")
+                stats_txt = game.override_file("STATS.IDS").read_text(encoding="ascii")
                 self.assertIn("95 PROFICIENCYCURVEDBLADES", stats_txt)
                 self.assertIn("89 UNUSEDPROF89", stats_txt)
                 self.assertIn("109 CLERIC_HALLOW", stats_txt)
 
                 # 6. CREs (V1/V2 non-joinable, Keldorn slot-growing reallocation, Mazzy 5-pip, F/T 1+1->2, Yeslick CBRKPKIT)
-                v1_nj = _read_cre_op233((game.override / "CREV1NJ.CRE").read_bytes())
+                v1_nj = _read_cre_op233(game.override_file("CREV1NJ.CRE").read_bytes())
                 self.assertEqual([(90, 3), (109, 1), ((1 << 16) | 91, 1)], v1_nj)
-                v2_nj = (game.override / "CREV2NJ.CRE").read_bytes()
+                v2_nj = game.override_file("CREV2NJ.CRE").read_bytes()
                 self.assertEqual(1, v2_nj[0x33])
                 self.assertEqual([(91, 4), (110, 1)], _read_cre_op233(v2_nj))
 
-                keldorn = dict(_read_cre_op233((game.override / "KELDOR9.CRE").read_bytes()))
+                keldorn = dict(_read_cre_op233(game.override_file("KELDOR9.CRE").read_bytes()))
                 self.assertEqual(7, sum(keldorn.values()))
                 self.assertEqual(2, keldorn[90])
                 self.assertEqual(2, keldorn[107])
                 self.assertEqual(2, keldorn[111])
 
-                mazzy = dict(_read_cre_op233((game.override / "MAZZY9.CRE").read_bytes()))
+                mazzy = dict(_read_cre_op233(game.override_file("MAZZY9.CRE").read_bytes()))
                 self.assertEqual({104: 5, 91: 2}, mazzy)
 
-                custft = dict(_read_cre_op233((game.override / "CUSTFT.CRE").read_bytes()))
+                custft = dict(_read_cre_op233(game.override_file("CUSTFT.CRE").read_bytes()))
                 self.assertEqual({91: 2, 114: 1}, custft)
 
-                yeslick = dict(_read_cre_op233((game.override / "YESL5.CRE").read_bytes()))
+                yeslick = dict(_read_cre_op233(game.override_file("YESL5.CRE").read_bytes()))
                 self.assertEqual(4, sum(yeslick.values()))
                 self.assertEqual(2, yeslick[101])
 
                 if mode == "eet":
-                    bdcomp = dict(_read_cre_op233((game.override / "BDCOMP.CRE").read_bytes()))
+                    bdcomp = dict(_read_cre_op233(game.override_file("BDCOMP.CRE").read_bytes()))
                     self.assertEqual(4, sum(bdcomp.values()))
                     self.assertEqual(2, bdcomp[90])
                     self.assertGreaterEqual(bdcomp.get(98, 0) + bdcomp.get(112, 0), 2)
@@ -632,20 +643,20 @@ class GroupedProficienciesInstallerTests(unittest.TestCase):
     def test_we_overwrite_and_dual_class_reallocation(self) -> None:
         with tempfile.TemporaryDirectory(prefix="cbm-gp702-dc-") as raw:
             game = SyntheticGroupedProfGame(Path(raw) / "game", mode="bg2ee")
-            # Hand-edit WEAPPROF.2DA and add a reactivated Fighter(7)->Cleric(8) dual-class companion
-            wp_path = game.override / "WEAPPROF.2DA"
+            # Hand-edit weapprof.2da and add a reactivated Fighter(7)->Cleric(8) dual-class companion
+            wp_path = game.override / "weapprof.2da"
             wp_path.write_text(
-                (game.root / "override" / "WEAPPROF.2DA").read_text(encoding="ascii")
-                if wp_path.exists() else _build_weapprof().decode("ascii"),
+                game.override_file("weapprof.2da").read_text(encoding="ascii")
+                if game.has_override("weapprof.2da") else _build_weapprof().decode("ascii"),
                 encoding="ascii",
             )
-            with open(game.override / "ANOMEN.CRE", "wb") as f:
+            with open(game.override / "anomen.cre", "wb") as f:
                 f.write(_build_cre(
                     dv="ANOMEN", cls=8, dual_flags=0x0008, lvl1=7, lvl2=8, fx_ver=1,
                     effects=[(233, 2, 101), (233, 2, 97), (233, 2, 100)],
                 ))
-            # Add ANOMEN to PDIALOG.2DA in override
-            (game.override / "PDIALOG.2DA").write_text(
+            # Add ANOMEN to pdialog.2da in override
+            (game.override / "pdialog.2da").write_text(
                 "2DA V1.0\r\n*\r\nPOST_DIALOG_FILE JOIN_DIALOG_FILE DREAM_SCRIPT_FILE\r\n"
                 "KELDORN KELDORP KELDORJ KELDORD\r\n"
                 "ANOMEN ANOMENP ANOMENJ ANOMEND\r\n",
@@ -653,7 +664,7 @@ class GroupedProficienciesInstallerTests(unittest.TestCase):
             )
             res = game.run_weidu()
             self.assertEqual(0, res.returncode, res.stdout + res.stderr)
-            anomen = dict(_read_cre_op233((game.override / "ANOMEN.CRE").read_bytes()))
+            anomen = dict(_read_cre_op233(game.override_file("ANOMEN.CRE").read_bytes()))
             # Reactivated Fighter(7)->Cleric(8) keeps Fighter cap 5 on Blunt (101) -> 2+2=4, plus Spiked (100) 2
             self.assertEqual({101: 4, 100: 2}, anomen)
 

@@ -779,7 +779,6 @@ class NewComponentReleaseAcceptanceTests(unittest.TestCase):
                 prefix=f"cbm-release-gp702-{mode}-"
             ) as raw:
                 game = grouped_prof.SyntheticGroupedProfGame(Path(raw) / "game", mode=mode)
-                game.override = game.root / "override"
                 before = {k: v for k, v in utility._file_tree(game.root).items() if not utility._is_weidu_artifact(k)}
                 # Replace development TP2/runtime with release-archive contents.
                 release_archive.ReleaseArchiveAcceptanceTests.extract_release(self, game.root)
@@ -796,8 +795,8 @@ class NewComponentReleaseAcceptanceTests(unittest.TestCase):
                 )
                 self.assertEqual(0, res.returncode, res.stdout + res.stderr)
                 self.assertIn("SUCCESSFULLY INSTALLED", res.stdout + res.stderr)
-                self.assertEqual(90, (game.override / "WP89.ITM").read_bytes()[0x31])
-                self.assertEqual(95, (game.override / "WP94.ITM").read_bytes()[0x31])
+                self.assertEqual(90, game.override_file("WP89.ITM").read_bytes()[0x31])
+                self.assertEqual(95, game.override_file("WP94.ITM").read_bytes()[0x31])
                 uninst = subprocess.run(
                     [
                         executable, utility.SETUP_NAME,
