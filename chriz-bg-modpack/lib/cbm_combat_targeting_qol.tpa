@@ -1,0 +1,26 @@
+// Component 704: Combat & Targeting Quality of Life
+// (BG:EE, SoD, BG2:EE, EET, IWD:EE 2.7.3.0; requires EEex at runtime).
+//
+// Installs:
+// - M_CBMRNG.lua + CBMRNG.db: Ranged & summoned weapon depletion safety + manual
+//   Quick Weapon switch target preservation.
+// - M_CBMUSE.lua + CBMUSE.db: Interrupted wand/scroll/potion/item windup
+//   personal-round (m_castCounter) refund without touching pre-existing cooldowns.
+// - M_CBMCON.lua + CBMCON.db: True 4:3 isometric ground-space cone hit checks
+//   and smooth 2-degree cursor-aimed AoE cone templates with 24 px forward grace.
+//
+// Idempotent alongside chriz-bg-magic: shared CBMRNG/CBMUSE/CBMCON *.hook.done
+// guards and matching EEex pattern DB filenames ensure hooks run only once.
+
+ACTION_IF FILE_EXISTS_IN_GAME ~M___EEex.lua~ BEGIN
+  MKDIR ~EEex_scripts~ ~EEex_scripts/extra_pattern_dbs~
+  COPY ~chriz-bg-modpack/combat-qol/m_cbmrng.lua~ ~override/M_CBMRNG.lua~
+  COPY ~chriz-bg-modpack/combat-qol/cbmrng.db~   ~EEex_scripts/extra_pattern_dbs/CBMRNG.db~
+  COPY ~chriz-bg-modpack/combat-qol/m_cbmuse.lua~ ~override/M_CBMUSE.lua~
+  COPY ~chriz-bg-modpack/combat-qol/cbmuse.db~   ~EEex_scripts/extra_pattern_dbs/CBMUSE.db~
+  COPY ~chriz-bg-modpack/combat-qol/m_cbmcon.lua~ ~override/M_CBMCON.lua~
+  COPY ~chriz-bg-modpack/combat-qol/cbmcon.db~   ~EEex_scripts/extra_pattern_dbs/CBMCON.db~
+  PRINT @7051
+END ELSE BEGIN
+  PRINT @7052
+END

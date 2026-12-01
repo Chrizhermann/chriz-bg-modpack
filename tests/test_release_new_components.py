@@ -29,6 +29,7 @@ from tests import test_eet_world_progression as world_prog
 from tests import test_area_effects_clear_on_leave as area_effects
 from tests import test_bg1_early_party_xp as early_xp
 from tests import test_combat_quickloot as combat_quickloot
+from tests import test_combat_targeting_qol as combat_qol
 from tests import test_fast_traps as fast_traps
 from tests import test_grouped_proficiencies as grouped_prof
 from tests import test_spell_audio_leveling as spell_audio
@@ -842,6 +843,28 @@ class NewComponentReleaseAcceptanceTests(unittest.TestCase):
                     self.assertEqual(shipped_lua, after["OVERRIDE/M_CBMSND.LUA"])
                     self.assertEqual(shipped_db, after["EEEX_SCRIPTS/EXTRA_PATTERN_DBS/CBMSND.DB"])
                 self.assert_restored(game, 703, before)
+
+    def test_704_extracted_combat_qol_installs_with_and_without_eeex_and_restores(self) -> None:
+        src_dir = Path(__file__).resolve().parents[1] / "chriz-bg-modpack/combat-qol"
+        for eeex in (True, False):
+            with self.subTest(eeex=eeex), tempfile.TemporaryDirectory(
+                prefix="cbm-release-qol704-"
+            ) as raw:
+                game = utility.SyntheticGame(Path(raw) / "game", game="bg2ee", eeex=eeex)
+                if eeex:
+                    (game.root / "EEex_scripts" / "extra_pattern_dbs").mkdir(parents=True, exist_ok=True)
+                before = self.extract_release(game)
+                returncode, transcript = self.run_installer(game, 704)
+                self.assertEqual(0, returncode, transcript)
+                self.assertIn("SUCCESSFULLY INSTALLED", transcript)
+                self.assertRegex(game.active_log(), r"(?m)#0\s+#704\b")
+                after = self.game_files(game.root)
+                for src_name, dest_key in combat_qol.EXPECTED_FILES:
+                    if eeex:
+                        self.assertEqual((src_dir / src_name).read_bytes(), after[dest_key])
+                    else:
+                        self.assertNotIn(dest_key, after)
+                self.assert_restored(game, 704, before)
 
 if __name__ == "__main__":
     unittest.main()
