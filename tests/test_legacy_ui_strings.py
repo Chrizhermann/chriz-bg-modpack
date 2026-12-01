@@ -207,6 +207,69 @@ def test_dragonspear_capture_keeps_working_before_and_after_lazy_translation(
     assert lua.eval('t("DONE_BUTTON")') == "Dragonspear translated"
 
 
+def test_engine_getuistring_dispatches_dragonspear_lazy_wrapper_and_language_switch(
+        lua, installed_guard):
+    # On EE 2.7.3.0, Baldur.exe calls getUiString() directly while parsing UI.MENU
+    # before any Lua t() call runs. Dragonspear's M_dui.lua wraps t() lazily so
+    # LD_<lang>.LUA (including UIStrings) only loads on the first translated lookup.
+    lua.execute("""
+        function getUiString(key)
+            if not uiStrings[key] then uiStrings[key] = key end
+            return uiStrings[key]
+        end
+    """)
+    lua.execute(installed_guard)
+    lua.execute("""
+        uiStrings = { CONTINUE_BUTTON = "Continue" }
+        -- Simulate M_dui.lua dui_set_language() at startup:
+        if __t == nil then __t = t end
+        function t(...)
+            if not uiStrings then return __t(...) end
+            UIStrings = { UI_Small = "Small", UI_Large = "Large" }
+            uiStrings.ACM_STORED_LABEL = "stored"
+            t, __t = __t, nil
+            return t(...)
+        end
+    """)
+    # Engine queries getUiString directly before START onOpen (duiInitSettings):
+    assert lua.eval('getUiString("ACM_STORED_LABEL")') == "stored"
+    assert lua.eval('UIStrings.UI_Small') == "Small"
+    assert lua.eval('UIStrings.UI_Large') == "Large"
+    assert lua.eval("t == getUiString and __t == nil")
+
+    # Simulate a subsequent language change in OPTIONS_LANGUAGE calling dui_set_language():
+    lua.execute("""
+        if __t == nil then __t = t end
+        function t(...)
+            UIStrings.UI_Small = "Klein"
+            uiStrings.ACM_STORED_LABEL = "gespeichert"
+            t, __t = __t, nil
+            return t(...)
+        end
+    """)
+    assert lua.eval('getUiString("ACM_STORED_LABEL")') == "gespeichert"
+    assert lua.eval('UIStrings.UI_Small') == "Klein"
+    assert lua.eval("t == getUiString and __t == nil")
+
+
+def test_reentrancy_guard_resets_after_error_in_wrapped_t(lua, installed_guard):
+    lua.execute("function getUiString(key) return 'raw:' .. key end")
+    lua.execute(installed_guard)
+    lua.execute("""
+        orig_t = t
+        function t(key)
+            error('boom')
+        end
+    """)
+    ok, err = lua.eval("pcall(getUiString, 'KEY')")
+    assert not ok
+    assert "boom" in str(err)
+    # After restoring t (or even if another wrapper runs), _cbm_in_t must not stay stuck.
+    lua.execute("called = false; function t(key) called = true; return orig_t(key) end")
+    assert lua.eval('getUiString("KEY")') == "raw:KEY"
+    assert lua.eval("called") is True
+
+
 def test_hgo_alias_remains_the_same_function(lua, installed_guard):
     lua.execute("getUiString = function(key) return key end; t = getUiString")
     lua.execute(installed_guard)

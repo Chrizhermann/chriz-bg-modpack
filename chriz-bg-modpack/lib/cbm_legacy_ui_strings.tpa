@@ -12,7 +12,26 @@ APPEND ~UTIL.LUA~ ~~~~~
 -- CBM_LEGACY_UI_STRINGS_BEGIN
 if type(_G.t) ~= "function" then
   if type(_G.getUiString) == "function" then
-    _G.t = _G.getUiString
+    local _cbm_raw_getUiString = _G.getUiString
+    local _cbm_in_t = false
+    local _cbm_bridged_getUiString
+    local function _cbm_finish_t(ok, ...)
+      _cbm_in_t = false
+      if ok then
+        return ...
+      end
+      error((...))
+    end
+    _cbm_bridged_getUiString = function(...)
+      local cur_t = _G.t
+      if not _cbm_in_t and type(cur_t) == "function" and cur_t ~= _cbm_bridged_getUiString then
+        _cbm_in_t = true
+        return _cbm_finish_t(pcall(cur_t, ...))
+      end
+      return _cbm_raw_getUiString(...)
+    end
+    _G.getUiString = _cbm_bridged_getUiString
+    _G.t = _cbm_bridged_getUiString
   else
     print("chriz-bg-modpack component 640: no UI string helper is available; the alias cannot be provided")
   end

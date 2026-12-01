@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.2.0-alpha.26 - 2026-12-01
+
+Alpha.26 fixes **640: Legacy UI text compatibility (`cbm_legacy_ui_strings`)** with standalone **Dragonspear UI++ `22.01.3`** on `2.7.3.0`:
+
+- **640 (`cbm_legacy_ui_strings`)**: Bridges `getUiString(...)` through any active `_G.t(...)` wrapper (with re-entrancy guard and multi-value return preservation) while keeping `t == getUiString` initially. On `2.7.3.0`, `Baldur.exe` calls `getUiString` directly when parsing `UI.MENU`, which previously bypassed `M_dui.lua`'s lazy `t()` translation wrapper and left `UIStrings` nil when EET's `START` menu ran `duiInitSettings({ eet = true })`, causing a black main menu with missing background and buttons.
+
 ## v0.2.0-alpha.25 - 2026-12-01
 
 Alpha.25 adds **702: Classic Grouped Weapon Proficiencies (`cbm_grouped_proficiencies`)** across `BG:EE`, `SoD`, `BG2:EE`, `EET`, and `IWD:EE` (`2.7.3.0`) without requiring EEex:
