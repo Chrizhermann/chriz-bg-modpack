@@ -1,0 +1,40 @@
+// Component 703: Spell & Buff-Expiry Audio Leveling
+// (BG:EE, SoD, BG2:EE, EET, IWD:EE; EEex optional for simultaneous op174 coalescing).
+//
+// 1) Installs silent OggS WAV replacements for the hardcoded engine area loops
+//    on Grease (ARE_M01, EFF_M31B), Web (ARE_M03, EFF_M19), and Entangle (ARE_P01).
+// 2) Installs 22 mastered non-clipping WAV files (Grease/Web cast cues + 18 overdriven
+//    spell and buff-expiry chimes) into override/ without altering any .SPL files.
+// 3) Updates GREASE.PRO and WEB.PRO to use the leveled cast/deployment cues.
+// 4) When EEex is present, installs override/M_CBMSND.lua and
+//    EEex_scripts/extra_pattern_dbs/CBMSND.db (coalesces identical same-tick
+//    opcode 174 sounds and Rest/Travel delayed buff-expiry bursts).
+
+COPY ~chriz-bg-modpack/spell-audio/wav~ ~override~
+
+ACTION_IF FILE_EXISTS_IN_GAME ~grease.pro~ BEGIN
+  COPY_EXISTING ~grease.pro~ ~override~
+    PATCH_IF SOURCE_SIZE >= 0x20 BEGIN
+      WRITE_ASCII 0x10 ~CBMGRFIR~ #8
+      WRITE_ASCII 0x18 ~CBMGRHIT~ #8
+    END
+  BUT_ONLY
+END
+
+ACTION_IF FILE_EXISTS_IN_GAME ~web.pro~ BEGIN
+  COPY_EXISTING ~web.pro~ ~override~
+    PATCH_IF SOURCE_SIZE >= 0x20 BEGIN
+      WRITE_ASCII 0x10 ~TRA_47~ #8
+      WRITE_ASCII 0x18 ~CBMWEBHT~ #8
+    END
+  BUT_ONLY
+END
+
+ACTION_IF FILE_EXISTS_IN_GAME ~M___EEex.lua~ BEGIN
+  COPY ~chriz-bg-modpack/spell-audio/m_cbmsnd.lua~ ~override/M_CBMSND.lua~
+  MKDIR ~EEex_scripts~ ~EEex_scripts/extra_pattern_dbs~
+  COPY ~chriz-bg-modpack/spell-audio/cbmsnd.db~ ~EEex_scripts/extra_pattern_dbs/CBMSND.db~
+  PRINT @7041
+END ELSE BEGIN
+  PRINT @7042
+END

@@ -31,6 +31,7 @@ from tests import test_bg1_early_party_xp as early_xp
 from tests import test_combat_quickloot as combat_quickloot
 from tests import test_fast_traps as fast_traps
 from tests import test_grouped_proficiencies as grouped_prof
+from tests import test_spell_audio_leveling as spell_audio
 from tests import test_marek_boomerang_dagger as marek
 from tests import test_recruitment_xp as recruitment
 from tests import test_release_archive as release_archive
@@ -810,6 +811,37 @@ class NewComponentReleaseAcceptanceTests(unittest.TestCase):
                 after_release = {k: v for k, v in self.game_files(game.root).items() if not k.endswith("DIALOG.TLK")}
                 expected_release = {k: v for k, v in before_release.items() if not k.endswith("DIALOG.TLK")}
                 self.assertEqual(expected_release, after_release)
+
+    def test_703_extracted_spell_audio_installs_with_and_without_eeex_and_restores(self) -> None:
+        src_dir = Path(__file__).resolve().parents[1] / "chriz-bg-modpack/spell-audio"
+        shipped_lua = (src_dir / "m_cbmsnd.lua").read_bytes()
+        shipped_db = (src_dir / "cbmsnd.db").read_bytes()
+        for eeex in (True, False):
+            with self.subTest(eeex=eeex), tempfile.TemporaryDirectory(
+                prefix="cbm-release-audio703-"
+            ) as raw:
+                game = utility.SyntheticGame(Path(raw) / "game", game="bg2ee", eeex=eeex)
+                (game.override / "grease.pro").write_bytes(spell_audio._make_pro("EFF_M31A", "EFF_M31B"))
+                (game.override / "web.pro").write_bytes(spell_audio._make_pro("TRA_47", "EFF_M19"))
+                if eeex:
+                    (game.root / "EEex_scripts" / "extra_pattern_dbs").mkdir(parents=True, exist_ok=True)
+                before = self.extract_release(game)
+                returncode, transcript = self.run_installer(game, 703)
+                self.assertEqual(0, returncode, transcript)
+                self.assertIn("SUCCESSFULLY INSTALLED", transcript)
+                self.assertRegex(game.active_log(), r"(?m)#0\s+#703\b")
+                after = self.game_files(game.root)
+                self.assertEqual(b"CBMGRFIR", after["OVERRIDE/GREASE.PRO"][0x10:0x18])
+                self.assertEqual(b"CBMWEBHT", after["OVERRIDE/WEB.PRO"][0x18:0x20])
+                for stem in spell_audio.ALL_WAVS:
+                    self.assertEqual(
+                        (src_dir / "wav" / f"{stem}.wav").read_bytes(),
+                        after[f"OVERRIDE/{stem.upper()}.WAV"],
+                    )
+                if eeex:
+                    self.assertEqual(shipped_lua, after["OVERRIDE/M_CBMSND.LUA"])
+                    self.assertEqual(shipped_db, after["EEEX_SCRIPTS/EXTRA_PATTERN_DBS/CBMSND.DB"])
+                self.assert_restored(game, 703, before)
 
 if __name__ == "__main__":
     unittest.main()
