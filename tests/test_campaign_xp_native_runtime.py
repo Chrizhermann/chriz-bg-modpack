@@ -1393,3 +1393,227 @@ def test_dual_preparation_uses_fallback_for_missing_or_edited_threshold(runtime,
         assert(a.aux.CBMBank.old.preUsable==64000)
         assert(a.aux.CBMBank.old.total==64000)
     ''')
+
+
+def test_prologue_chr_export_writes_transfer_receipt_and_respects_pending_transactions(runtime):
+    runtime.execute('''
+        chapter=0
+        function EEex_GameState_GetGlobalInt(key)
+            if key=='ENDOFBG1' then return ending end
+            if key=='INTOB' then return intoB end
+            if key=='CHAPTER' then return chapter end
+            error('unexpected global: '..tostring(key))
+        end
+        R.choice='chapter_caps'
+        local single=actor(0); R.Adopt(single)
+        single.m_baseStats.m_xp=20000
+        single.identity.reason='chr_export'; single.identity.serializing=true; single.identity.canMutate=false
+        local singleExport=R.Export(single)
+        assert(singleExport.initializing and singleExport.chrTransfer.base==20000)
+        assert(singleExport.chrTransfer.usable==16000 and singleExport.chrTransfer.sourceOwner==single.aux.CBMBank.ownerKey)
+        assert(single.aux.CBMBank.chrTransfer==nil)
+
+        local multi=actor(0,9); R.Adopt(multi)
+        multi.m_baseStats.m_xp=4413
+        multi.identity.reason='chr_export'; multi.identity.serializing=true; multi.identity.canMutate=false
+        local multiExport=R.Export(multi)
+        assert(multiExport.chrTransfer.base==4413 and multiExport.chrTransfer.usable==4413)
+
+        levels.FIGHTER['2']=2000
+        local dual=actor(0,9,8,2); R.Adopt(dual)
+        dual.m_baseStats.m_xp=18000
+        dual.identity.reason='chr_export'; dual.identity.serializing=true; dual.identity.canMutate=false
+        local dualExport=R.Export(dual)
+        assert(dualExport.chrTransfer.base==18000 and dualExport.chrTransfer.usable==16000)
+
+        -- Incomplete transactions still suppress chrTransfer during prologue export.
+        single.identity.serializing=false; single.identity.canMutate=true
+        local e=award(single,100); assert(R.BeforeAward(single,e)==1)
+        single.identity.serializing=true; single.identity.canMutate=false
+        assert(R.Export(single).chrTransfer==nil)
+        single.identity.serializing=false; single.identity.canMutate=true
+        assert(finishAward(single,e))
+        assert(writeXP(single,21000,0)==1)
+        single.identity.serializing=true; single.identity.canMutate=false
+        assert(R.Export(single).chrTransfer==nil)
+
+        -- Tampered XP on import still fails reconciliation and retains receipt.
+        local tampered=actor(16000); tampered.identity.birthReason='chr_import'
+        tampered.identity.ownerToken=string.rep('b',32); tampered.identity.incarnation='2'
+        R.Import(tampered,singleExport)
+        local ok,why=pcall(R.Snapshot,tampered,4294967295)
+        assert(not ok and tostring(why):find('changed XP'))
+        local retained=R.Export(tampered)
+        assert(retained.chrTransfer.base==20000 and retained.chrPending.sourceOwner==single.aux.CBMBank.ownerKey)
+    ''')
+
+
+def test_prologue_chr_import_with_transfer_reconciles_across_ch0_and_ch1(runtime):
+    runtime.execute('''
+        chapter=0
+        function EEex_GameState_GetGlobalInt(key)
+            if key=='ENDOFBG1' then return ending end
+            if key=='INTOB' then return intoB end
+            if key=='CHAPTER' then return chapter end
+            error('unexpected global: '..tostring(key))
+        end
+        R.choice='chapter_caps'
+        local donor=actor(0); R.Adopt(donor); donor.m_baseStats.m_xp=20000
+        donor.identity.reason='chr_export'; donor.identity.serializing=true; donor.identity.canMutate=false
+        local exported=R.Export(donor)
+
+        -- Import into a new Candlekeep Prologue (CHAPTER == 0) run.
+        local imported=actor(20000); imported.identity.birthReason='chr_import'
+        imported.identity.ownerToken=string.rep('b',32); imported.identity.incarnation='2'
+        R.Import(imported,exported); R.OnLoaded(imported)
+        assert(imported.aux.CBMBank.initializing and imported.aux.CBMBank.ownerKey==string.rep('b',32))
+        assert(imported.aux.CBMBank.chrPending==nil and imported.aux.CBMBank.chrTransfer==nil)
+        assert(imported.aux.CBMBankLifetime.origin=='chr_reconciled')
+        assert(R.ManualOwnership(imported)=='owned')
+        local e=award(imported,500); assert(R.BeforeAward(imported,e)==1); assert(finishAward(imported,e))
+        assert(imported.m_baseStats.m_xp==20500)
+
+        -- Transition CH0 -> CH1 via ManualOwnership before Snapshot (paused Level-Up click).
+        chapter=1
+        assert(R.ManualOwnership(imported)=='owned')
+        assert(not imported.aux.CBMBank.initializing and imported.aux.CBMBank.phase=='CH1')
+        local view=R.Snapshot(imported,4294967295)
+        assert(view.phase=='CH1' and view.activeUsable==16000 and view.activeBank==4500)
+        assert(imported.aux.CBMBank.floor==16000)
+
+        -- Existing dual exported from CH0 and imported directly into CH1 must not double-count threshold.
+        levels.FIGHTER['2']=2000
+        local dualDonor=actor(0,9,8,2); R.Adopt(dualDonor); dualDonor.m_baseStats.m_xp=18000
+        dualDonor.identity.reason='chr_export'; dualDonor.identity.serializing=true; dualDonor.identity.canMutate=false
+        local dualExport=R.Export(dualDonor)
+        local dualImported=actor(18000,9,8,2); dualImported.identity.birthReason='chr_import'
+        dualImported.identity.ownerToken=string.rep('c',32); dualImported.identity.incarnation='3'
+        R.Import(dualImported,dualExport); R.OnLoaded(dualImported)
+        assert(not dualImported.aux.CBMBank.initializing and dualImported.aux.CBMBank.phase=='CH1')
+        assert(R.ManualOwnership(dualImported)=='owned')
+        local dualView=R.Snapshot(dualImported,4294967295)
+        assert(dualView.retiredDebit==2000 and dualView.activeUsable==14000 and dualView.activeBank==4000 and dualView.total==20000)
+    ''')
+
+
+def test_non_initializing_chr_import_into_prologue_defers_and_clears_stale_preview(runtime):
+    runtime.execute('''
+        chapter=3
+        function EEex_GameState_GetGlobalInt(key)
+            if key=='ENDOFBG1' then return ending end
+            if key=='INTOB' then return intoB end
+            if key=='CHAPTER' then return chapter end
+            error('unexpected global: '..tostring(key))
+        end
+        R.choice='chapter_caps'
+        local singleDonor=actor(10000); R.Adopt(singleDonor)
+        assert(R.CaptureDualPreview(singleDonor)) -- cancelled preview left on donor
+        singleDonor.m_baseStats.m_xp=25000
+        singleDonor.identity.reason='chr_export'; singleDonor.identity.serializing=true; singleDonor.identity.canMutate=false
+        local singleExport=R.Export(singleDonor)
+
+        local dualDonor=actor(80000,2,0,7); R.Adopt(dualDonor)
+        assert(R.CaptureDualPreview(dualDonor)); assert(R.PrepareDual(dualDonor,4))
+        dualDonor.m_baseStats.m_xp=0; dualDonor.m_startTypeAI.m_Class=9; dualDonor.m_baseStats.m_flags=8
+        resetStage='completing'; assert(R.CompleteDual(dualDonor,4))
+        dualDonor.aux.CBMBank.manualLedger={schema=1,ownerKey=dualDonor.aux.CBMBank.ownerKey,records={'old packet'}}
+        dualDonor.m_baseStats.m_xp=5000
+        dualDonor.identity.reason='chr_export'; dualDonor.identity.serializing=true; dualDonor.identity.canMutate=false
+        local dualExport=R.Export(dualDonor)
+
+        -- Import both into a new CHAPTER == 0 prologue.
+        chapter=0
+        local sImp=actor(25000); sImp.identity.birthReason='chr_import'
+        sImp.identity.ownerToken=string.rep('b',32); sImp.identity.incarnation='2'
+        R.Import(sImp,singleExport); R.OnLoaded(sImp)
+        assert(sImp.aux.CBMBank.initializing and sImp.aux.CBMBank.dualPreview==nil)
+        assert(sImp.aux.CBMBank.ownerKey==string.rep('b',32) and R.ManualOwnership(sImp)=='owned')
+
+        local dImp=actor(5000,9,8,7); dImp.identity.birthReason='chr_import'
+        dImp.identity.ownerToken=string.rep('c',32); dImp.identity.incarnation='3'
+        R.Import(dImp,dualExport); R.OnLoaded(dImp)
+        assert(dImp.aux.CBMBank.initializing and dImp.aux.CBMBank.ownerKey==string.rep('c',32))
+        assert(dImp.aux.CBMBank.reconciled.manualLedger.ownerKey==string.rep('c',32))
+        assert(not pcall(R.ManualOwnership,dImp)) -- uninitialized dual stays gated in CH0
+
+        chapter=1
+        assert(R.ManualOwnership(sImp)=='owned')
+        assert(R.CaptureDualPreview(sImp)) -- no stale ownerKey collision
+        assert(R.ManualOwnership(dImp)=='owned')
+        local dView=R.Snapshot(dImp,4294967295)
+        assert(dView.phase=='CH1' and dView.retiredDebit==64000 and dView.activeUsable==5000)
+        assert(dImp.aux.CBMBank.manualLedger.ownerKey==string.rep('c',32))
+        assert(dImp.aux.CBMBank.old.rewardReceipt.ownerKey==string.rep('c',32))
+    ''')
+
+
+def test_legacy_prologue_chr_save_without_transfer_heals_on_load_and_manual_ownership(runtime):
+    runtime.execute('''
+        chapter=2
+        function EEex_GameState_GetGlobalInt(key)
+            if key=='ENDOFBG1' then return ending end
+            if key=='INTOB' then return intoB end
+            if key=='CHAPTER' then return chapter end
+            error('unexpected global: '..tostring(key))
+        end
+        R.choice='chapter_caps'
+        local partySpecs={{5,'single',4435},{2,'single',4423},{2,'single',4435},{9,'multi',4413},{1,'single',4399},{14,'multi',4413}}
+        local members={}
+        for i,spec in ipairs(partySpecs) do
+            local oldOwner=string.rep(tostring(i),32)
+            local newOwner=string.rep(string.char(96+i),32)
+            local a=actor(spec[3],spec[1])
+            a.identity.ownerToken=newOwner; a.identity.incarnation=tostring(10+i)
+            -- EEex 2.7.3.0 fires AddLoadedListener before party slots are seated.
+            a.party=false
+            local legacyCarrier={schema=2,policy='chapter_caps',ownerKey=oldOwner,baseAtAdoption=0,
+                info={kind=spec[2],class=spec[1]},revision=0,overflow=0,initializing=true,
+                chrPending={sourceOwner=oldOwner,newOwner=newOwner}}
+            R.Import(a,legacyCarrier); R.OnLoaded(a)
+            assert(a.aux.CBMBank.initializing and a.aux.CBMBank.chrPending~=nil)
+            a.party=true
+            members[i]={actor=a,newOwner=newOwner,xp=spec[3]}
+        end
+
+        -- Member 1: player opens Character Record while paused before Snapshot runs.
+        assert(R.ManualOwnership(members[1].actor)=='owned')
+        local firstView=R.Snapshot(members[1].actor,4294967295)
+        assert(firstView.phase=='CH2' and firstView.activeUsable==4435 and firstView.cap==16000)
+        assert(members[1].actor.aux.CBMBank.ownerKey==members[1].newOwner)
+        assert(members[1].actor.aux.CBMBank.chrPending==nil and not members[1].actor.aux.CBMBank.initializing)
+
+        -- Remaining party members heal via Snapshot and unlock ManualOwnership.
+        for i=2,#members do
+            local m=members[i]
+            local view=R.Snapshot(m.actor,4294967295)
+            assert(view.phase=='CH2' and view.activeUsable==m.xp and view.cap==16000)
+            assert(m.actor.aux.CBMBank.ownerKey==m.newOwner and m.actor.aux.CBMBank.chrPending==nil)
+            assert(not m.actor.aux.CBMBank.initializing and R.ManualOwnership(m.actor)=='owned')
+        end
+
+        -- Subsequent awards bank cleanly above the CH2 cap.
+        local e=award(members[1].actor,20000); assert(R.BeforeAward(members[1].actor,e)==1); assert(finishAward(members[1].actor,e))
+        local after=R.Snapshot(members[1].actor,4294967295)
+        assert(after.activeUsable==16000 and after.activeBank==8435)
+
+        -- Legacy prologue save loaded while still in CH0 transitions cleanly at CH1.
+        chapter=0
+        local ch0=actor(200); ch0.identity.ownerToken=string.rep('f',32); ch0.identity.incarnation='99'
+        ch0.party=false
+        R.Import(ch0,{schema=2,policy='chapter_caps',ownerKey=string.rep('9',32),baseAtAdoption=0,
+            info={kind='single',class=2},revision=0,overflow=0,initializing=true,
+            chrPending={sourceOwner=string.rep('9',32),newOwner=string.rep('f',32)}})
+        R.OnLoaded(ch0); ch0.party=true
+        assert(R.ManualOwnership(ch0)=='owned')
+        assert(ch0.aux.CBMBank.initializing and ch0.aux.CBMBank.ownerKey==string.rep('f',32) and ch0.aux.CBMBank.chrPending==nil)
+        chapter=1
+        assert(R.ManualOwnership(ch0)=='owned')
+        assert(not ch0.aux.CBMBank.initializing and ch0.aux.CBMBank.phase=='CH1')
+
+        -- Non-initializing CHR imports missing chrTransfer must still be rejected.
+        local activeNoReceipt=actor(5000); activeNoReceipt.identity.birthReason='chr_import'
+        activeNoReceipt.identity.ownerToken=string.rep('e',32); activeNoReceipt.identity.incarnation='88'
+        R.Import(activeNoReceipt,{schema=2,policy='chapter_caps',phase='CH1',revision=0,floor=0,overflow=0,kind='single',ownerKey=string.rep('8',32)})
+        local ok,why=pcall(R.ReconcileCHR,activeNoReceipt)
+        assert(not ok and tostring(why):find('native export entitlement receipt'))
+    ''')

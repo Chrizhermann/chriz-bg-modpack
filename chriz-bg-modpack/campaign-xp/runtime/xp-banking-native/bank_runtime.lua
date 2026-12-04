@@ -167,7 +167,18 @@ local function accountFromSeed(seed,info,phase)
         and seed.info.kind==info.kind and seed.info.class==info.class,
         "Pending adoption no longer matches native class")
     local result
-    if info.kind=="dual" then
+    if seed.reconciled~=nil then
+        assert(type(seed.reconciled)=="table" and seed.reconciled.policy==seed.policy
+            and seed.reconciled.kind==info.kind,"Invalid deferred CHR account")
+        if info.kind=="dual" then
+            assert(seed.info.oldClass==info.oldClass and seed.info.newClass==info.newClass
+                and type(seed.reconciled.old)=="table"
+                and seed.reconciled.old.class==info.oldClass
+                and seed.reconciled.old.newClass==info.newClass,"Pending retired class changed")
+        end
+        result=detached(seed.reconciled)
+        result.phase=phase
+    elseif info.kind=="dual" then
         assert(seed.info.oldClass==info.oldClass and seed.info.newClass==info.newClass
             and seed.info.oldLevel==info.oldLevel,"Pending retired class changed")
         result=R.account.AdoptExistingDual(seed.policy,phase,seed.baseAtAdoption,
@@ -178,6 +189,7 @@ local function accountFromSeed(seed,info,phase)
     result.ownerKey=seed.ownerKey
     if seed.lastWrite then result.lastWrite=detached(seed.lastWrite) end
     if seed.dualPreview then result.dualPreview=detached(seed.dualPreview) end
+    if seed.manualLedger then result.manualLedger=detached(seed.manualLedger) end
     validateOwned(result)
     return result
 end
@@ -279,14 +291,22 @@ function R.Export(sprite)
         local pending=exported.pendingAward or exported.pendingWrite or exported.pendingDual
         if pending then pending.laterNativeReplace=true else exported=settled(exported,identity) end
     end
-    if identity.reason=="chr_export" and state.schema==2 and not state.initializing
+    if identity.reason=="chr_export" and state.schema==2
         and not state.pendingDual and not state.pendingAward and not state.pendingWrite and not state.chrPending
         and not state.pendingManualProgression and not (state.old and state.old.pendingHLADelivery) then
         local success,transfer=pcall(function()
-            validateOwned(state)
             local info=R.ClassInfo(sprite)
-            assert(info.kind==state.kind,"CHR export class/account mismatch")
-            local view=R.account.Inspect(exported,sprite.m_baseStats.m_xp,
+            local account
+            if exported.initializing then
+                account=seedAccount(exported,sprite)
+            else
+                validateOwned(state)
+                assert(info.kind==state.kind and (info.kind~="dual" or
+                    (info.oldClass==state.old.class and info.newClass==state.old.newClass)),
+                    "CHR export class/account mismatch")
+                account=exported
+            end
+            local view=R.account.Inspect(account,sprite.m_baseStats.m_xp,
                 CBMBank_Reset.NativeCap(sprite),R.RetiredThreshold(info))
             return {schema=1,base=sprite.m_baseStats.m_xp,usable=view.usable,
                 sourceOwner=state.ownerKey}
@@ -295,6 +315,13 @@ function R.Export(sprite)
     end
     return exported
 end
+local function reownLedger(container,sourceOwner,newOwner)
+    if container and container.manualLedger then
+        assert(container.manualLedger.ownerKey==sourceOwner,"CHR reward ledger owner differs from its carrier")
+        container.manualLedger.previousOwnerKey=container.manualLedger.ownerKey
+        container.manualLedger.ownerKey=newOwner
+    end
+end
 function R.ReconcileCHR(sprite)
     local identity=identityOf(sprite)
     assert(identity.eligible and identity.canMutate and not identity.serializing,
@@ -302,46 +329,101 @@ function R.ReconcileCHR(sprite)
     assert(EEex_Sprite_GetCharacterIndex(sprite)>=0,"CHR association requires actual party membership")
     local aux=currentAux(sprite,identity)
     local state=aux[R.key]
-    validateOwned(state)
+    assert(type(state)=="table" and state.schema==2 and not state.excluded,
+        "Unsupported native account; preserve original carrier")
     local association=aux[R.bindingKey]
     assert(association and association.incarnation==identity.incarnation
         and association.origin=="chr_import" and association.ownerKey==state.ownerKey,
         "CHR association is not bound to this native lifetime")
-    local pending,receipt=state.chrPending,state.chrTransfer
-    assert(type(pending)=="table" and type(receipt)=="table" and receipt.schema==1,
-        "CHR bank requires a native export entitlement receipt")
     assert(not state.pendingDual and not state.pendingAward and not state.pendingWrite
         and not state.pendingManualProgression and not (state.old and state.old.pendingHLADelivery),
         "CHR contains an incomplete native transaction")
-    assert(type(pending.newOwner)=="string" and #pending.newOwner==32
-        and string.match(pending.newOwner,"^[0-9a-f]+$") and pending.sourceOwner==state.ownerKey
-        and receipt.sourceOwner==state.ownerKey,"CHR owner association is inconsistent")
+    local pending,receipt=state.chrPending,state.chrTransfer
+    assert(type(pending)=="table" and type(pending.newOwner)=="string" and #pending.newOwner==32
+        and string.match(pending.newOwner,"^[0-9a-f]+$") and pending.sourceOwner==state.ownerKey,
+        "CHR owner association is inconsistent")
+    local info=R.ClassInfo(sprite)
+    if state.initializing then
+        local provisional=seedAccount(state,sprite)
+        assert(provisional.revision<9007199254740991,"Account revision exhausted")
+        local nextSeed=detached(state)
+        if receipt~=nil then
+            assert(type(receipt)=="table" and receipt.schema==1 and receipt.sourceOwner==state.ownerKey,
+                "CHR owner association is inconsistent")
+            assert(uint(receipt.base) and uint(receipt.usable) and sprite.m_baseStats.m_xp==receipt.base,
+                "Native CHR import changed XP; separate entitlement reconciliation required")
+            if info.kind=="dual" then
+                local threshold=R.RetiredThreshold(info)
+                nextSeed.retiredThreshold=threshold
+                nextSeed.baseAtAdoption=math.max(0,receipt.usable-threshold)
+            else
+                nextSeed.baseAtAdoption=receipt.usable
+            end
+            if nextSeed.reconciled then nextSeed.reconciled.floor=receipt.usable end
+        end
+        nextSeed.ownerKey=pending.newOwner
+        nextSeed.revision=provisional.revision+1
+        nextSeed.overflow=provisional.overflow
+        nextSeed.chrPending,nextSeed.chrTransfer,nextSeed.dualPreview=nil,nil,nil
+        reownLedger(nextSeed,state.ownerKey,pending.newOwner)
+        if nextSeed.reconciled then
+            nextSeed.reconciled.ownerKey=pending.newOwner
+            nextSeed.reconciled.revision=nextSeed.revision
+            nextSeed.reconciled.overflow=nextSeed.overflow
+            nextSeed.reconciled.dualPreview=nil
+            if nextSeed.reconciled.old and nextSeed.reconciled.old.rewardReceipt then
+                nextSeed.reconciled.old.rewardReceipt.previousOwnerKey=nextSeed.reconciled.old.rewardReceipt.ownerKey
+                nextSeed.reconciled.old.rewardReceipt.ownerKey=pending.newOwner
+            end
+            reownLedger(nextSeed.reconciled,state.ownerKey,pending.newOwner)
+            reownLedger(nextSeed.reconciled.old and nextSeed.reconciled.old.rewardReceipt,state.ownerKey,pending.newOwner)
+        end
+        seedAccount(nextSeed,sprite)
+        local known,phase=pcall(R.CurrentPhase,nil,nextSeed.policy)
+        if not known then
+            aux[R.key]=detached(nextSeed)
+            aux[R.bindingKey]={incarnation=identity.incarnation,ownerKey=nextSeed.ownerKey,origin="chr_reconciled"}
+            return true
+        end
+        local nextState=accountFromSeed(nextSeed,info,phase)
+        aux[R.key]=detached(nextState)
+        bind(aux,identity,nextState,"chr_reconciled")
+        return true
+    end
+    validateOwned(state)
+    assert(type(receipt)=="table" and receipt.schema==1,
+        "CHR bank requires a native export entitlement receipt")
+    assert(receipt.sourceOwner==state.ownerKey,"CHR owner association is inconsistent")
     assert(uint(receipt.base) and uint(receipt.usable) and sprite.m_baseStats.m_xp==receipt.base,
         "Native CHR import changed XP; separate entitlement reconciliation required")
-    local info=R.ClassInfo(sprite)
     assert(info.kind==state.kind and (info.kind~="dual" or
         (info.oldClass==state.old.class and info.newClass==state.old.newClass)),
         "Native CHR import changed class identity")
     local nextState=detached(state)
-    nextState.phase=R.CurrentPhase(nil,nextState.policy) -- NEW run: never carry the old run's high-water mark
+    local known,phase=pcall(R.CurrentPhase,nil,nextState.policy)
+    nextState.phase=known and phase or (nextState.policy=="chapter_caps" and "CH1" or "BG1") -- NEW run: never carry the old run's high-water mark
     nextState.floor=receipt.usable -- retain already usable progress, not the bank
     nextState.ownerKey=pending.newOwner
     assert(nextState.revision<9007199254740991,"Account revision exhausted")
     nextState.revision=nextState.revision+1
-    nextState.chrPending,nextState.chrTransfer=nil,nil
+    nextState.chrPending,nextState.chrTransfer,nextState.dualPreview=nil,nil,nil
     if nextState.old and nextState.old.rewardReceipt then
         nextState.old.rewardReceipt.previousOwnerKey=nextState.old.rewardReceipt.ownerKey
         nextState.old.rewardReceipt.ownerKey=nextState.ownerKey
     end
-    for _,container in ipairs({nextState,nextState.old and nextState.old.rewardReceipt or {}}) do
-        if container.manualLedger then
-            assert(container.manualLedger.ownerKey==state.ownerKey,"CHR reward ledger owner differs from its carrier")
-            container.manualLedger.previousOwnerKey=container.manualLedger.ownerKey
-            container.manualLedger.ownerKey=nextState.ownerKey
-        end
-    end
+    reownLedger(nextState,state.ownerKey,nextState.ownerKey)
+    reownLedger(nextState.old and nextState.old.rewardReceipt,state.ownerKey,nextState.ownerKey)
     validateOwned(nextState)
-    aux[R.key]=nextState
+    if not known then
+        local deferred={schema=2,initializing=true,policy=nextState.policy,ownerKey=nextState.ownerKey,
+            baseAtAdoption=nextState.floor,info=info,retiredThreshold=R.RetiredThreshold(info),
+            overflow=nextState.overflow,revision=nextState.revision,reconciled=detached(nextState)}
+        seedAccount(deferred,sprite)
+        aux[R.key]=detached(deferred)
+        aux[R.bindingKey]={incarnation=identity.incarnation,ownerKey=deferred.ownerKey,origin="chr_reconciled"}
+        return true
+    end
+    aux[R.key]=detached(nextState)
     bind(aux,identity,nextState,"chr_reconciled")
     return true
 end
@@ -918,9 +1000,25 @@ function R.ManualOwnership(sprite)
     local state=aux[R.key]
     if state==nil or (type(state)=="table" and state.excluded==true) then return "passthrough" end
     assert(identity.canMutate and not identity.serializing,"Cannot level an owned actor during serialization/copy")
+    if state.chrPending and EEex_Sprite_GetCharacterIndex(sprite)>=0 then
+        R.ReconcileCHR(sprite)
+        state=aux[R.key]
+    end
     assertBound(aux,identity,state)
-    assert(not state.initializing and not state.chrPending,"Owned campaign account is not initialized")
-    validateOwned(state)
+    assert(not state.chrPending,"Owned campaign account is not initialized")
+    if state.initializing and EEex_Sprite_GetCharacterIndex(sprite)>=0 then
+        local known,phase=pcall(R.CurrentPhase,nil,state.policy)
+        if known then
+            state=accountFromSeed(state,R.ClassInfo(sprite),phase)
+            aux[R.key]=detached(state)
+        end
+    end
+    if state.initializing then
+        local seeded=seedAccount(state,sprite)
+        assert(seeded.kind~="dual","Owned campaign account is not initialized")
+    else
+        validateOwned(state)
+    end
     assert(not state.pendingDual and not state.pendingAward and not state.pendingWrite
         and not state.pendingManualProgression,"An earlier owned progression transaction needs reconciliation")
     assert(not (state.old and state.old.pendingHLADelivery),"Old HLA delivery needs reconciliation")
