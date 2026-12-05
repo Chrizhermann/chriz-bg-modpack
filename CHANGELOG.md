@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.2.0-alpha.29 - 2026-12-06
+
+Alpha.29 fixes `.CHR` character export/import reconciliation in the Candlekeep Prologue (`CHAPTER == 0`) for **650 / 652: Campaign XP Banking (`cbm_campaign_xp` / `cbm_chapter_xp_caps`)**:
+
+- **Prologue `.CHR` export & import (`R.Export`, `R.ReconcileCHR`, `R.ManualOwnership`)**:
+  - `R.Export` now writes `chrTransfer` receipts when exporting a provisional Candlekeep Prologue (`state.initializing == true`) character via `.CHR` while still suppressing receipts on incomplete banking/dual transactions.
+  - `R.ReconcileCHR` cleanly reconciles `initializing == true` `.CHR` imports both **with** `chrTransfer` and automatically **without** `chrTransfer` (healing already affected saves on load instead of rejecting them and leaving characters permanently stuck in `initializing + chrPending` with a disabled Level-Up button across all chapters).
+  - Preserves retired dual-class `retiredThreshold` separation on prologue seeds, wraps non-initializing `.CHR` imports entering `CHAPTER == 0` into deferred reconciled seeds (clearing stale `dualPreview`), and promotes/validates reconciled or initialized party slots inside `R.ManualOwnership` even when saves unmarshal paused with `GetCharacterIndex == -1` during `OnLoaded`. See the [Campaign XP Banking guide](docs/campaign-xp-banking.md).
+
 ## v0.2.0-alpha.28 - 2026-12-02
 
 Alpha.28 adds **704: Combat & Targeting Quality of Life (`cbm_combat_targeting_qol`)** across `BG:EE`, `SoD`, `BG2:EE`, `EET`, and `IWD:EE` (`2.7.3.0`) with **EEex**:
