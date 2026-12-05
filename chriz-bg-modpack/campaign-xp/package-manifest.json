@@ -221,7 +221,7 @@
     },
     "runtime/xp-banking-native/bank_runtime.lua": {
       "source": "research/xp-banking-native/bank_runtime.lua",
-      "sha256": "dd9855f8b87c1349cc4436efb2560d0051299d8e326efab387aa0072b1a106a9"
+      "sha256": "48d7fd6f803fedec67e3d5ead1d0379fcd74f13bb1b8776750f77ee75629d8fb"
     },
     "runtime/xp-banking-native/callback_abi.lua": {
       "source": "research/xp-banking-native/callback_abi.lua",

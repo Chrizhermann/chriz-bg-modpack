@@ -263,7 +263,7 @@ class PublicSurfaceTests(unittest.TestCase):
                 "docs/spell-audio-leveling.md",
                 "docs/combat-targeting-qol.md",
                 "docs/rasaad-gamaz-guard.md",
-                "docs/releases/v0.2.0-alpha.28.md",
+                "docs/releases/v0.2.0-alpha.29.md",
                 "docs/we-overwrite.md",
             },
             {path for path in files if path.startswith("docs/")},
