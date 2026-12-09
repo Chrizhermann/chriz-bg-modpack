@@ -8,11 +8,10 @@ from __future__ import annotations
 
 import argparse
 import pathlib
+import random
 import struct
 import sys
 import zlib
-
-import numpy as np
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 OUT_PATH = ROOT / "chriz-bg-modpack" / "ui-search" / "czsrcsb.bam"
@@ -21,12 +20,12 @@ WIDTH = 50
 HEIGHT = 52
 
 
-def _build_palette() -> np.ndarray:
+def _build_palette() -> list[tuple[int, int, int, int]]:
     """Build a 256-entry RGBA palette (index 0 = transparent RGB(0,255,0))."""
-    pal = np.zeros((256, 4), dtype=np.uint8)
+    pal: list[tuple[int, int, int, int]] = [(0, 0, 0, 0)] * 256
     pal[0] = (0, 255, 0, 0)  # IE BAM V1 transparent key
 
-    def set_ramp(start: int, count: int, c0: tuple[int, int, int], c1: tuple[int, int, int]):
+    def set_ramp(start: int, count: int, c0: tuple[int, int, int], c1: tuple[int, int, int]) -> None:
         for i in range(count):
             t = i / max(1, count - 1)
             r = int(round(c0[0] + (c1[0] - c0[0]) * t))
@@ -66,25 +65,25 @@ def _gold_idx(tone: float) -> int:
     return 129 + int(round(t * 47))
 
 
-def _render_frame(state: int) -> np.ndarray:
+def _render_frame(state: int) -> list[bytearray]:
     """Render one 50x52 indexed frame: 0=normal, 1=pressed, 2=active, 3=disabled."""
     pressed = state == 1
     active = state == 2
     disabled = state == 3
-    img = np.zeros((HEIGHT, WIDTH), dtype=np.uint8)
+    img = [bytearray(WIDTH) for _ in range(HEIGHT)]
 
     # Deterministic micro-grain for authentic weathered BG2 stone surface
-    rng = np.random.default_rng(2026 + state * 17)
-    grain = rng.uniform(-0.045, 0.045, size=(HEIGHT, WIDTH))
+    rng = random.Random(2026 + state * 17)
+    grain = [[rng.uniform(-0.045, 0.045) for _ in range(WIDTH)] for _ in range(HEIGHT)]
 
     # 1. Outer stone plate (1 px dark mortar border at perimeter, corner bevels)
     for y in range(HEIGHT):
         for x in range(WIDTH):
             if (x in (0, WIDTH - 1)) and (y in (0, HEIGHT - 1)):
-                img[y, x] = _stone_idx(0.04, disabled)
+                img[y][x] = _stone_idx(0.04, disabled)
                 continue
             if x == 0 or y == 0 or x == WIDTH - 1 or y == HEIGHT - 1:
-                img[y, x] = _stone_idx(0.08, disabled)
+                img[y][x] = _stone_idx(0.08, disabled)
                 continue
 
             # Outer raised stone bevel (2..5 px from edges)
@@ -98,15 +97,15 @@ def _render_frame(state: int) -> np.ndarray:
                 if active and edge_dist in (1, 2):
                     # Subtle warm gold highlight rim matching STONSLOT active state
                     gold_t = 0.88 if (d_top <= 2 or d_left <= 2) else 0.52
-                    img[y, x] = _gold_idx(gold_t)
+                    img[y][x] = _gold_idx(gold_t)
                     continue
                 if d_top <= 2 or d_left <= 2:
-                    tone = (0.34 if pressed else 0.62) + grain[y, x]
+                    tone = (0.34 if pressed else 0.62) + grain[y][x]
                 elif d_bot <= 2 or d_right <= 2:
-                    tone = (0.50 if pressed else 0.20) + grain[y, x]
+                    tone = (0.50 if pressed else 0.20) + grain[y][x]
                 else:
-                    tone = (0.36 if active else 0.30) + grain[y, x]
-                img[y, x] = _stone_idx(tone, disabled)
+                    tone = (0.36 if active else 0.30) + grain[y][x]
+                img[y][x] = _stone_idx(tone, disabled)
                 continue
 
             # Inner sunken recessed well (x=9..40, y=9..42)
@@ -124,8 +123,8 @@ def _render_frame(state: int) -> np.ndarray:
                 tone = 0.40 if not pressed else 0.30
             else:
                 base = 0.24 if pressed else (0.31 if active else 0.28)
-                tone = base + grain[y, x] * 0.85
-            img[y, x] = _stone_idx(tone, disabled)
+                tone = base + grain[y][x] * 0.85
+            img[y][x] = _stone_idx(tone, disabled)
 
     # 2. Engraved antique brass/bone magnifying glass in the sunken stone well
     ox = 1 if pressed else 0
@@ -142,7 +141,7 @@ def _render_frame(state: int) -> np.ndarray:
             if dist < r_inner - 0.3:
                 # Subtle concave lens glass shading
                 glass_t = max(0.0, min(1.0, 0.35 - 0.18 * (dx + dy) / r_inner))
-                img[y, x] = 225 + int(round(glass_t * 30))
+                img[y][x] = 225 + int(round(glass_t * 30))
 
             # Shadow behind ring & handle
             sdx = (x - 1.2) - cx
@@ -156,7 +155,7 @@ def _render_frame(state: int) -> np.ndarray:
             perp = abs(hx - hy) * 0.7071
             in_shadow_handle = (r_outer - 1.0) <= proj <= 19.2 and perp <= 1.85
             if in_shadow_ring or in_shadow_handle:
-                img[y, x] = _stone_idx(0.06, disabled)
+                img[y][x] = _stone_idx(0.06, disabled)
 
     # Second pass: antique engraved brass ring + handle with specular top-left arc
     for y in range(11, HEIGHT - 11):
@@ -169,7 +168,7 @@ def _render_frame(state: int) -> np.ndarray:
                 light = (-dx - dy) / (2.0 * r_outer)
                 radial = 1.0 - abs(dist - (r_inner + r_outer) * 0.5) / ((r_outer - r_inner) * 0.55)
                 tone = 0.42 + 0.36 * light + 0.22 * radial + (0.10 if active else 0.0)
-                img[y, x] = _brass_idx(tone, disabled)
+                img[y][x] = _brass_idx(tone, disabled)
                 continue
 
             proj = (dx + dy) * 0.7071
@@ -179,17 +178,16 @@ def _render_frame(state: int) -> np.ndarray:
                 ridge = 1.0 - (abs(perp_signed) / 1.8)
                 bevel = -0.18 if perp_signed > 0.2 else 0.16
                 tone = 0.42 + 0.34 * ridge + bevel + (0.08 if active else 0.0)
-                img[y, x] = _brass_idx(tone, disabled)
+                img[y][x] = _brass_idx(tone, disabled)
 
     return img
 
 
-def _rle_encode(idx: np.ndarray, rle_index: int = 0) -> bytes:
-    flat = idx.ravel()
+def _rle_encode(flat: bytes, rle_index: int = 0) -> bytes:
     out = bytearray()
-    i, n = 0, flat.size
+    i, n = 0, len(flat)
     while i < n:
-        v = int(flat[i])
+        v = flat[i]
         if v == rle_index:
             j = i
             while j < n and flat[j] == rle_index and (j - i) < 256:
@@ -218,8 +216,8 @@ def build_bam_bytes() -> bytes:
     entries: list[bytes] = []
     cur = off_data
     for fr in frames:
-        rle_blob = _rle_encode(fr, 0)
-        raw_blob = fr.tobytes()
+        raw_blob = b"".join(fr)
+        rle_blob = _rle_encode(raw_blob, 0)
         if len(rle_blob) < len(raw_blob):
             blob, flag = rle_blob, 0
         else:
@@ -233,7 +231,7 @@ def build_bam_bytes() -> bytes:
     )
     raw_bam += b"".join(entries)
     raw_bam += struct.pack("<HH", len(flt), 0)
-    raw_bam += pal[:, [2, 1, 0, 3]].astype(np.uint8).tobytes()
+    raw_bam += b"".join(bytes((b, g, r, a)) for (r, g, b, a) in pal)
     raw_bam += struct.pack(f"<{len(flt)}H", *flt)
     raw_bam += b"".join(blobs)
 
