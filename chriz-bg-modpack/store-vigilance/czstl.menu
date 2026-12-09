@@ -1,6 +1,6 @@
 -- Chriz BG Modpack: Store Vigilance HUD prototypes & Caught Restitution modal (Component 701).
--- Uses plain named items copied into STORE_BUYSELL via EEex_Menu_CreateTemplateFromCopy
--- to avoid cross-menu template injection crashes on BG:EE 2.7.3.0 (eeex-ui.md).
+-- Uses plain named items copied via EEex_Menu_CreateTemplateFromCopy to avoid cross-menu
+-- template injection crashes on BG:EE 2.7.3.0 (eeex-ui.md).
 menu
 {
 	name 'CZSTL_PROTOTYPES'
@@ -8,11 +8,20 @@ menu
 
 	label
 	{
-		name "CZSTL_PROTO_StatusBadge"
-		area 0 0 320 24
-		enabled "CZSTL.IsHudVisible() and CZSTL.OnTick() == nil"
-		rectangle 3
-		rectangle opacity 180
+		name "CZSTL_PROTO_TierBadge"
+		area 0 0 204 42
+		enabled "CZSTL.IsHudVisible()"
+		text lua "CZSTL.GetHudTierText()"
+		text style "label"
+		text align center center
+		ignoreEvents
+	}
+
+	label
+	{
+		name "CZSTL_PROTO_StatusWell"
+		area 0 0 218 68
+		enabled "CZSTL.IsHudVisible()"
 		text lua "CZSTL.GetHudStatusText()"
 		text style "normal"
 		text align center center
@@ -24,7 +33,7 @@ menu
 		name "CZSTL_PROTO_FineButton"
 		area 0 0 201 43
 		bam GUIOSTUM
-		enabled "CZSTL.IsFineButtonVisible()"
+		enabled "(CZSTL.OnTick() == nil) and CZSTL.IsFineButtonVisible()"
 		clickable lua "CZSTL.IsFineButtonClickable()"
 		text lua "CZSTL.GetFineButtonText()"
 		text style "button"
@@ -38,42 +47,53 @@ menu
 	align center center
 	modal
 	ignoreEsc
-	size 520 290
+	onOpen ""
 
 	label
 	{
-		area 0 0 520 290
-		rectangle 3
-		rectangle opacity 235
+		area 0 0 657 234
+		mosaic GUIERR6
 	}
+
 	label
 	{
-		area 24 18 472 36
-		text lua "CZSTL.GetCaughtTitle()"
-		text style "title"
+		area 36 22 585 126
+		text lua "CZSTL.GetCaughtBodyText()"
+		text style "label"
 		text align center center
 	}
-	text
-	{
-		area 32 64 456 148
-		text lua "CZSTL.GetCaughtBodyText()"
-		text style "normal"
-	}
+
 	button
 	{
-		area 32 226 218 44
-		bam GUIOSTUM
+		name "CZSTL_CAUGHT_PAY_BTN"
+		area 20 170 302 44
+		bam GUIOSTCL
+		enabled "CZSTL.IsCaughtTwoButton()"
 		clickable lua "CZSTL.CanAffordCaughtFine()"
 		text lua "CZSTL.GetCaughtPayButtonText()"
 		text style "button"
 		action "CZSTL.OnCaughtPayFine()"
 	}
+
 	button
 	{
-		area 270 226 218 44
-		bam GUIOSTUM
+		name "CZSTL_CAUGHT_REFUSE_BTN"
+		area 335 170 302 44
+		bam GUIOSTCL
+		enabled "CZSTL.IsCaughtTwoButton()"
 		text lua "CZSTL.GetCaughtRefuseButtonText()"
 		text style "button"
 		action "CZSTL.OnCaughtRefuseAndLeave()"
+	}
+
+	button
+	{
+		name "CZSTL_CAUGHT_SINGLE_BTN"
+		area 177 170 302 44
+		bam GUIOSTCL
+		enabled "not CZSTL.IsCaughtTwoButton()"
+		text lua "CZSTL.GetCaughtSingleButtonText()"
+		text style "button"
+		action "CZSTL.OnCaughtSingleConfirm()"
 	}
 }

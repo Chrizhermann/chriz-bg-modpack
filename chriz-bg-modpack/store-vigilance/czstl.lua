@@ -1360,38 +1360,49 @@ function M.IsHudVisible()
     return state.info.isFence or state.info.nativeCanSteal or state.rec.fine > 0
 end
 
+function M.GetHudTierText()
+    local state = M.EvaluateOpenStore()
+    if not state then return "" end
+    if state.rec.fine > 0 then
+        return "^0xFF4444FFBANNED^-"
+    end
+    if state.info.isFence then
+        return "^0xFFFFCC44UNDERWORLD FENCE^-"
+    end
+    local bag = (state.calc and state.calc.bagSaved) and " [Bag]" or ""
+    return "^0xFF82BEDF" .. state.tierName .. bag .. "^-"
+end
+
 function M.GetHudStatusText()
     local state = M.EvaluateOpenStore()
     if not state then return "" end
     local rec = state.rec
     if rec.fine > 0 then
-        return string.format("^0xFF4444FFBanned - Pay %d GP Fine to Trade^-", rec.fine)
+        return string.format("^0xFF4444FFPay %d Gold Fine\nto Trade Again^-", rec.fine)
     end
     if state.info.isFence then
-        return string.format("^0xFF44CCFFUnderworld Fence (-%d%% on Stolen) | No Stealing^-", M.GetFenceCommissionPct())
+        return string.format("^0xFF44CCFF-%d%% on Stolen Goods^-\nNo Stealing Here", M.GetFenceCommissionPct())
     end
     if not state.info.nativeCanSteal then return "" end
 
     if rec.vig >= 100 then
-        return string.format("%sLocked Down (100/100)^- | %s", state.stageColor, state.tierName)
+        return string.format("%sLocked Down (100/100)^-\nStealing Unavailable", state.stageColor)
     end
     if state.multiSelected then
-        return string.format("%s%s (%d/100)^- | Select 1 item to Steal", state.stageColor, state.stageName, rec.vig)
+        return string.format("%s%s (%d/100)^-\nSelect 1 Item to Steal", state.stageColor, state.stageName, rec.vig)
     end
     if state.calc then
-        local bagTag = state.calc.bagSaved and " ^0xFF99EEAA[Bag]^-" or ""
         return string.format(
-            "Steal: %s%d%%^- | %s%s (%d/100)^- (+%d)%s",
+            "Steal: %s%d%%^- (+%d Vig)\n%s%s (%d/100)^-",
             state.stageColor,
             state.calc.chance,
+            state.calc.vigGain,
             state.stageColor,
             state.stageName,
-            rec.vig,
-            state.calc.vigGain,
-            bagTag
+            rec.vig
         )
     end
-    return string.format("%s | %s%s (%d/100)^-", state.tierName, state.stageColor, state.stageName, rec.vig)
+    return string.format("%s%s (%d/100)^-\nSelect 1 Item to Steal", state.stageColor, state.stageName, rec.vig)
 end
 
 function M.IsFineButtonVisible()
@@ -1409,7 +1420,7 @@ end
 function M.GetFineButtonText()
     local state = M.EvaluateOpenStore()
     if not state or state.rec.fine <= 0 then return "Pay Fine" end
-    return string.format("Pay Fine (%d GP)", state.rec.fine)
+    return string.format("Pay %d Gold", state.rec.fine)
 end
 
 function M.OnPayStoreBanFineClick()
@@ -1421,7 +1432,7 @@ function M.OnPayStoreBanFineClick()
     state.rec.fine = 0
     M.SaveStoreRecord(state.info.storeKey, state.rec)
     if type(_G.Infinity_DisplayString) == "function" then
-        pcall(_G.Infinity_DisplayString, string.format("[Merchant Vigilance] Paid %d GP restitution to %s.", fine, state.info.displayName))
+        pcall(_G.Infinity_DisplayString, string.format("[Merchant Vigilance] Paid %d Gold restitution to %s.", fine, state.info.displayName))
     end
     if _G.storeScreen and _G.storeScreen.UpdateBuySellPanel then
         pcall(function() _G.storeScreen:UpdateBuySellPanel() end)
@@ -1429,8 +1440,13 @@ function M.OnPayStoreBanFineClick()
 end
 
 -- ============================================================================
--- Caught Consequences & 2-Button Modal Callbacks
+-- Caught Consequences & Wide GUIERR6 Modal Callbacks
 -- ============================================================================
+
+local function _cleanItemLabel(lbl)
+    if type(lbl) ~= "string" or lbl == "" then return "his wares" end
+    return (lbl:gsub("%s*%(%d+%)%s*$", ""))
+end
 
 function M.ComputeCaughtFine(price)
     local p = math.max(0, tonumber(price) or 0)
@@ -1441,24 +1457,43 @@ function M.GetCaughtTitle()
     return "Caught Red-Handed!"
 end
 
+function M.IsCaughtTwoButton()
+    local cp = M._state.caughtPending
+    if not cp then return false end
+    return (not cp.minor) and M.CanAffordCaughtFine()
+end
+
 function M.GetCaughtBodyText()
     local cp = M._state.caughtPending
     if not cp then return "" end
+    local itemName = _cleanItemLabel(cp.itemLabel)
+    if cp.minor then
+        return string.format(
+            "^0xFF55AAFFSuspicious Fingers^-\n%s slams the counter lid down before you can snatch %s.\n\"Keep your hands where I can see them!\"",
+            cp.storeName,
+            itemName
+        )
+    end
+    if M.CanAffordCaughtFine() then
+        return string.format(
+            "^0xFF4444FFCaught Red-Handed!^-\n%s catches you reaching for %s\nand locks the display cases.\n\"Pay %d Gold right now, or get out before I call the guards!\"",
+            cp.storeName,
+            itemName,
+            cp.fine
+        )
+    end
     return string.format(
-        "%s caught you attempting to steal %s!\n\n"
-        .. "The shop's display cases are now permanently Locked Down against further theft. "
-        .. "The proprietor demands %d GP in immediate restitution - or they will bar you from the premises and report your conduct (%d Reputation).",
+        "^0xFF4444FFCaught Red-Handed!^-\n%s catches you reaching for %s\nand locks the display cases.\n\"You can't cover %d Gold! Out before I call the guards!\"",
         cp.storeName,
-        cp.itemLabel,
-        cp.fine,
-        -cp.repLoss
+        itemName,
+        cp.fine
     )
 end
 
 function M.GetCaughtPayButtonText()
     local cp = M._state.caughtPending
-    if not cp then return "Pay Fine" end
-    return string.format("Pay Fine (%d GP)", cp.fine)
+    if not cp then return "Pay Gold" end
+    return string.format("Pay %d Gold", cp.fine)
 end
 
 function M.CanAffordCaughtFine()
@@ -1469,8 +1504,33 @@ end
 
 function M.GetCaughtRefuseButtonText()
     local cp = M._state.caughtPending
-    if not cp then return "Refuse & Leave" end
-    return string.format("Refuse & Leave (-%d Rep)", cp.repLoss)
+    if not cp then return "Refuse" end
+    return string.format("Refuse (-%d Reputation)", cp.repLoss)
+end
+
+function M.GetCaughtSingleButtonText()
+    local cp = M._state.caughtPending
+    if not cp then return "Done" end
+    if cp.minor then return "Step Back" end
+    return string.format("Leave (-%d Reputation)", cp.repLoss)
+end
+
+function M.OnCaughtSingleConfirm()
+    local cp = M._state.caughtPending
+    if not cp then
+        if type(_G.Infinity_PopMenu) == "function" then
+            pcall(_G.Infinity_PopMenu, "CZSTL_CAUGHT")
+        end
+        return
+    end
+    if cp.minor then
+        M._state.caughtPending = nil
+        if type(_G.Infinity_PopMenu) == "function" then
+            pcall(_G.Infinity_PopMenu, "CZSTL_CAUGHT")
+        end
+    else
+        M.OnCaughtRefuseAndLeave()
+    end
 end
 
 function M.OnCaughtPayFine()
@@ -1487,7 +1547,7 @@ function M.OnCaughtPayFine()
         pcall(_G.Infinity_PopMenu, "CZSTL_CAUGHT")
     end
     if type(_G.Infinity_DisplayString) == "function" then
-        pcall(_G.Infinity_DisplayString, string.format("[Merchant Vigilance] Paid %d GP fine at %s. Stealing is now Locked Down.", cp.fine, cp.storeName))
+        pcall(_G.Infinity_DisplayString, string.format("[Merchant Vigilance] Paid %d Gold fine at %s. Stealing is now Locked Down.", cp.fine, cp.storeName))
     end
     if _G.storeScreen and _G.storeScreen.UpdateBuySellPanel then
         pcall(function() _G.storeScreen:UpdateBuySellPanel() end)
@@ -1510,12 +1570,15 @@ function M.OnCaughtRefuseAndLeave()
     if type(_G.Infinity_PopMenu) == "function" then
         pcall(_G.Infinity_PopMenu, "CZSTL_CAUGHT")
     end
-    if _G.storeScreen and type(_G.storeScreen.OnMainDoneButtonClick) == "function" then
+    local closedImmediately = false
+    if _G.storeScreen and _G.storeScreen.OnMainDoneButtonClick then
         pcall(function() _G.storeScreen:OnMainDoneButtonClick() end)
+        closedImmediately = not M._IsStoreScreenActive()
     end
+    M._state.pendingCloseStore = not closedImmediately
     M._AdjustPartyReputation(-repLoss)
     if type(_G.Infinity_DisplayString) == "function" then
-        pcall(_G.Infinity_DisplayString, string.format("[Merchant Vigilance] Refused %d GP fine at %s (-%d Reputation, barred until paid).", fine, sName, repLoss))
+        pcall(_G.Infinity_DisplayString, string.format("[Merchant Vigilance] Refused %d Gold fine at %s (-%d Reputation, barred until paid).", fine, sName, repLoss))
     end
 end
 
@@ -1559,19 +1622,28 @@ function M._HandleStealFailure(state, roll)
         rec.vig = _clamp(rec.vig + 35, rec.permFloor, 99)
         M.SaveStoreRecord(info.storeKey, rec)
         M._ApplyOrSyncDistrustMarkup(info, rec)
-        local msg = string.format(
-            "%s catches your hand near %s!\n\n\"Keep your fingers where I can see them!\" Vigilance rises sharply (%d/100), and this merchant raises prices by 10%%.",
-            info.displayName, itemLabel, rec.vig
-        )
+        M._state.caughtPending = {
+            minor     = true,
+            storeKey  = info.storeKey,
+            storeName = info.displayName,
+            itemLabel = itemLabel,
+            fine      = 0,
+            repLoss   = 0,
+            tier      = tier,
+        }
         if type(_G.Infinity_DisplayString) == "function" then
             pcall(_G.Infinity_DisplayString, string.format("[Steal Failed] Caught by %s (rolled %d > %d%%) - Vigilance %d/100 (+10%% prices).",
                 info.displayName, roll, state.calc and state.calc.chance or 1, rec.vig))
         end
-        if type(_G.popupInfo) == "function" then
-            pcall(_G.popupInfo, msg)
-        end
+        -- UpdateBuySellPanel MUST run before pushing any modal menu (Baldur.exe 2.7.3.0 0xC0000005 guard).
         if _G.storeScreen and _G.storeScreen.UpdateBuySellPanel then
             pcall(function() _G.storeScreen:UpdateBuySellPanel() end)
+        end
+        if type(_G.Infinity_PushMenu) == "function" and M._state.menuLoaded then
+            pcall(_G.Infinity_PushMenu, "CZSTL_CAUGHT")
+        elseif type(_G.popupInfo) == "function" then
+            pcall(_G.popupInfo, M.GetCaughtBodyText())
+            M._state.caughtPending = nil
         end
     else
         rec.stolenGP = math.max(rec.stolenGP, M.GetTierMaxLoss(tier))
@@ -1582,6 +1654,7 @@ function M._HandleStealFailure(state, roll)
         local fine = M.ComputeCaughtFine(price)
         local repLoss = (tier >= 4) and 2 or 1
         M._state.caughtPending = {
+            minor     = false,
             storeKey  = info.storeKey,
             storeName = info.displayName,
             itemLabel = itemLabel,
@@ -1592,6 +1665,10 @@ function M._HandleStealFailure(state, roll)
         if type(_G.Infinity_DisplayString) == "function" then
             pcall(_G.Infinity_DisplayString, string.format("[Steal Failed] Caught red-handed at %s (rolled %d > %d%%)! Shop Locked Down.",
                 info.displayName, roll, state.calc and state.calc.chance or 1))
+        end
+        -- UpdateBuySellPanel MUST run before pushing any modal menu (Baldur.exe 2.7.3.0 0xC0000005 guard).
+        if _G.storeScreen and _G.storeScreen.UpdateBuySellPanel then
+            pcall(function() _G.storeScreen:UpdateBuySellPanel() end)
         end
         if type(_G.Infinity_PushMenu) == "function" and M._state.menuLoaded then
             pcall(_G.Infinity_PushMenu, "CZSTL_CAUGHT")
@@ -1607,9 +1684,6 @@ function M._HandleStealFailure(state, roll)
                 end
                 M.OnCaughtRefuseAndLeave()
             end
-        end
-        if _G.storeScreen and _G.storeScreen.UpdateBuySellPanel then
-            pcall(function() _G.storeScreen:UpdateBuySellPanel() end)
         end
     end
 end
@@ -1878,7 +1952,7 @@ function M.WrapStoreUI()
                     if state and state.rec.fine > 0 then
                         if type(_G.popupInfo) == "function" then
                             pcall(_G.popupInfo, string.format(
-                                "%s refuses you service until you settle your %d GP fine at the Buy/Sell counter.",
+                                "%s refuses you service until you settle your %d Gold fine at the Buy/Sell counter.",
                                 state.info.displayName, state.rec.fine
                             ))
                         end
@@ -1949,14 +2023,19 @@ local function _overlaps(ax, ay, aw, ah, bx, by, bw, bh)
     return ax < bx + bw and ax + aw > bx and ay < by + bh and ay + ah > by
 end
 
-local function _rectFree(menu, x, y, w, h)
-    for item in _eachMenuItem(menu) do
-        local a = item.area
-        if a and a.w < 700 and a.h < 300 then
-            if _overlaps(x, y, w, h, a.x, a.y, a.w, a.h) then
-                return false
-            end
-        end
+local function _safeNumField(obj, field)
+    local ok, v = pcall(function() return obj[field] end)
+    if ok then return tonumber(v) end
+    return nil
+end
+
+function M._IsStandardChooserLayout(buySell, chooser, doneBtn)
+    if not buySell or not chooser or not doneBtn or not doneBtn.area then return false end
+    local bw = _safeNumField(buySell, "width") or 0
+    local cw = _safeNumField(chooser, "width") or 0
+    local dy = tonumber(doneBtn.area.y) or 0
+    if bw > 900 or (bw > 0 and bw < 800) or cw > 900 or dy < 620 then
+        return false
     end
     return true
 end
@@ -2048,32 +2127,14 @@ function M.InjectStoreWidgets()
 
         local bx, by, bw, bh = stealBtn.area.x, stealBtn.area.y, stealBtn.area.w, stealBtn.area.h
         M._state.stealButtonArea = { x = bx, y = by, w = bw, h = bh }
-        local badgeW, badgeH = math.max(320, bw + 120), 24
-        local menuW = tonumber(menu.width) or 864
-        local menuH = tonumber(menu.height) or 710
-        if menuH < 600 then menuH = 710 end
 
-        local badgeX = _clamp(bx + math.floor((bw - badgeW) / 2), 8, math.max(8, menuW - badgeW - 8))
-        -- On IWD:EE where Steal sits on the right (x=644), center the badge cleanly below the Buy/Sell/Steal row.
-        if bx >= 580 then
-            badgeX = math.floor((menuW - badgeW) / 2)
-        end
-        local belowY = by + bh + 2
-        local aboveY = by - badgeH - 2
-        local badgeY = belowY
-        if (belowY + badgeH > menuH) or (not _rectFree(menu, badgeX, belowY, badgeW, badgeH) and _rectFree(menu, badgeX, aboveY, badgeW, badgeH)) then
-            badgeY = aboveY
+        if type(_G.EEex_Menu_GetItem) ~= "function" or type(_G.EEex_Menu_CreateTemplateFromCopy) ~= "function" then
+            return
         end
 
-        if type(_G.EEex_Menu_GetItem) == "function" and type(_G.EEex_Menu_CreateTemplateFromCopy) == "function" then
-            local badgeProto = _G.EEex_Menu_GetItem("CZSTL_PROTO_StatusBadge")
-            local fineProto  = _G.EEex_Menu_GetItem("CZSTL_PROTO_FineButton")
-            if not badgeProto or not fineProto then return end
-            _G.EEex_Menu_CreateTemplateFromCopy("STORE_BUYSELL", "CZSTL_StatusBadge", badgeProto)
-            _G.EEex_Menu_CreateTemplateFromCopy("STORE_BUYSELL", "CZSTL_FineButton", fineProto)
-        end
-
-        _G.EEex_Menu_InjectTemplateInstance("STORE_BUYSELL", "CZSTL_StatusBadge", 1, badgeX, badgeY, badgeW, badgeH)
+        local fineProto = _G.EEex_Menu_GetItem("CZSTL_PROTO_FineButton")
+        if not fineProto then return end
+        _G.EEex_Menu_CreateTemplateFromCopy("STORE_BUYSELL", "CZSTL_FineButton", fineProto)
 
         local fineBtn = _G.EEex_Menu_InjectTemplateInstance("STORE_BUYSELL", "CZSTL_FineButton", 1, bx, by, bw, bh)
         if fineBtn and stealBtn.bam then
@@ -2086,13 +2147,82 @@ function M.InjectStoreWidgets()
             end)
         end
 
+        -- Engraved stone-well labels inject ONLY on standard Default/IWD STORE_CHOOSER geometry;
+        -- custom skins (Lefreut, Infinity UI++, etc.) stay uncluttered while keeping FineButton & CZSTL_CAUGHT.
+        local chooser = _G.EEex_Menu_Find("STORE_CHOOSER")
+        if chooser then
+            local doneBtn = nil
+            local iconMaxX = 390
+            for item in _eachMenuItem(chooser) do
+                if _G.uiItemType and item.type == _G.uiItemType.ITEM_BUTTON then
+                    local isDone = false
+                    local dmp = _actionDump(item)
+                    if dmp ~= "" and dmp:find("OnMainDoneButtonClick", 1, true) then
+                        isDone = true
+                    elseif type(_G.EEex_Menu_GetItemVariant) == "function" then
+                        local okTxt, txt = pcall(_G.EEex_Menu_GetItemVariant, item.text)
+                        if okTxt and type(txt) == "string" and (txt == "DONE_BUTTON" or (uis.DONE_BUTTON and txt == uis.DONE_BUTTON)) then
+                            isDone = true
+                        end
+                    end
+                    if isDone then
+                        doneBtn = item
+                    elseif item.area and item.area.x and item.area.x < 450 and item.area.w and (item.area.x + item.area.w) > iconMaxX then
+                        iconMaxX = math.max(iconMaxX, item.area.x + item.area.w + 4)
+                    end
+                end
+            end
+
+            if M._IsStandardChooserLayout(menu, chooser, doneBtn) then
+                local tierProto = _G.EEex_Menu_GetItem("CZSTL_PROTO_TierBadge")
+                local wellProto = _G.EEex_Menu_GetItem("CZSTL_PROTO_StatusWell")
+                if tierProto and wellProto then
+                    local dx, dy, dw = doneBtn.area.x, doneBtn.area.y, doneBtn.area.w
+                    _G.EEex_Menu_CreateTemplateFromCopy("STORE_CHOOSER", "CZSTL_TierBadge", tierProto)
+                    _G.EEex_Menu_InjectTemplateInstance("STORE_CHOOSER", "CZSTL_TierBadge", 1, dx, dy - 50, dw, 42)
+
+                    local wellX = math.max(396, iconMaxX)
+                    local wellW = (dx - 16) - wellX
+                    if wellW >= 180 then
+                        _G.EEex_Menu_CreateTemplateFromCopy("STORE_CHOOSER", "CZSTL_StatusWell", wellProto)
+                        _G.EEex_Menu_InjectTemplateInstance("STORE_CHOOSER", "CZSTL_StatusWell", 1, wellX, dy - 42, wellW, 68)
+                    end
+                end
+            end
+        end
+
+        -- Adapt wide GUIERR6 CZSTL_CAUGHT buttons to custom UI skins (e.g. Infinity UI++ rgdmbut1, IWD GUIBUTNT)
         local caughtMenu = _G.EEex_Menu_Find("CZSTL_CAUGHT")
         if caughtMenu and stealBtn.bam then
             pcall(function()
+                local stealRes = nil
+                if type(_G.EEex_Menu_GetItemVariant) == "function" then
+                    local okR, r = pcall(_G.EEex_Menu_GetItemVariant, stealBtn.bam.resref)
+                    if okR and type(r) == "string" then stealRes = r end
+                end
+                local useCustomBam = stealRes ~= nil and stealRes ~= "" and not stealRes:find("^GUIOST")
+                local srcBam = nil
+                if useCustomBam then
+                    for _, srcName in ipairs({"POPUP_TWOBUTTON", "QuitMenu", "WORLD_DEATH"}) do
+                        local sm = _G.EEex_Menu_Find(srcName)
+                        if sm then
+                            for si in _eachMenuItem(sm) do
+                                if _G.uiItemType and si.type == _G.uiItemType.ITEM_BUTTON and si.bam then
+                                    srcBam = si.bam
+                                    break
+                                end
+                            end
+                        end
+                        if srcBam then break end
+                    end
+                    if not srcBam then srcBam = stealBtn.bam end
+                end
                 for cItem in _eachMenuItem(caughtMenu) do
-                    if _G.uiItemType and cItem.type == _G.uiItemType.ITEM_BUTTON then
-                        cItem.bam.resref = stealBtn.bam.resref
-                        cItem.bam.sequence = stealBtn.bam.sequence
+                    if _G.uiItemType and cItem.type == _G.uiItemType.ITEM_BUTTON and cItem.bam then
+                        if srcBam then
+                            cItem.bam.resref = srcBam.resref
+                        end
+                        cItem.bam.sequence = 0
                         cItem.bam.scaletoclip = 1
                     end
                 end
@@ -2205,6 +2335,12 @@ end
 
 function M.OnTick()
     if not M.IsEnabled() then return end
+    if M._state.pendingCloseStore then
+        M._state.pendingCloseStore = false
+        if M._IsStoreScreenActive() and _G.storeScreen and _G.storeScreen.OnMainDoneButtonClick then
+            pcall(function() _G.storeScreen:OnMainDoneButtonClick() end)
+        end
+    end
     local now = 0
     if type(_G.Infinity_GetClockTicks) == "function" then
         local ok, t = pcall(_G.Infinity_GetClockTicks)
@@ -2222,6 +2358,7 @@ function M.OnGameInitialized()
     M._state.stores = {}
     M._state.areaNeighbors = {}
     M._state.caughtPending = nil
+    M._state.pendingCloseStore = false
     M._state.invSnapshot = {}
     M.WrapStoreUI()
     M.ScanAndProtectPartyStacks(true)
@@ -2232,6 +2369,7 @@ function M.OnGameDestroyed()
     M._state.stores = {}
     M._state.areaNeighbors = {}
     M._state.caughtPending = nil
+    M._state.pendingCloseStore = false
     M._state.invSnapshot = {}
 end
 

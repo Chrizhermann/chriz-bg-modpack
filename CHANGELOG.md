@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.2.0-alpha.31 - 2026-12-09
+
+Alpha.31 overhauls the **701: Store & Fence (`cbm_store_vigilance_and_fence`, `CZSTL.lua` / `CZSTL.MENU`)** in-game UI so stealing status and caught consequences feel native to Baldur's Gate & Icewind Dale:
+
+- **Carved Stone-Well HUD in `STORE_CHOOSER` (Default UIs):** Removes the procedural grey `rectangle 3` overlay (`CZSTL_StatusBadge`) and renders the store security tier (`Tier I`–`IV`, `UNDERWORLD FENCE`, or `BANNED`) directly inside the stone plaque above `DONE` (`CZSTL_TierBadge`) alongside a clean 2-line steal chance & vigilance readout inside the bottom carved stone trough (`CZSTL_StatusWell`, strictly right of all 4 `BUTTON_storechooser_0`–`3` panel tabs with zero overlap).
+- **Wide Native `GUIERR6` Caught & Warning Dialog (`CZSTL_CAUGHT`):** Replaces the small grey modal and tiny circular prompt with the game's wide `657×234` carved stone banner (`GUIERR6`) and `302×44` stone buttons (`GUIOSTCL`), displaying atmospheric in-world RPG prose for both minor hand-slap warnings (`Step Back`) and major lock-downs with full wording (`Pay <N> Gold` / `Refuse (-<N> Reputation)`, zero shorthand abbreviations), plus stack-count stripping on item names.
+- **Custom-UI Compatibility & Stability:** Runs `CScreenStore:UpdateBuySellPanel()` strictly **before** pushing any modal popup (`0xC0000005` guard on `Baldur.exe 2.7.3.0`), moves `CZSTL.OnTick()` onto `CZSTL_PROTO_FineButton` so tick throttling works even when custom UI layouts skip `STORE_CHOOSER` injection, adapts `CZSTL_CAUGHT` button BAMs on non-standard skins, and skips bottom stone-well labels automatically on custom UIs (`Lefreut's Enhanced UI`, `Infinity UI++`, `Dragonspear UI++`) while keeping `CZSTL_FineButton`, `CZSTL_CAUGHT`, and combat-log messages active. Feedback from players on custom UIs is welcome on Discord!
+
 ## v0.2.0-alpha.30 - 2026-12-09
 
 Alpha.30 adds **705: Infinity UI++ HUD & effect bar frame throttle (`cbm_infinity_ui_frame_throttle`)** and eliminates per-frame / 15 Hz background CPU/FPS bottlenecks and an `EEex_Options` tab-switch crash across UI, stealth, quick-loot, and XP components:
