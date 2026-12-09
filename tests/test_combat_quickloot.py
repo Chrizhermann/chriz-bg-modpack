@@ -627,6 +627,39 @@ def test_ini_and_cbrchm_live_toggle_and_save_reload_reset(runtime):
     assert h.eval("CZCombatQuickLoot.session.savedToggleBeforeCombat") is None
 
 
+@pytest.mark.parametrize("runtime", RUNTIMES)
+def test_get_button_enabled_deduplicates_per_frame_sync_calls(runtime):
+    h = CombatQuickLootHarness(runtime).load_mod()
+    h.exec("""
+        local syncCalls = 0
+        local origSync = CZCombatQuickLoot.Sync
+        CZCombatQuickLoot.Sync = function(...)
+            syncCalls = syncCalls + 1
+            return origSync(...)
+        end
+        groundItemsButtonToggle = 1
+        MenusOnStack.WORLD_QUICKLOOT = true
+
+        -- Single rendered frame evaluates buttonArray:GetButtonEnabled(0..11) 12 times.
+        for slot = 0, 11 do
+            buttonArray:GetButtonEnabled(slot)
+        end
+        assert(syncCalls == 1, "Expected 1 Sync across 12 actionbar slots in same frame, got " .. syncCalls)
+
+        -- 16 ms later (< 50 ms) still throttled across another 12 slots.
+        ClockMs = ClockMs + 16
+        for slot = 0, 11 do
+            buttonArray:GetButtonEnabled(slot)
+        end
+        assert(syncCalls == 1, "Expected still 1 Sync at +16 ms, got " .. syncCalls)
+
+        -- fixMessagesRectNextTick still runs immediately regardless of 50 ms cooldown.
+        CZCombatQuickLoot.session.fixMessagesRectNextTick = true
+        buttonArray:GetButtonEnabled(0)
+        assert(syncCalls == 2)
+    """)
+
+
 def _game_files(root: Path) -> dict[str, bytes]:
     return {
         name: payload
@@ -748,3 +781,21 @@ def test_missing_eeex_logs_inactive_and_enables_on_reinstall(tmp_path):
     after_uninstall = _game_files(game.root)
     assert "OVERRIDE/M_CZQL.LUA" not in after_uninstall
     assert after_uninstall["OVERRIDE/M___EEEX.LUA"] == b"-- EEex installed later\n"
+
+
+@pytest.mark.parametrize("runtime", RUNTIMES)
+def test_closed_quickloot_ontick_performs_zero_idle_los_scans(runtime):
+    h = CombatQuickLootHarness(runtime).load_mod()
+    h.exec("""
+        Portraits[0] = { _slot = 0, m_baseStats = { m_generalState = 0 } }
+        Portraits[1] = { _slot = 1, m_baseStats = { m_generalState = 0 } }
+        groundItemsButtonToggle = 0
+        MenusOnStack.WORLD_QUICKLOOT = nil
+        assert(CZCombatQuickLoot.session.suppressing == false)
+        assert(CZCombatQuickLoot.session.fixMessagesRectNextTick == false)
+        callsBefore = Meter.triggerEvalCalls
+        for t = 200, 320 do
+            FireTick(t)
+        end
+    """)
+    assert h.eval("Meter.triggerEvalCalls == callsBefore") is True

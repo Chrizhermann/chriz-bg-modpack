@@ -374,3 +374,35 @@ def test_bootstrap_missing_eeex_or_api_is_reported_without_publishing(lua, missi
     assert len(g.logs) == 1
     assert g.game.m_ruleTables.m_tXPBonus.writes == 0
     assert g.listeners.menu is None
+
+
+def test_frame_pacing_skips_redundant_2da_rebuilds_at_120fps(lua):
+    g = start_adapter(lua)
+    lua.execute("""
+        clockMs = 1000
+        Infinity_GetClockTicks = function() return clockMs end
+        local origFind = game.m_ruleTables.m_tXPBonus.findRowLabel
+        findCalls = 0
+        game.m_ruleTables.m_tXPBonus.findRowLabel = function(self, label)
+            findCalls = findCalls + 1
+            return origFind(self, label)
+        end
+    """)
+    g.CBM_StoryXP_Runtime.Refresh()
+    assert g.findCalls == 6
+    assert lua.eval("#globalReads") == 2
+    lua.execute("""
+        for f = 1, 120 do
+            clockMs = 1000 + math.floor(f * 1000 / 120)
+            CBM_StoryXP_Runtime.Refresh()
+        end
+    """)
+    assert g.findCalls == 6
+    # During 120 frames, globalReads only happened on frame 0 and the four 250 ms ticks, never on skipped frames.
+    assert lua.eval("#globalReads") == 10
+    # Transitioning to BG2 phase via action-start listener applies immediately inside the 250 ms window.
+    lua.execute("clockMs = clockMs + 5")
+    set_phase(lua, "SOA", 2, 0)
+    g.listeners.action()
+    assert g.game.m_ruleTables.m_tXPBonus.cells[100].value == "1000"
+    assert g.findCalls == 12

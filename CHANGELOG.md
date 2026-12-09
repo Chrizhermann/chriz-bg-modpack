@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.2.0-alpha.30 - 2026-12-09
+
+Alpha.30 adds **705: Infinity UI++ HUD & effect bar frame throttle (`cbm_infinity_ui_frame_throttle`)** and eliminates per-frame / 15 Hz background CPU/FPS bottlenecks and an `EEex_Options` tab-switch crash across UI, stealth, quick-loot, and XP components:
+
+- **705 (`cbm_infinity_ui_frame_throttle`)**: Installs `M_CBMUIP.lua` when EEex is active to throttle **Infinity UI++**'s per-frame `RG_RADAR_PC` effect-bar and NPC-bar scans and cache `IDS` lookups, restoring smooth high-FPS frame pacing with party members on Uncap FPS. See the [Infinity UI++ Frame Throttle guide](docs/infinity-ui-frame-throttle.md).
+- **701 (`cbm_store_vigilance`, `CZSTL.lua`)**: Fixes a C++ access violation crash in `EEex_Options` when switching away from `Store & Fence` without an open store (`M._IsStoreScreenActive()` guard before touching `_G.storeScreen`), skips unchanged INI writes on tab close, preserves/sorts `CZSTL_Tab` labels across `L_en_US` translation reloads (`uiStrings[k] == k`), throttles background stack protection (`400 ms` menu-open / `2000 ms` world-idle), and consolidates portrait inventory scans to one `pcall` per portrait.
+- **696 (`cbm_combat_quickloot`, `M_CZQL.lua`)**: Eliminates idle `15 Hz` enemy area/LOS scans completely when Combat Quick Loot is closed (`0` idle scans/sec), fast-paths active `m_combatCounter > 0`, lazily pre-parses `'[ENEMY]'` / `'See([EVILCUTOFF])'` conditionals once instead of per tick, and deduplicates `50 ms` actionbar polling.
+- **698 (`cbm_area_effects_clear_on_leave`, `M_CZRMFX.lua`)**: Adds a `1000 ms` throttle on repeated same-area hazard-free `ListsResolved` passes.
+- **610 / 611 (`cbmuxrt.lua`, `cbmsxrt.lua`)**: Adds early-exit deduplication when state/XP are unchanged plus `250 ms` UI throttling.
+
 ## v0.2.0-alpha.29 - 2026-12-06
 
 Alpha.29 fixes `.CHR` character export/import reconciliation in the Candlekeep Prologue (`CHAPTER == 0`) for **650 / 652: Campaign XP Banking (`cbm_campaign_xp` / `cbm_chapter_xp_caps`)**:

@@ -1,0 +1,16 @@
+// Component 705: Infinity UI++ EEex HUD & NPC-bar frame throttle
+// (BG:EE, SoD, BG2:EE, EET, IWD:EE 2.7.3.0; requires EEex at runtime).
+//
+// Installs:
+// - override/M_CBMUIP.lua: Rate-limits Infinity UI++'s per-frame RG_RADAR_PC
+//   and RADAR scans to 250 ms, bypasses area & 39-slot item scans when only the
+//   PC effect icons are shown, caches TLK strings, and stops per-frame
+//   RACE/CLASS IDS handle leaks in my_screen_radar_Inspect_sprite.
+//   Safe zero-cost no-op when Infinity UI++ is not installed.
+
+ACTION_IF FILE_EXISTS_IN_GAME ~M___EEex.lua~ BEGIN
+  COPY ~chriz-bg-modpack/ui-perf/m_cbmuip.lua~ ~override/M_CBMUIP.lua~
+  PRINT @7061
+END ELSE BEGIN
+  PRINT @7062
+END

@@ -33,6 +33,7 @@ tests/test_fast_traps.py
 tests/test_grouped_proficiencies.py
 tests/test_imoen_spellhold_xp.py
 tests/test_imoen_spellhold_xp_installer.py
+tests/test_infinity_ui_frame_throttle.py
 tests/test_legacy_ui_strings.py
 tests/test_recruitment_xp.py
 tests/test_scroll_learn_fix.py

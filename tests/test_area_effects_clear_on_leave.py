@@ -394,6 +394,51 @@ def test_custom_area_tracking_save_reload_paused_sweep_and_combat_ray_preservati
     """)
 
 
+@pytest.mark.parametrize("runtime", RUNTIMES)
+def test_lists_resolved_throttles_same_area_idle_npcs_but_area_exit_is_immediate(runtime):
+    env = LuaEnv(runtime)
+    env.exec("""
+        local h = TestHarness
+        local clockMs = 1000
+        Infinity_GetClockTicks = function() return clockMs end
+
+        local origIter = EEex_Utility_IterateCPtrList
+        local iterCalls = 0
+        EEex_Utility_IterateCPtrList = function(list, fn)
+            iterCalls = iterCalls + 1
+            return origIter(list, fn)
+        end
+
+        local npc = h.makeSprite(301, "AR0700", 500, 500)
+        for pass = 1, 15 do
+            clockMs = 1000 + (pass - 1) * 66
+            h.tickSprite(npc)
+        end
+        assert(iterCalls == 1, "Same-area hazard-free NPC should scan once per 1000 ms, got " .. iterCalls)
+
+        -- Area exit with SPIN646 clears immediately even 10 ms later!
+        local walker = h.makeSprite(302, "AR3004", 500, 500)
+        h.addEffect(walker, "SPIN646")
+        clockMs = 2000
+        h.tickSprite(walker)
+        assert(h.hasEffect(walker, "SPIN646"))
+        clockMs = 2010
+        h.moveSprite(walker, "AR0700", 100, 100)
+        h.tickSprite(walker)
+        assert(not h.hasEffect(walker, "SPIN646"), "Area change must strip room hazard immediately at 0 ms")
+
+        -- AR3016 Ice Library subroom stays unthrottled so stepping out strips immediately.
+        local icePc = h.makeSprite(303, "AR3016", 2050, 2650)
+        h.addEffect(icePc, "SPIN628")
+        clockMs = 3000
+        h.tickSprite(icePc)
+        clockMs = 3020
+        h.moveSprite(icePc, "AR3016", 1690, 2450)
+        h.tickSprite(icePc)
+        assert(not h.hasEffect(icePc, "SPIN628"), "Stepping out of AR3016 Ice Library must strip immediately")
+    """)
+
+
 @pytest.mark.skipif(WEIDU is None, reason="WeiDU unavailable; set WEIDU")
 def test_weidu_parse_check():
     result = subprocess.run(

@@ -866,5 +866,26 @@ class NewComponentReleaseAcceptanceTests(unittest.TestCase):
                         self.assertNotIn(dest_key, after)
                 self.assert_restored(game, 704, before)
 
+    def test_705_extracted_infinity_ui_frame_throttle_installs_with_and_without_eeex_and_restores(self) -> None:
+        shipped_lua = (
+            Path(__file__).resolve().parents[1] / "chriz-bg-modpack/ui-perf/m_cbmuip.lua"
+        ).read_bytes()
+        for eeex in (True, False):
+            with self.subTest(eeex=eeex), tempfile.TemporaryDirectory(
+                prefix="cbm-release-uip705-"
+            ) as raw:
+                game = utility.SyntheticGame(Path(raw) / "game", game="bg2ee", eeex=eeex)
+                before = self.extract_release(game)
+                returncode, transcript = self.run_installer(game, 705)
+                self.assertEqual(0, returncode, transcript)
+                self.assertIn("SUCCESSFULLY INSTALLED", transcript)
+                self.assertRegex(game.active_log(), r"(?m)#0\s+#705\b")
+                after = self.game_files(game.root)
+                if eeex:
+                    self.assertEqual(shipped_lua, after["OVERRIDE/M_CBMUIP.LUA"])
+                else:
+                    self.assertNotIn("OVERRIDE/M_CBMUIP.LUA", after)
+                self.assert_restored(game, 705, before)
+
 if __name__ == "__main__":
     unittest.main()

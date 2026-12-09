@@ -1,6 +1,6 @@
 BACKUP ~weidu_external/backup/chriz-bg-modpack~
 AUTHOR ~Christopher Hermann (github.com/Chrizhermann/chriz-bg-modpack)~
-VERSION ~v0.2.0-alpha.29~
+VERSION ~v0.2.0-alpha.30~
 
 ALWAYS
   OUTER_SPRINT cbmo_data_root ~chriz-bg-modpack/data/progression~
@@ -626,6 +626,11 @@ INCLUDE ~chriz-bg-modpack/lib/cbm_spell_audio_leveling.tpa~
 BEGIN @704 DESIGNATED 704 GROUP @1600 LABEL ~cbm_combat_targeting_qol~
   REQUIRE_PREDICATE GAME_IS ~bgee bg2ee eet iwdee~ @7050
 INCLUDE ~chriz-bg-modpack/lib/cbm_combat_targeting_qol.tpa~
+
+// Infinity UI++: throttle per-frame EEex HUD effect-bar and NPC-bar scans + fix IDS leak (EEex).
+BEGIN @705 DESIGNATED 705 GROUP @1600 LABEL ~cbm_infinity_ui_frame_throttle~
+  REQUIRE_PREDICATE GAME_IS ~bgee bg2ee eet iwdee~ @7060
+INCLUDE ~chriz-bg-modpack/lib/cbm_infinity_ui_frame_throttle.tpa~
 
 // Experimental/unreleased opt-in source; neither component installs by default.
 BEGIN @650 DESIGNATED 650 GROUP @1600 LABEL ~cbm_campaign_xp~

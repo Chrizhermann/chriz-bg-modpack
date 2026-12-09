@@ -463,3 +463,35 @@ def test_active_empty_reward_table_receives_authored_fallback(lua):
     writes = table.writes
     g.CBM_UtilityXP_Runtime.Refresh()
     assert table.writes == writes
+
+
+def test_frame_pacing_skips_unchanged_table_scans_and_respects_action_force(lua):
+    g = start_adapter(lua)
+    lua.execute("""
+        clockMs = 1000
+        Infinity_GetClockTicks = function() return clockMs end
+        local origFind = game.m_ruleTables.m_tXPBonus.findRowLabel
+        findCalls = 0
+        game.m_ruleTables.m_tXPBonus.findRowLabel = function(self, label)
+            findCalls = findCalls + 1
+            return origFind(self, label)
+        end
+    """)
+    g.CBM_UtilityXP_Runtime.Refresh()
+    assert g.findCalls == 6  # 3 in completeTable + 3 for row indices
+    # Simulate 120 frames across 1 second without XP change: early-exit skips completeTable & cells.
+    lua.execute("""
+        for f = 1, 120 do
+            clockMs = 1000 + math.floor(f * 1000 / 120)
+            CBM_UtilityXP_Runtime.Refresh()
+        end
+    """)
+    assert g.findCalls == 6
+    # Action-start listener (force = true) updates immediately even within 250 ms after XP increases!
+    lua.execute("""
+        clockMs = clockMs + 5
+        hero.m_baseStats.m_xp = 440000
+        listeners.action()
+    """)
+    assert g.game.m_ruleTables.m_tXPBonus.cells[108].value == "9000"
+    assert g.findCalls == 12

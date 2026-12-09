@@ -5,7 +5,7 @@ local R, M = CBM_StoryXP_Runtime, CBM_StoryXP
 local baseline
 
 function R.Reset()
-    R.lastKey, R.lastPhase, R.lastError = nil, nil, nil
+    R.lastKey, R.lastPhase, R.lastError, R.lastTickMs = nil, nil, nil, nil
     baseline = nil
     -- Keep only this indication, not native pointers, across session resets:
     -- a reused rule table must not retain our rewards in an unsupported game.
@@ -42,8 +42,11 @@ local function refresh()
         error(reason, 0)
     end
     local array = game.m_ruleTables.m_tXPBonus
-    local width, height = array.m_nSizeX, array.m_nSizeY
-    width, height = completeTable(array)
+    local rawKey = tostring(EEex_UDToPtr(array.m_pArray)) .. ":" .. array.m_nSizeX .. ":" .. array.m_nSizeY
+    if R.lastKey == rawKey and R.lastPhase == phase and R.applied == (phase ~= nil) and not reason then
+        return
+    end
+    local width, height = completeTable(array)
     local key = tostring(EEex_UDToPtr(array.m_pArray)) .. ":" .. width .. ":" .. height
 
     local rows = {lock = array:findRowLabel("PICK_LOCK"),
@@ -74,7 +77,20 @@ local function refresh()
     if reason then error(reason, 0) end
 end
 
-function R.Refresh()
+function R.Refresh(force)
+    local now = nil
+    if type(Infinity_GetClockTicks) == "function" then
+        local okClock, ms = pcall(Infinity_GetClockTicks)
+        if okClock and type(ms) == "number" then
+            now = ms
+        end
+    end
+    if not force and now ~= nil and R.lastError == nil and R.lastKey ~= nil and R.lastTickMs ~= nil then
+        local delta = now - R.lastTickMs
+        if delta >= 0 and delta < 250 then
+            return false
+        end
+    end
     local ok, err = pcall(refresh)
     if not ok then
         err = tostring(err)
@@ -82,6 +98,9 @@ function R.Refresh()
         R.lastError = err
     else
         R.lastError = nil
+        if now ~= nil and R.lastKey ~= nil then
+            R.lastTickMs = now
+        end
     end
     return false
 end
@@ -94,4 +113,4 @@ end
 EEex_GameState_AddInitializedListener(pushMenu)
 EEex_Menu_AddAfterMainFileReloadedListener(pushMenu)
 EEex_GameState_AddDestroyedListener(R.Reset)
-EEex_Action_AddSpriteStartedActionListener(function() R.Refresh() end)
+EEex_Action_AddSpriteStartedActionListener(function() R.Refresh(true) end)
