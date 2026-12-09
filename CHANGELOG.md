@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.2.0-alpha.32 - 2026-12-10
+
+Alpha.32 adds **706: Purist Default UI Search (`cbm_default_ui_search`, `CZSRC.lua` / `CZSRC.MENU`)** for default Infinity Engine UIs across `BG:EE`, `SoD`, `BG2:EE`, `EET`, and `IWD:EE` (`2.7.3.0` + EEex) without modifying `UI.MENU` on disk:
+
+- **Inventory, Party & Closed Holding Container Search (`CZSRC_INV`):** Adds a clean carved stone magnifier button (`CZSRCSB.BAM` in BioWare's unused `(458, 154)` recess, or `(462, 361)` on IWD:EE) plus `Ctrl+F` / `Esc` hotkeys to search equipped slots, backpacks, quick slots, visible ground piles, and **closed holding containers** (*Bag of Holding*, *Ammo Belt*, *Potion Case*, *Scroll Case*, *Gem Bag*, and modded containers) across all 6 party members, with native `STONSLOT` slot highlighting, 1-click companion selection, and direct pre-filtered container opening.
+- **Shop & Open Container Search (`CZSRC_STO`):** Embeds sunken search inputs above both `store.storeItems` and `store.groupItems` in `STORE_BUYSELL` with transparent index remapping (`SelectStoreItem`, `SetStoreItemCount`, `SelectGroupItem`, `SetGroupItemCount`, `OnBuyItemButtonClick`, `OnSellItemButtonClick`), full `701: Store & Fence` compatibility, and real-time open-container snapshot caching.
+- **Zero-Cost Idle & Overhaul Skin Safety:** `0.0 ms` world/combat idle overhead and automatic no-op when overhaul UI skins (`Infinity UI++`, `Dragonspear UI++`, non-864×710 `LeUI`) are active. See the [Default UI Search guide](docs/default-ui-search.md).
+
 ## v0.2.0-alpha.31 - 2026-12-09
 
 Alpha.31 overhauls the **701: Store & Fence (`cbm_store_vigilance_and_fence`, `CZSTL.lua` / `CZSTL.MENU`)** in-game UI so stealing status and caught consequences feel native to Baldur's Gate & Icewind Dale:

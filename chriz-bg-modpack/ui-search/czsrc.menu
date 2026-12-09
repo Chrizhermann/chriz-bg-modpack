@@ -1,0 +1,348 @@
+-- =====================================================================
+-- CZSRC.menu — Purist Default UI Search (Inventory, Bags & Shops)
+-- Non-modal companion overlays for INVENTORY and STORE_BUYSELL.
+-- Requires EEex; loaded dynamically via EEex_Menu_LoadFile("CZSRC").
+-- =====================================================================
+
+menu
+{
+	name 'CZSRC_INV'
+	align center center
+	size 864 710
+	ignoreEsc
+
+	-- Reactive zero-cost frame sync (handles layout & deferred bag open)
+	label
+	{
+		name "czInvSync"
+		enabled "CZSRC.OnInvFrame()"
+		area 0 0 0 0
+	}
+
+	-- Per-slot dim & highlight overlays (48 slots covers all 44 vanilla + extras)
+	-- Declared BEFORE the right-hand panel; ignoreEvents keeps drag/drop & tooltips 100% native.
+	label { name "czInvDim_1"  enabled "CZSRC.IsSlotDimmed(1)"  rectangle 1 rectangle opacity 145 ignoreEvents area 0 0 0 0 }
+	label { name "czInvHi_1"   enabled "CZSRC.IsSlotHi(1)"      bam "STONSLOT" frame 2 scaleToClip ignoreEvents area 0 0 0 0 }
+	label { name "czInvDim_2"  enabled "CZSRC.IsSlotDimmed(2)"  rectangle 1 rectangle opacity 145 ignoreEvents area 0 0 0 0 }
+	label { name "czInvHi_2"   enabled "CZSRC.IsSlotHi(2)"      bam "STONSLOT" frame 2 scaleToClip ignoreEvents area 0 0 0 0 }
+	label { name "czInvDim_3"  enabled "CZSRC.IsSlotDimmed(3)"  rectangle 1 rectangle opacity 145 ignoreEvents area 0 0 0 0 }
+	label { name "czInvHi_3"   enabled "CZSRC.IsSlotHi(3)"      bam "STONSLOT" frame 2 scaleToClip ignoreEvents area 0 0 0 0 }
+	label { name "czInvDim_4"  enabled "CZSRC.IsSlotDimmed(4)"  rectangle 1 rectangle opacity 145 ignoreEvents area 0 0 0 0 }
+	label { name "czInvHi_4"   enabled "CZSRC.IsSlotHi(4)"      bam "STONSLOT" frame 2 scaleToClip ignoreEvents area 0 0 0 0 }
+	label { name "czInvDim_5"  enabled "CZSRC.IsSlotDimmed(5)"  rectangle 1 rectangle opacity 145 ignoreEvents area 0 0 0 0 }
+	label { name "czInvHi_5"   enabled "CZSRC.IsSlotHi(5)"      bam "STONSLOT" frame 2 scaleToClip ignoreEvents area 0 0 0 0 }
+	label { name "czInvDim_6"  enabled "CZSRC.IsSlotDimmed(6)"  rectangle 1 rectangle opacity 145 ignoreEvents area 0 0 0 0 }
+	label { name "czInvHi_6"   enabled "CZSRC.IsSlotHi(6)"      bam "STONSLOT" frame 2 scaleToClip ignoreEvents area 0 0 0 0 }
+	label { name "czInvDim_7"  enabled "CZSRC.IsSlotDimmed(7)"  rectangle 1 rectangle opacity 145 ignoreEvents area 0 0 0 0 }
+	label { name "czInvHi_7"   enabled "CZSRC.IsSlotHi(7)"      bam "STONSLOT" frame 2 scaleToClip ignoreEvents area 0 0 0 0 }
+	label { name "czInvDim_8"  enabled "CZSRC.IsSlotDimmed(8)"  rectangle 1 rectangle opacity 145 ignoreEvents area 0 0 0 0 }
+	label { name "czInvHi_8"   enabled "CZSRC.IsSlotHi(8)"      bam "STONSLOT" frame 2 scaleToClip ignoreEvents area 0 0 0 0 }
+	label { name "czInvDim_9"  enabled "CZSRC.IsSlotDimmed(9)"  rectangle 1 rectangle opacity 145 ignoreEvents area 0 0 0 0 }
+	label { name "czInvHi_9"   enabled "CZSRC.IsSlotHi(9)"      bam "STONSLOT" frame 2 scaleToClip ignoreEvents area 0 0 0 0 }
+	label { name "czInvDim_10" enabled "CZSRC.IsSlotDimmed(10)" rectangle 1 rectangle opacity 145 ignoreEvents area 0 0 0 0 }
+	label { name "czInvHi_10"  enabled "CZSRC.IsSlotHi(10)"     bam "STONSLOT" frame 2 scaleToClip ignoreEvents area 0 0 0 0 }
+	label { name "czInvDim_11" enabled "CZSRC.IsSlotDimmed(11)" rectangle 1 rectangle opacity 145 ignoreEvents area 0 0 0 0 }
+	label { name "czInvHi_11"  enabled "CZSRC.IsSlotHi(11)"     bam "STONSLOT" frame 2 scaleToClip ignoreEvents area 0 0 0 0 }
+	label { name "czInvDim_12" enabled "CZSRC.IsSlotDimmed(12)" rectangle 1 rectangle opacity 145 ignoreEvents area 0 0 0 0 }
+	label { name "czInvHi_12"  enabled "CZSRC.IsSlotHi(12)"     bam "STONSLOT" frame 2 scaleToClip ignoreEvents area 0 0 0 0 }
+	label { name "czInvDim_13" enabled "CZSRC.IsSlotDimmed(13)" rectangle 1 rectangle opacity 145 ignoreEvents area 0 0 0 0 }
+	label { name "czInvHi_13"  enabled "CZSRC.IsSlotHi(13)"     bam "STONSLOT" frame 2 scaleToClip ignoreEvents area 0 0 0 0 }
+	label { name "czInvDim_14" enabled "CZSRC.IsSlotDimmed(14)" rectangle 1 rectangle opacity 145 ignoreEvents area 0 0 0 0 }
+	label { name "czInvHi_14"  enabled "CZSRC.IsSlotHi(14)"     bam "STONSLOT" frame 2 scaleToClip ignoreEvents area 0 0 0 0 }
+	label { name "czInvDim_15" enabled "CZSRC.IsSlotDimmed(15)" rectangle 1 rectangle opacity 145 ignoreEvents area 0 0 0 0 }
+	label { name "czInvHi_15"  enabled "CZSRC.IsSlotHi(15)"     bam "STONSLOT" frame 2 scaleToClip ignoreEvents area 0 0 0 0 }
+	label { name "czInvDim_16" enabled "CZSRC.IsSlotDimmed(16)" rectangle 1 rectangle opacity 145 ignoreEvents area 0 0 0 0 }
+	label { name "czInvHi_16"  enabled "CZSRC.IsSlotHi(16)"     bam "STONSLOT" frame 2 scaleToClip ignoreEvents area 0 0 0 0 }
+	label { name "czInvDim_17" enabled "CZSRC.IsSlotDimmed(17)" rectangle 1 rectangle opacity 145 ignoreEvents area 0 0 0 0 }
+	label { name "czInvHi_17"  enabled "CZSRC.IsSlotHi(17)"     bam "STONSLOT" frame 2 scaleToClip ignoreEvents area 0 0 0 0 }
+	label { name "czInvDim_18" enabled "CZSRC.IsSlotDimmed(18)" rectangle 1 rectangle opacity 145 ignoreEvents area 0 0 0 0 }
+	label { name "czInvHi_18"  enabled "CZSRC.IsSlotHi(18)"     bam "STONSLOT" frame 2 scaleToClip ignoreEvents area 0 0 0 0 }
+	label { name "czInvDim_19" enabled "CZSRC.IsSlotDimmed(19)" rectangle 1 rectangle opacity 145 ignoreEvents area 0 0 0 0 }
+	label { name "czInvHi_19"  enabled "CZSRC.IsSlotHi(19)"     bam "STONSLOT" frame 2 scaleToClip ignoreEvents area 0 0 0 0 }
+	label { name "czInvDim_20" enabled "CZSRC.IsSlotDimmed(20)" rectangle 1 rectangle opacity 145 ignoreEvents area 0 0 0 0 }
+	label { name "czInvHi_20"  enabled "CZSRC.IsSlotHi(20)"     bam "STONSLOT" frame 2 scaleToClip ignoreEvents area 0 0 0 0 }
+	label { name "czInvDim_21" enabled "CZSRC.IsSlotDimmed(21)" rectangle 1 rectangle opacity 145 ignoreEvents area 0 0 0 0 }
+	label { name "czInvHi_21"  enabled "CZSRC.IsSlotHi(21)"     bam "STONSLOT" frame 2 scaleToClip ignoreEvents area 0 0 0 0 }
+	label { name "czInvDim_22" enabled "CZSRC.IsSlotDimmed(22)" rectangle 1 rectangle opacity 145 ignoreEvents area 0 0 0 0 }
+	label { name "czInvHi_22"  enabled "CZSRC.IsSlotHi(22)"     bam "STONSLOT" frame 2 scaleToClip ignoreEvents area 0 0 0 0 }
+	label { name "czInvDim_23" enabled "CZSRC.IsSlotDimmed(23)" rectangle 1 rectangle opacity 145 ignoreEvents area 0 0 0 0 }
+	label { name "czInvHi_23"  enabled "CZSRC.IsSlotHi(23)"     bam "STONSLOT" frame 2 scaleToClip ignoreEvents area 0 0 0 0 }
+	label { name "czInvDim_24" enabled "CZSRC.IsSlotDimmed(24)" rectangle 1 rectangle opacity 145 ignoreEvents area 0 0 0 0 }
+	label { name "czInvHi_24"  enabled "CZSRC.IsSlotHi(24)"     bam "STONSLOT" frame 2 scaleToClip ignoreEvents area 0 0 0 0 }
+	label { name "czInvDim_25" enabled "CZSRC.IsSlotDimmed(25)" rectangle 1 rectangle opacity 145 ignoreEvents area 0 0 0 0 }
+	label { name "czInvHi_25"  enabled "CZSRC.IsSlotHi(25)"     bam "STONSLOT" frame 2 scaleToClip ignoreEvents area 0 0 0 0 }
+	label { name "czInvDim_26" enabled "CZSRC.IsSlotDimmed(26)" rectangle 1 rectangle opacity 145 ignoreEvents area 0 0 0 0 }
+	label { name "czInvHi_26"  enabled "CZSRC.IsSlotHi(26)"     bam "STONSLOT" frame 2 scaleToClip ignoreEvents area 0 0 0 0 }
+	label { name "czInvDim_27" enabled "CZSRC.IsSlotDimmed(27)" rectangle 1 rectangle opacity 145 ignoreEvents area 0 0 0 0 }
+	label { name "czInvHi_27"  enabled "CZSRC.IsSlotHi(27)"     bam "STONSLOT" frame 2 scaleToClip ignoreEvents area 0 0 0 0 }
+	label { name "czInvDim_28" enabled "CZSRC.IsSlotDimmed(28)" rectangle 1 rectangle opacity 145 ignoreEvents area 0 0 0 0 }
+	label { name "czInvHi_28"  enabled "CZSRC.IsSlotHi(28)"     bam "STONSLOT" frame 2 scaleToClip ignoreEvents area 0 0 0 0 }
+	label { name "czInvDim_29" enabled "CZSRC.IsSlotDimmed(29)" rectangle 1 rectangle opacity 145 ignoreEvents area 0 0 0 0 }
+	label { name "czInvHi_29"  enabled "CZSRC.IsSlotHi(29)"     bam "STONSLOT" frame 2 scaleToClip ignoreEvents area 0 0 0 0 }
+	label { name "czInvDim_30" enabled "CZSRC.IsSlotDimmed(30)" rectangle 1 rectangle opacity 145 ignoreEvents area 0 0 0 0 }
+	label { name "czInvHi_30"  enabled "CZSRC.IsSlotHi(30)"     bam "STONSLOT" frame 2 scaleToClip ignoreEvents area 0 0 0 0 }
+	label { name "czInvDim_31" enabled "CZSRC.IsSlotDimmed(31)" rectangle 1 rectangle opacity 145 ignoreEvents area 0 0 0 0 }
+	label { name "czInvHi_31"  enabled "CZSRC.IsSlotHi(31)"     bam "STONSLOT" frame 2 scaleToClip ignoreEvents area 0 0 0 0 }
+	label { name "czInvDim_32" enabled "CZSRC.IsSlotDimmed(32)" rectangle 1 rectangle opacity 145 ignoreEvents area 0 0 0 0 }
+	label { name "czInvHi_32"  enabled "CZSRC.IsSlotHi(32)"     bam "STONSLOT" frame 2 scaleToClip ignoreEvents area 0 0 0 0 }
+	label { name "czInvDim_33" enabled "CZSRC.IsSlotDimmed(33)" rectangle 1 rectangle opacity 145 ignoreEvents area 0 0 0 0 }
+	label { name "czInvHi_33"  enabled "CZSRC.IsSlotHi(33)"     bam "STONSLOT" frame 2 scaleToClip ignoreEvents area 0 0 0 0 }
+	label { name "czInvDim_34" enabled "CZSRC.IsSlotDimmed(34)" rectangle 1 rectangle opacity 145 ignoreEvents area 0 0 0 0 }
+	label { name "czInvHi_34"  enabled "CZSRC.IsSlotHi(34)"     bam "STONSLOT" frame 2 scaleToClip ignoreEvents area 0 0 0 0 }
+	label { name "czInvDim_35" enabled "CZSRC.IsSlotDimmed(35)" rectangle 1 rectangle opacity 145 ignoreEvents area 0 0 0 0 }
+	label { name "czInvHi_35"  enabled "CZSRC.IsSlotHi(35)"     bam "STONSLOT" frame 2 scaleToClip ignoreEvents area 0 0 0 0 }
+	label { name "czInvDim_36" enabled "CZSRC.IsSlotDimmed(36)" rectangle 1 rectangle opacity 145 ignoreEvents area 0 0 0 0 }
+	label { name "czInvHi_36"  enabled "CZSRC.IsSlotHi(36)"     bam "STONSLOT" frame 2 scaleToClip ignoreEvents area 0 0 0 0 }
+	label { name "czInvDim_37" enabled "CZSRC.IsSlotDimmed(37)" rectangle 1 rectangle opacity 145 ignoreEvents area 0 0 0 0 }
+	label { name "czInvHi_37"  enabled "CZSRC.IsSlotHi(37)"     bam "STONSLOT" frame 2 scaleToClip ignoreEvents area 0 0 0 0 }
+	label { name "czInvDim_38" enabled "CZSRC.IsSlotDimmed(38)" rectangle 1 rectangle opacity 145 ignoreEvents area 0 0 0 0 }
+	label { name "czInvHi_38"  enabled "CZSRC.IsSlotHi(38)"     bam "STONSLOT" frame 2 scaleToClip ignoreEvents area 0 0 0 0 }
+	label { name "czInvDim_39" enabled "CZSRC.IsSlotDimmed(39)" rectangle 1 rectangle opacity 145 ignoreEvents area 0 0 0 0 }
+	label { name "czInvHi_39"  enabled "CZSRC.IsSlotHi(39)"     bam "STONSLOT" frame 2 scaleToClip ignoreEvents area 0 0 0 0 }
+	label { name "czInvDim_40" enabled "CZSRC.IsSlotDimmed(40)" rectangle 1 rectangle opacity 145 ignoreEvents area 0 0 0 0 }
+	label { name "czInvHi_40"  enabled "CZSRC.IsSlotHi(40)"     bam "STONSLOT" frame 2 scaleToClip ignoreEvents area 0 0 0 0 }
+	label { name "czInvDim_41" enabled "CZSRC.IsSlotDimmed(41)" rectangle 1 rectangle opacity 145 ignoreEvents area 0 0 0 0 }
+	label { name "czInvHi_41"  enabled "CZSRC.IsSlotHi(41)"     bam "STONSLOT" frame 2 scaleToClip ignoreEvents area 0 0 0 0 }
+	label { name "czInvDim_42" enabled "CZSRC.IsSlotDimmed(42)" rectangle 1 rectangle opacity 145 ignoreEvents area 0 0 0 0 }
+	label { name "czInvHi_42"  enabled "CZSRC.IsSlotHi(42)"     bam "STONSLOT" frame 2 scaleToClip ignoreEvents area 0 0 0 0 }
+	label { name "czInvDim_43" enabled "CZSRC.IsSlotDimmed(43)" rectangle 1 rectangle opacity 145 ignoreEvents area 0 0 0 0 }
+	label { name "czInvHi_43"  enabled "CZSRC.IsSlotHi(43)"     bam "STONSLOT" frame 2 scaleToClip ignoreEvents area 0 0 0 0 }
+	label { name "czInvDim_44" enabled "CZSRC.IsSlotDimmed(44)" rectangle 1 rectangle opacity 145 ignoreEvents area 0 0 0 0 }
+	label { name "czInvHi_44"  enabled "CZSRC.IsSlotHi(44)"     bam "STONSLOT" frame 2 scaleToClip ignoreEvents area 0 0 0 0 }
+	label { name "czInvDim_45" enabled "CZSRC.IsSlotDimmed(45)" rectangle 1 rectangle opacity 145 ignoreEvents area 0 0 0 0 }
+	label { name "czInvHi_45"  enabled "CZSRC.IsSlotHi(45)"     bam "STONSLOT" frame 2 scaleToClip ignoreEvents area 0 0 0 0 }
+	label { name "czInvDim_46" enabled "CZSRC.IsSlotDimmed(46)" rectangle 1 rectangle opacity 145 ignoreEvents area 0 0 0 0 }
+	label { name "czInvHi_46"  enabled "CZSRC.IsSlotHi(46)"     bam "STONSLOT" frame 2 scaleToClip ignoreEvents area 0 0 0 0 }
+	label { name "czInvDim_47" enabled "CZSRC.IsSlotDimmed(47)" rectangle 1 rectangle opacity 145 ignoreEvents area 0 0 0 0 }
+	label { name "czInvHi_47"  enabled "CZSRC.IsSlotHi(47)"     bam "STONSLOT" frame 2 scaleToClip ignoreEvents area 0 0 0 0 }
+	label { name "czInvDim_48" enabled "CZSRC.IsSlotDimmed(48)" rectangle 1 rectangle opacity 145 ignoreEvents area 0 0 0 0 }
+	label { name "czInvHi_48"  enabled "CZSRC.IsSlotHi(48)"     bam "STONSLOT" frame 2 scaleToClip ignoreEvents area 0 0 0 0 }
+
+	-- Carved stone Search button in BioWare's unused stone recess (458, 154)
+	button
+	{
+		name "czInvSearchBtn"
+		enabled "CZSRC.IsInvButtonVisible()"
+		bam "CZSRCSB"
+		frame lua "CZSRC.InvBtnFrame()"
+		tooltip lua "CZSRC.T('inv_btn_tooltip')"
+		action "CZSRC.ToggleInvSearch()"
+		area 458 154 50 52
+	}
+
+	-- Right-side Purist Search Panel (replaces INVSTATS when open; yields to item-compare dragging)
+	-- Dedicated solid backing + bevel rectangle WITHOUT ignoreEvents so clicks/wheel don't hit INVSTATS underneath.
+	label
+	{
+		name "czInvPanelSolid"
+		enabled "CZSRC.IsInvPanelVisible()"
+		fill 11 9 7 255
+		area 516 48 340 368
+	}
+	label
+	{
+		name "czInvPanelBg"
+		enabled "CZSRC.IsInvPanelVisible()"
+		rectangle 1
+		rectangle opacity 255
+		area 516 48 340 368
+	}
+	label
+	{
+		name "czInvTitle"
+		enabled "CZSRC.IsInvPanelVisible()"
+		text lua "CZSRC.T('inv_title')"
+		text style "label"
+		text align left center
+		area 526 54 316 24
+	}
+	label
+	{
+		name "czInvEditBg"
+		enabled "CZSRC.IsInvPanelVisible()"
+		rectangle 1
+		rectangle opacity 215
+		area 526 82 320 26
+	}
+	label
+	{
+		name "czInvEditHint"
+		enabled "CZSRC.IsInvPanelVisible() and (czInvSearchText == nil or czInvSearchText == '')"
+		text lua "CZSRC.T('search_hint')"
+		text style "normal"
+		text color lua "0x6A7C88"
+		text align left center
+		ignoreEvents
+		area 534 82 304 26
+	}
+	edit
+	{
+		name "czInvSearchEdit"
+		enabled "CZSRC.IsInvPanelVisible()"
+		var "czInvSearchText"
+		action "return CZSRC.OnInvEditKey(key_pressed)"
+		text style "edit"
+		maxlines 1
+		area 534 85 304 22
+	}
+
+	list
+	{
+		column
+		{
+			width 100
+			label
+			{
+				area 2 2 52 52
+				bam "STONSLOT"
+				frame lua "CZSRC.GetInvRowSlotFrame(rowNumber)"
+				icon lua "czInvResults[rowNumber] and czInvResults[rowNumber].icon or ''"
+				count lua "czInvResults[rowNumber] and czInvResults[rowNumber].count or 0"
+				align center center
+			}
+			label
+			{
+				area 62 4 240 24
+				text lua "czInvResults[rowNumber] and czInvResults[rowNumber].name or ''"
+				text style "normal"
+				text color lua "CZSRC.GetInvRowNameColor(rowNumber)"
+				text align left center
+			}
+			label
+			{
+				area 62 28 240 22
+				text lua "czInvResults[rowNumber] and czInvResults[rowNumber].where or ''"
+				text style "normal"
+				text point 10
+				text color lua "CZSRC.GetInvRowSubColor(rowNumber)"
+				text align left center
+			}
+		}
+
+		area 526 116 322 246
+		enabled "CZSRC.IsInvPanelVisible()"
+		rowheight 56
+		table "czInvResults"
+		var "czInvSelectedRow"
+		scrollbar "GUISCRC"
+		hidehighlight
+		action "CZSRC.OnInvRowSelect(czInvSelectedRow)"
+		actionalt "CZSRC.OnInvRowInspect(czInvSelectedRow)"
+		actionDbl "CZSRC.OnInvRowActivate(czInvSelectedRow)"
+	}
+
+	label
+	{
+		name "czInvEmpty"
+		enabled "CZSRC.IsInvPanelVisible() and czInvSearchText ~= '' and #czInvResults == 0"
+		text lua "CZSRC.T('no_matches')"
+		text style "normal"
+		text color lua "0x8096A4"
+		text align center center
+		ignoreEvents
+		area 526 190 304 30
+	}
+
+	button
+	{
+		name "czInvJumpBtn"
+		enabled "CZSRC.IsInvPanelVisible()"
+		clickable lua "CZSRC.CanJumpToRow()"
+		bam lua "CZSRC.SmallButtonBam()"
+		scaleToClip
+		text lua "CZSRC.JumpBtnText()"
+		text style "button"
+		action "CZSRC.JumpToSelectedRow()"
+		area 536 370 138 39
+	}
+
+	button
+	{
+		name "czInvOpenBagBtn"
+		enabled "CZSRC.IsInvPanelVisible()"
+		clickable lua "CZSRC.CanOpenRowBag()"
+		bam lua "CZSRC.SmallButtonBam()"
+		scaleToClip
+		text lua "CZSRC.T('open_bag')"
+		text style "button"
+		action "CZSRC.OpenSelectedRowBag()"
+		area 696 370 138 39
+	}
+}
+
+menu
+{
+	name 'CZSRC_STO'
+	align center center
+	size 864 710
+	ignoreEsc
+
+	label
+	{
+		name "czStoSync"
+		enabled "CZSRC.OnStoreFrame()"
+		area 0 0 0 0
+	}
+
+	-- Left search input (Store stock or open Bag/Belt/Case contents)
+	label
+	{
+		name "czStoLeftBg"
+		enabled "CZSRC.IsStoreVisible()"
+		rectangle 1
+		rectangle opacity 215
+		area 28 147 384 24
+	}
+	label
+	{
+		name "czStoLeftHint"
+		enabled "CZSRC.IsStoreVisible() and (czStoreSearchText == nil or czStoreSearchText == '')"
+		text lua "CZSRC.T('search_hint')"
+		text style "normal"
+		text color lua "0x6A7C88"
+		text align left center
+		ignoreEvents
+		area 36 147 368 24
+	}
+	edit
+	{
+		name "czStoLeftEdit"
+		enabled "CZSRC.IsStoreVisible()"
+		var "czStoreSearchText"
+		action "return CZSRC.OnStoreEditKey('left', key_pressed)"
+		text style "edit"
+		maxlines 1
+		area 36 149 368 20
+	}
+
+	-- Right search input (Active character backpack / sellable items / bags)
+	label
+	{
+		name "czStoRightBg"
+		enabled "CZSRC.IsStoreVisible()"
+		rectangle 1
+		rectangle opacity 215
+		area 464 147 346 24
+	}
+	label
+	{
+		name "czStoRightHint"
+		enabled "CZSRC.IsStoreVisible() and (czGroupSearchText == nil or czGroupSearchText == '')"
+		text lua "CZSRC.T('search_hint')"
+		text style "normal"
+		text color lua "0x6A7C88"
+		text align left center
+		ignoreEvents
+		area 472 147 330 24
+	}
+	edit
+	{
+		name "czStoRightEdit"
+		enabled "CZSRC.IsStoreVisible()"
+		var "czGroupSearchText"
+		action "return CZSRC.OnStoreEditKey('right', key_pressed)"
+		text style "edit"
+		maxlines 1
+		area 472 149 330 20
+	}
+}
