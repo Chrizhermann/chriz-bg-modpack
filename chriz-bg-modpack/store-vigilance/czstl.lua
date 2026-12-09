@@ -277,6 +277,27 @@ function M.IsEnabled()
     return M._state.enabled == 1
 end
 
+function M._IsStoreScreenActive()
+    if not _G.storeScreen then return false end
+    local hasMenuCheck = (type(_G.Infinity_IsMenuOnStack) == "function")
+    if hasMenuCheck then
+        local okM, vis = pcall(_G.Infinity_IsMenuOnStack, "STORE_BUYSELL")
+        if okM and (vis == true or (type(vis) == "number" and vis ~= 0)) then
+            return true
+        end
+    end
+    if _G.e ~= nil then
+        local okEng, active = pcall(function() return _G.e:GetActiveEngine() end)
+        if okEng and active ~= nil then
+            return rawequal(active, _G.storeScreen)
+        end
+    end
+    if hasMenuCheck then
+        return false
+    end
+    return type(_G.storeScreen) == "table"
+end
+
 function M.SetEnabled(val)
     local clean = (val == true or tonumber(val) == 1) and 1 or 0
     M._state.enabled = clean
@@ -286,7 +307,7 @@ function M.SetEnabled(val)
     if clean == 0 then
         M._RestoreMarkupIfApplied()
     end
-    if _G.storeScreen and type(_G.storeScreen.UpdateBuySellPanel) == "function" then
+    if M._IsStoreScreenActive() and type(_G.storeScreen.UpdateBuySellPanel) == "function" then
         pcall(function() _G.storeScreen:UpdateBuySellPanel() end)
     end
 end
@@ -585,7 +606,7 @@ function M._GetCurrentAreaKey()
 end
 
 function M._IsContainerOpen()
-    if not _G.storeScreen then return false end
+    if not M._IsStoreScreenActive() then return false end
     local okC, isCont = pcall(function() return _G.storeScreen:IsContainer() end)
     if okC and isCont then return true end
     local okB, closeBag = pcall(function() return _G.storeScreen:IsCloseBagButtonClickable() end)
@@ -594,7 +615,7 @@ function M._IsContainerOpen()
 end
 
 function M._GetLiveStoreInfo()
-    if not _G.storeScreen or M._IsContainerOpen() then return nil end
+    if not M._IsStoreScreenActive() or M._IsContainerOpen() then return nil end
 
     if type(M._mockStoreInfo) == "table" then
         return M._mockStoreInfo
@@ -1195,22 +1216,23 @@ function M.ScanAndProtectPartyStacks(resetBaseline)
         for i = 0, 5 do
             local okSp, sp = pcall(_G.EEex_Sprite_GetInPortrait, i)
             if okSp and sp and sp.m_equipment and sp.m_equipment.m_items then
-                for slot = 0, 38 do
-                    local okIt, itm = pcall(function() return sp.m_equipment.m_items:get(slot) end)
-                    if okIt and itm then
-                        local res = ""
-                        pcall(function()
-                            if itm.pRes and itm.pRes.resref then res = itm.pRes.resref:get()
-                            elseif itm.m_resref then res = itm.m_resref:get() end
-                        end)
-                        res = _norm(res)
-                        if res ~= "" then
-                            local meta = M.GetItemMeta(res)
-                            if meta.maxStack > 1 then
-                                local okFields, cnt, fl = pcall(function()
-                                    return math.max(1, tonumber(itm.m_useCount1) or 1), tonumber(itm.m_flags) or 0
-                                end)
-                                if okFields then
+                pcall(function()
+                    local eqItems = sp.m_equipment.m_items
+                    for slot = 0, 38 do
+                        local itm = eqItems:get(slot)
+                        if itm then
+                            local rawRes = nil
+                            if itm.pRes and itm.pRes.resref then
+                                rawRes = itm.pRes.resref:get()
+                            elseif itm.m_resref then
+                                rawRes = itm.m_resref:get()
+                            end
+                            local res = _norm(rawRes)
+                            if res ~= "" then
+                                local meta = M.GetItemMeta(res)
+                                if meta.maxStack > 1 then
+                                    local cnt = math.max(1, tonumber(itm.m_useCount1) or 1)
+                                    local fl = tonumber(itm.m_flags) or 0
                                     local st = _band(fl, 0x04) ~= 0
                                     local bucket = itemsByRes[res] or { total = 0, stolen = 0, cleanItems = {} }
                                     bucket.total = bucket.total + cnt
@@ -1224,7 +1246,7 @@ function M.ScanAndProtectPartyStacks(resetBaseline)
                             end
                         end
                     end
-                end
+                end)
             end
         end
     else
@@ -2081,6 +2103,32 @@ function M.InjectStoreWidgets()
     end)
 end
 
+function M._PopulateUiStrings()
+    _G.uiStrings = _G.uiStrings or {}
+    local strings = {
+        CZSTL_Tab = "Store & Fence",
+        CZSTL_Enabled = "Merchant Vigilance & Fence Economy",
+        CZSTL_Enabled_Desc = "Dynamic shop stealing & fence economy: store security tiers I-IV, item value & bulk difficulty (mitigated by Bags of Holding), 4 visible vigilance stages with persistent memory, stack-laundering protection, fence commission, and no-reload-safe consequences when caught.",
+    }
+    for k, v in pairs(strings) do
+        if _G.uiStrings[k] == nil or _G.uiStrings[k] == k then
+            _G.uiStrings[k] = v
+        end
+    end
+    if type(_G.EEex_Options_Private_Tabs) == "table" and #_G.EEex_Options_Private_Tabs > 1
+        and type(_G.EEex_Utility_AlphanumericSortTable) == "function"
+        and type(_G.getUiString) == "function" then
+        pcall(function()
+            _G.EEex_Utility_AlphanumericSortTable(_G.EEex_Options_Private_Tabs, function(tab)
+                return _G.getUiString(tab.label)
+            end)
+            if type(_G.EEex_Options_Private_SpecialSortTabs) == "function" then
+                _G.EEex_Options_Private_SpecialSortTabs()
+            end
+        end)
+    end
+end
+
 function M.RegisterOptions()
     if M._state.optionsRegistered then return end
     M.IsEnabled()
@@ -2091,16 +2139,17 @@ function M.RegisterOptions()
             and _G.EEex_Options_Private_Storage) then
             return
         end
-        _G.uiStrings = _G.uiStrings or {}
-        _G.uiStrings.CZSTL_Tab = "Store & Fence"
-        _G.uiStrings.CZSTL_Enabled = "Merchant Vigilance & Fence Economy"
-        _G.uiStrings.CZSTL_Enabled_Desc = "Dynamic shop stealing & fence economy: store security tiers I-IV, item value & bulk difficulty (mitigated by Bags of Holding), 4 visible vigilance stages with persistent memory, stack-laundering protection, fence commission, and no-reload-safe consequences when caught."
+        M._PopulateUiStrings()
 
         local Storage = {}
         Storage.__index = Storage
         setmetatable(Storage, _G.EEex_Options_Private_Storage)
         function Storage:read() return M.IsEnabled() and 1 or 0 end
-        function Storage:write(_, v) M.SetEnabled(v) end
+        function Storage:write(_, v)
+            local want = (v == true or tonumber(v) == 1) and 1 or 0
+            if (M.IsEnabled() and 1 or 0) == want then return end
+            M.SetEnabled(want)
+        end
         Storage.new = function(o) o = o or {}; setmetatable(o, Storage); return o end
 
         _G.EEex_Options_Register("CZSTL_Enabled", _G.EEex_Options_Option.new({
@@ -2129,6 +2178,12 @@ function M.RegisterOptions()
                 opt:_set(opt:_read(), true)
             end
         end
+        if not M._state.translationHooked and type(_G.EEex_Menu_AddTranslationLoadedListener) == "function" then
+            M._state.translationHooked = true
+            _G.EEex_Menu_AddTranslationLoadedListener(function()
+                M._PopulateUiStrings()
+            end)
+        end
         M._state.optionsRegistered = true
     end)
 end
@@ -2137,6 +2192,17 @@ end
 -- Lifecycle Hooks
 -- ============================================================================
 
+local function _isItemTransferMenuOpen()
+    if type(_G.Infinity_IsMenuOnStack) ~= "function" then return true end
+    for _, name in ipairs({ "STORE_BUYSELL", "CHARACTER_INVENTORY", "INVENTORY", "WORLD_CONTAINER" }) do
+        local ok, vis = pcall(_G.Infinity_IsMenuOnStack, name)
+        if ok and (vis == true or (type(vis) == "number" and vis ~= 0)) then
+            return true
+        end
+    end
+    return false
+end
+
 function M.OnTick()
     if not M.IsEnabled() then return end
     local now = 0
@@ -2144,7 +2210,8 @@ function M.OnTick()
         local ok, t = pcall(_G.Infinity_GetClockTicks)
         if ok and type(t) == "number" then now = t end
     end
-    if now == 0 or math.abs(now - M._state.lastInvTick) >= 400 then
+    local interval = _isItemTransferMenuOpen() and 400 or 2000
+    if now == 0 or math.abs(now - M._state.lastInvTick) >= interval then
         M._state.lastInvTick = now
         M.ScanAndProtectPartyStacks(false)
     end
@@ -2169,6 +2236,7 @@ function M.OnGameDestroyed()
 end
 
 function M.Start()
+    M._PopulateUiStrings()
     M.WrapStoreUI()
     M.InjectStoreWidgets()
     if M._state.hooksInstalled then return end
@@ -2176,6 +2244,7 @@ function M.Start()
     if type(_G.EEex_Menu_AddAfterMainFileLoadedListener) == "function" then
         _G.EEex_Menu_AddAfterMainFileLoadedListener(function()
             M._state.menuInjected = false
+            M._PopulateUiStrings()
             M.WrapStoreUI()
             M.InjectStoreWidgets()
         end)
@@ -2183,8 +2252,15 @@ function M.Start()
     if type(_G.EEex_Menu_AddAfterMainFileReloadedListener) == "function" then
         _G.EEex_Menu_AddAfterMainFileReloadedListener(function()
             M._state.menuInjected = false
+            M._PopulateUiStrings()
             M.WrapStoreUI()
             M.InjectStoreWidgets()
+        end)
+    end
+    if not M._state.translationHooked and type(_G.EEex_Menu_AddTranslationLoadedListener) == "function" then
+        M._state.translationHooked = true
+        _G.EEex_Menu_AddTranslationLoadedListener(function()
+            M._PopulateUiStrings()
         end)
     end
     local addTick = _G.EEex_Opcode_AddDeferredListsResolvedListener or _G.EEex_Opcode_AddListsResolvedListener

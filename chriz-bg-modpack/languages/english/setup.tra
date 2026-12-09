@@ -311,3 +311,7 @@ Every stolen item raises a merchant's vigilance and leaves a lasting mark on the
 @7050 = ~Combat & Targeting Quality of Life requires BG:EE, SoD, BG2:EE, EET, or IWD:EE.~
 @7051 = ~[CBM combat QoL] Installed EEex hooks M_CBMRNG.lua, M_CBMUSE.lua, M_CBMCON.lua and pattern DBs (CBMRNG.db, CBMUSE.db, CBMCON.db).~
 @7052 = ~[CBM combat QoL] EEex (M___EEex.lua) not detected; Combat & Targeting Quality of Life left inactive.~
+@705 = ~Infinity UI++: throttle per-frame EEex HUD effect-bar and NPC-bar scans (BG:EE, SoD, BG2:EE, EET, IWD:EE; EEex)~
+@7060 = ~Infinity UI++ EEex frame throttle requires BG:EE, SoD, BG2:EE, EET, or IWD:EE.~
+@7061 = ~[CBM UI perf] Installed EEex Infinity UI++ frame throttle and IDS cache (override/M_CBMUIP.lua).~
+@7062 = ~[CBM UI perf] EEex (M___EEex.lua) not detected; Infinity UI++ frame throttle left inactive.~

@@ -6,7 +6,7 @@ early-party XP boost (`695`), and engine/quest fixes for **Baldur's Gate II: Enh
 Edition** and **EET** (with standalone **BG:EE**, **SoD**, and **IWD:EE `2.7.3.0`**
 support where applicable).
 
-**Release:** `v0.2.0-alpha.29`
+**Release:** `v0.2.0-alpha.30`
 
 **[Chriz Easy BG](https://bg.chrizfader.org/collection)** · **[Rules & Balance](https://bg.chrizfader.org/rules)** · **[Latest Release](https://github.com/Chrizhermann/chriz-bg-modpack/releases/latest)**
 
@@ -206,6 +206,7 @@ integrates *Chriz Fast Traps* directly into the modpack:
 | `702` | `cbm_grouped_proficiencies` | Classic Grouped Weapon Proficiencies: 9 unified weapon groups + 4 unchanged fighting styles across BG:EE/SoD/BG2:EE/EET/IWD:EE (pure WeiDU) |
 | `703` | `cbm_spell_audio_leveling` | Spell & Buff-Expiry Audio Leveling: silent Grease/Web/Entangle area loops, leveled WAVs, and EEex sound coalescing across BG:EE/SoD/BG2:EE/EET/IWD:EE |
 | `704` | `cbm_combat_targeting_qol` | Combat & Targeting Quality of Life: ranged/summoned weapon depletion safety, Quick Weapon target retention, interrupted item round refund, and 4:3 isometric cones across BG:EE/SoD/BG2:EE/EET/IWD:EE (EEex) |
+| `705` | `cbm_infinity_ui_frame_throttle` | Infinity UI++: throttle per-frame EEex HUD effect-bar and NPC-bar scans + fix RACE/CLASS IDS leak across BG:EE/SoD/BG2:EE/EET/IWD:EE (EEex; safe no-op without Infinity UI++) |
 
 > Component IDs `191` and `600` are reserved and are not exposed by this release.
 

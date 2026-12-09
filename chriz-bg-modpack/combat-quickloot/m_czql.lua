@@ -19,6 +19,8 @@ local function makeSession()
         suppressing = false,
         savedToggleBeforeCombat = nil,
         lastTickChecked = nil,
+        lastButtonPollMs = nil,
+        lastButtonPollTick = nil,
         cachedCombatTick = nil,
         cachedCombatResult = nil,
         fixMessagesRectNextTick = false,
@@ -137,14 +139,40 @@ local function isSpriteDead(sprite)
     return (math.floor(generalState / 64) % 64) ~= 0
 end
 
+local function getParsedEnemyType()
+    if state._parsedEnemyType == nil then
+        if type(_G.EEex_Object_ParseString) == 'function' then
+            local ok, obj = pcall(_G.EEex_Object_ParseString, '[ENEMY]')
+            state._parsedEnemyType = (ok and obj ~= nil) and obj or false
+        else
+            state._parsedEnemyType = false
+        end
+    end
+    return state._parsedEnemyType
+end
+
+local function getParsedSeeTrigger()
+    if state._parsedSeeTrigger == nil then
+        if type(_G.EEex_Trigger_ParseConditionalString) == 'function' then
+            local ok, parsed = pcall(_G.EEex_Trigger_ParseConditionalString, 'See([EVILCUTOFF])')
+            state._parsedSeeTrigger = (ok and parsed ~= nil) and parsed or false
+        else
+            state._parsedSeeTrigger = false
+        end
+    end
+    return state._parsedSeeTrigger
+end
+
 function CZCombatQuickLoot.IsInCombat(forceFresh)
     if type(state._inCombatOverride) == 'boolean' then
         return state._inCombatOverride
     end
+    local hasGameObj = false
     local okGame, gameObj = pcall(function()
         return EngineGlobals.g_pBaldurChitin.m_pObjectGame
     end)
     if okGame and gameObj ~= nil then
+        hasGameObj = true
         local okFlags, loaded, inLoadGame, inLoadArea = pcall(function()
             return gameObj.m_bGameLoaded, gameObj.m_bInLoadGame, gameObj.m_bInLoadArea
         end)
@@ -170,8 +198,7 @@ function CZCombatQuickLoot.IsInCombat(forceFresh)
 
     local inCombat = false
     if type(_G.EEex_Sprite_GetInPortrait) == 'function' then
-        local evalTrigger = _G.EEex_Trigger_EvalConditionalStringAsAIBase
-        local forEachInRange = _G.EEex_Sprite_ForAllOfTypeStringInRange
+        local livingSprites = {}
         for slot = 0, 5 do
             local okSprite, sprite = pcall(_G.EEex_Sprite_GetInPortrait, slot)
             if okSprite and sprite ~= nil and not isSpriteDead(sprite) then
@@ -182,7 +209,26 @@ function CZCombatQuickLoot.IsInCombat(forceFresh)
                     inCombat = true
                     break
                 end
-                if type(forEachInRange) == 'function' then
+                livingSprites[#livingSprites + 1] = sprite
+            end
+        end
+        if not inCombat and #livingSprites > 0 then
+            local parsedEnemy = getParsedEnemyType()
+            local forEachParsed = _G.EEex_Sprite_ForAllOfTypeInRange
+            local forEachInRange = _G.EEex_Sprite_ForAllOfTypeStringInRange
+            local parsedSee = getParsedSeeTrigger()
+            local evalParsed = _G.EEex_Trigger_EvalScriptFileConditionalAsAIBase
+            local evalTrigger = _G.EEex_Trigger_EvalConditionalStringAsAIBase
+            for i = 1, #livingSprites do
+                local sprite = livingSprites[i]
+                if parsedEnemy and type(forEachParsed) == 'function' then
+                    pcall(forEachParsed, sprite, parsedEnemy, SIGHT_RANGE, function(enemy)
+                        if enemy ~= nil and not isSpriteDead(enemy) then
+                            inCombat = true
+                        end
+                    end)
+                    if inCombat then break end
+                elseif type(forEachInRange) == 'function' then
                     pcall(forEachInRange, sprite, '[ENEMY]', SIGHT_RANGE, function(enemy)
                         if enemy ~= nil and not isSpriteDead(enemy) then
                             inCombat = true
@@ -190,12 +236,25 @@ function CZCombatQuickLoot.IsInCombat(forceFresh)
                     end)
                     if inCombat then break end
                 end
-                if type(evalTrigger) == 'function' then
+                if parsedSee and (type(evalParsed) == 'function' or parsedSee.evalConditionalAsAIBase ~= nil) then
+                    local okSee, seesEnemy = pcall(function()
+                        if type(evalParsed) == 'function' then
+                            return evalParsed(parsedSee, sprite)
+                        end
+                        return parsedSee:evalConditionalAsAIBase(sprite)
+                    end)
+                    if okSee and isTruthy(seesEnemy) then
+                        inCombat = true
+                        break
+                    end
+                elseif type(evalTrigger) == 'function' then
                     local okSee, seesEnemy = pcall(evalTrigger, 'See([EVILCUTOFF])', sprite)
                     if okSee and isTruthy(seesEnemy) then
                         inCombat = true
                         break
                     end
+                end
+                if not hasGameObj and type(evalTrigger) == 'function' then
                     local okCombat, combatActive = pcall(evalTrigger, 'CombatCounterGT(0)', sprite)
                     if okCombat and isTruthy(combatActive) then
                         inCombat = true
@@ -443,11 +502,26 @@ local function wrapButtonArray()
         return function(self, ...)
             if rawequal(self, _G.buttonArray) then
                 local s = state.session
-                if s.fixMessagesRectNextTick
-                    or (s.suppressing and _G.groundItemsButtonToggle == 1)
-                    or isMenuOnStack('WORLD_QUICKLOOT')
-                    or s.suppressing then
+                if s.fixMessagesRectNextTick then
                     pcall(CZCombatQuickLoot.Sync, false, false)
+                elseif s.suppressing or _G.groundItemsButtonToggle == 1 or isMenuOnStack('WORLD_QUICKLOOT') then
+                    local ms = getClockMs()
+                    local shouldPoll = false
+                    if ms ~= nil then
+                        if s.lastButtonPollMs == nil or (ms - s.lastButtonPollMs) < 0 or (ms - s.lastButtonPollMs) >= 50 then
+                            s.lastButtonPollMs = ms
+                            shouldPoll = true
+                        end
+                    else
+                        local tick = getWorldTick()
+                        if tick == nil or tick ~= s.lastButtonPollTick then
+                            s.lastButtonPollTick = tick
+                            shouldPoll = true
+                        end
+                    end
+                    if shouldPoll then
+                        pcall(CZCombatQuickLoot.Sync, false, false)
+                    end
                 end
             end
             return original(self, ...)
@@ -480,9 +554,15 @@ end
 
 local function onTick()
     local tick = getWorldTick()
+    local s = state.session
     if tick ~= nil then
-        if state.session.lastTickChecked == tick then return end
-        state.session.lastTickChecked = tick
+        if s.lastTickChecked == tick then return end
+        s.lastTickChecked = tick
+    end
+    if not s.suppressing and not s.fixMessagesRectNextTick
+        and _G.groundItemsButtonToggle ~= 1
+        and not isMenuOnStack('WORLD_QUICKLOOT') then
+        return
     end
     CZCombatQuickLoot.Sync(false, false)
 end

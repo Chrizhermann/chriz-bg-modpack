@@ -222,7 +222,7 @@ local function stripEffectRes(sprite, spriteID, resref)
 	return ok
 end
 
-function CZRMFX.checkSprite(sprite)
+function CZRMFX.checkSprite(sprite, fromTick)
 	if not sprite then
 		return false, false
 	end
@@ -239,11 +239,26 @@ function CZRMFX.checkSprite(sprite)
 	end
 
 	local state = CZRMFX._spriteState[spriteID]
+	local now = nil
+	if fromTick and type(_G.Infinity_GetClockTicks) == "function" then
+		local okClock, ms = pcall(_G.Infinity_GetClockTicks)
+		if okClock and type(ms) == "number" then
+			now = ms
+		end
+	end
+	if fromTick and now ~= nil and state and state.lastArea == areaRes
+		and not state.anyTrackedLastCheck and areaRes ~= "AR3016"
+		and state.lastScanMs ~= nil and (now - state.lastScanMs) >= 0 and (now - state.lastScanMs) < 1000 then
+		return false, false
+	end
+
 	if not state then
 		state = {
 			lastArea = nil,
 			dynamicAreaByRes = {},
 			hadResLastCheck = {},
+			anyTrackedLastCheck = false,
+			lastScanMs = nil,
 		}
 		CZRMFX._spriteState[spriteID] = state
 	end
@@ -306,6 +321,10 @@ function CZRMFX.checkSprite(sprite)
 
 	state.lastArea = areaRes
 	state.hadResLastCheck = presentRes
+	state.anyTrackedLastCheck = (next(presentRes) ~= nil)
+	if now ~= nil then
+		state.lastScanMs = now
+	end
 
 	if refreshToolbar and isSelectedOrInParty(spriteID) then
 		CZRMFX.refreshToolbar()
@@ -375,7 +394,7 @@ local function register()
 		return
 	end
 	EEex_Opcode_AddListsResolvedListener(function(sprite)
-		CZRMFX.checkSprite(sprite)
+		CZRMFX.checkSprite(sprite, true)
 	end)
 	if type(EEex_GameState_AddDestroyedListener) == "function" then
 		EEex_GameState_AddDestroyedListener(function()

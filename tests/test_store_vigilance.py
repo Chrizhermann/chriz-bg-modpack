@@ -435,3 +435,64 @@ def test_sav_cached_iwdee_and_bg2_stores_upgrade_in_live_memory(rt_name):
     assert bool(info_nym.isFence) is True
     assert bool(info_nym.nativeCanSteal) is False
     assert int(lua.globals()._mockHdr.m_nStoreFlags) == 0x1003
+
+
+@pytest.mark.parametrize("rt_name", RUNTIMES)
+def test_eeex_options_tab_strings_and_no_active_store_crash_guard(rt_name):
+    lua, C, *_ = _make_lua(rt_name)
+    lua.execute("""
+        _opts = {}
+        _transListeners = {}
+        _iniSets = 0
+        _updateCalls = 0
+        _menus = {}
+        function Infinity_IsMenuOnStack(name) return _menus[name] == true end
+        function Infinity_SetINIValue() _iniSets = _iniSets + 1 end
+        function EEex_Menu_AddTranslationLoadedListener(fn) table.insert(_transListeners, fn) end
+        function EEex_Options_AddTab() end
+        function EEex_Options_Register(id, o) _opts[id] = o; return o end
+        function EEex_Options_Get(id) return _opts[id] end
+        EEex_Options_Private_Storage = {}
+        function EEex_Options_Option_new(o)
+            o._set = function(s, v) s._w = v; s.storage:write(s, v) end
+            return o
+        end
+        EEex_Options_Option = { new = EEex_Options_Option_new }
+        EEex_Options_ToggleType = { new = function() return {} end }
+        EEex_Options_ToggleWidget = { new = function() return {} end }
+        EEex_Options_ClampedAccessor = { new = function(o) return o end }
+        EEex_Options_DisplayEntry = { new = function(o) return o end }
+        storeScreen = {
+            UpdateBuySellPanel = function() _updateCalls = _updateCalls + 1 end,
+            IsContainer = function() error("storeScreen inactive crash!") end,
+        }
+        e = { GetActiveEngine = function() return {} end } -- Title/Start screen active, NOT storeScreen
+    """)
+    C.RegisterOptions()
+    assert lua.globals().uiStrings["CZSTL_Tab"] == "Store & Fence"
+
+    # Simulate switching away from CZSTL_Tab on title screen without store open (must not call UpdateBuySellPanel or IsContainer)
+    lua.execute("""
+        _iniSets = 0
+        local opt = _opts["CZSTL_Enabled"]
+        opt.storage:write(opt, 1) -- unchanged: 0 INI writes
+        assert(_iniSets == 0)
+        opt.storage:write(opt, 0) -- changed while storeScreen inactive: 0 UpdateBuySellPanel calls!
+        assert(_iniSets == 1 and _updateCalls == 0)
+        assert(CZSTL._IsContainerOpen() == false)
+        assert(CZSTL._GetLiveStoreInfo() == nil)
+    """)
+
+    # Simulate L_en_US.LUA wipe + getUiString self-key fallback
+    lua.execute('uiStrings = { CZSTL_Tab = "CZSTL_Tab", CZSTL_Enabled = "CZSTL_Enabled" }')
+    lua.execute('for _, fn in ipairs(_transListeners) do fn() end')
+    assert lua.globals().uiStrings["CZSTL_Tab"] == "Store & Fence"
+    assert lua.globals().uiStrings["CZSTL_Enabled"] == "Merchant Vigilance & Fence Economy"
+
+    # When STORE_BUYSELL IS open, SetEnabled refreshes the store panel
+    lua.execute("""
+        _menus.STORE_BUYSELL = true
+        local opt = _opts["CZSTL_Enabled"]
+        opt.storage:write(opt, 1)
+        assert(_updateCalls == 1)
+    """)
