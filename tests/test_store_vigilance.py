@@ -397,7 +397,7 @@ def test_iwdee_steal_button_overlap_repositioned_cleanly(rt_name, resolved_strin
     steal_area = lua.globals()._iwdStoreMenu.stealRef.area
     # Overlapping IWD Steal button moved cleanly from (360, 532) to (644, 539, 200, 42)!
     assert (int(steal_area.x), int(steal_area.y), int(steal_area.w), int(steal_area.h)) == (644, 539, 200, 42)
-    assert injected[1] == ("CZSTL_FineButton", 644, 539, 200, 42)
+    assert injected == [("CZSTL_FineButton", 644, 539, 200, 42)]
 
 
 @pytest.mark.parametrize("rt_name", RUNTIMES)
@@ -496,3 +496,134 @@ def test_eeex_options_tab_strings_and_no_active_store_crash_guard(rt_name):
         opt.storage:write(opt, 1)
         assert(_updateCalls == 1)
     """)
+
+
+@pytest.mark.parametrize("rt_name", RUNTIMES)
+def test_default_stone_well_hud_and_custom_ui_layout_gate(rt_name):
+    # 1. Default BG2/IWD STORE_CHOOSER with all 4 tab buttons (x=110..388) + DONE at y=658 injects TierBadge + StatusWell
+    lua, C, *_ = _make_lua(rt_name)
+    injected = []
+    lua.globals().uiItemType = lua.eval("{ ITEM_BUTTON = 2, ITEM_LABEL = 0 }")
+    lua.globals()._py_inject = lambda m, t, iid, x, y, w, h: injected.append((str(m), str(t), int(x), int(y), int(w), int(h)))
+    lua.execute("""
+        uiStrings = { STEAL_BUTTON = "STEAL_BUTTON", DONE_BUTTON = "DONE_BUTTON" }
+        local buyBtn   = { type = 2, text = "BUY_BUTTON", area = { x = 136, y = 532, w = 201, h = 43 } }
+        local stealBtn = { type = 2, text = "STEAL_BUTTON", area = { x = 360, y = 532, w = 201, h = 43 }, bam = { resref = "GUIOSTUM", sequence = 0, scaletoclip = 0 }, pad = { x = 0, y = 0, w = 0, h = 0 } }
+        buyBtn.next = stealBtn
+        local t0 = { type = 2, text = "", area = { x = 110, y = 616, w = 62, h = 64 } }
+        local t1 = { type = 2, text = "", area = { x = 182, y = 616, w = 62, h = 64 } }
+        local t2 = { type = 2, text = "", area = { x = 254, y = 616, w = 62, h = 64 } }
+        local t3 = { type = 2, text = "", area = { x = 326, y = 616, w = 62, h = 64 } }
+        local doneBtn = { type = 2, text = "DONE_BUTTON", area = { x = 638, y = 658, w = 204, h = 44 } }
+        t0.next = t1; t1.next = t2; t2.next = t3; t3.next = doneBtn
+        _buyMenu = { width = 864, height = 710, items = buyBtn }
+        _chooserMenu = { width = 864, height = 710, items = t0 }
+        EEex_Menu_LoadFile = function() end
+        EEex_Menu_Find = function(n)
+            if n == "STORE_BUYSELL" then return _buyMenu end
+            if n == "STORE_CHOOSER" then return _chooserMenu end
+            return nil
+        end
+        EEex_Menu_GetItemVariant = function(v) return v end
+        EEex_Menu_GetItem = function(name) return { name = name } end
+        EEex_Menu_CreateTemplateFromCopy = function() end
+        EEex_Menu_InjectTemplateInstance = function(m, t, iid, x, y, w, h)
+            _py_inject(m, t, iid, x, y, w, h)
+            return { bam = {}, pad = {} }
+        end
+    """)
+    C.InjectStoreWidgets()
+    assert ("STORE_CHOOSER", "CZSTL_TierBadge", 638, 608, 204, 42) in injected
+    assert ("STORE_CHOOSER", "CZSTL_StatusWell", 396, 616, 226, 68) in injected
+    assert ("STORE_BUYSELL", "CZSTL_FineButton", 360, 532, 201, 43) in injected
+
+    # 2. Custom UIs (Lefreut doneY=38, Infinity UI++ width=1030 doneY=60) skip bottom stone wells cleanly
+    for label, cw, dy in [("LeUI", 864, 38), ("InfinityUI++", 1030, 60)]:
+        injected.clear()
+        C._state.menuInjected = False
+        lua.execute(f"""
+            _buyMenu.width = {cw}
+            _chooserMenu.width = {cw}
+            _chooserMenu.items.next.next.next.next.area.y = {dy}
+        """)
+        C.InjectStoreWidgets()
+        assert injected == [("STORE_BUYSELL", "CZSTL_FineButton", 360, 532, 201, 43)], label
+
+
+@pytest.mark.parametrize("rt_name", RUNTIMES)
+def test_wide_guierr6_caught_dialog_minor_and_major_prose_and_panel_order(rt_name):
+    lua, C, _, _, _, popups, pushed_menus = _make_lua(rt_name)
+    C._mockPartyGold = 1500
+    C._mockReputation = 14
+    C._state.menuLoaded = True
+    C._mockStoreInfo = lua.eval("{ storeKey = 'SHOP01', displayName = 'Merchant', cStore = { m_nBuyMarkUp = 150 }, storeFlags = 8, buyMarkup = 150, isFence = false, nativeCanSteal = true }")
+    C._mockItemMeta = lua.eval("{ AX1H01 = { price = 100, weight = 6, itemType = 25, maxStack = 1 } }")
+    C._mockThiefSprite = lua.eval("{ pickPockets = 80 }")
+
+    events = []
+    lua.globals()._py_event = lambda ev: events.append(str(ev))
+    lua.execute("""
+        store = {
+            storeItems = { { item = { res = "AX1H01", stackSize = 0 }, label = "Battle Axe (5)", highlight = 1, amountSelected = 1 } },
+            groupItems = {},
+        }
+        storeScreen = {
+            IsContainer = function() return false end,
+            IsCloseBagButtonClickable = function() return false end,
+            IsStealEnabled = function() return true end,
+            IsStealItemButtonClickable = function() return true end,
+            OnStealItemButtonClick = function() end,
+            SelectStoreItem = function(self, idx, hi) store.storeItems[idx + 1].highlight = hi and 1 or 0 end,
+            UpdateBuySellPanel = function() _py_event("UpdateBuySellPanel") end,
+            OnMainDoneButtonClick = function() _py_event("Done") end,
+        }
+        Infinity_PushMenu = function(m) _py_event("Push:" .. tostring(m)) end
+        Infinity_PopMenu = function(m) _py_event("Pop:" .. tostring(m)) end
+    """)
+    C.WrapStoreUI()
+    C._rngOverride = lambda: 100
+
+    # 1. Minor slip (vig 0 -> 35): UpdateBuySellPanel BEFORE Push:CZSTL_CAUGHT, Step Back single button
+    lua.globals().storeScreen.OnStealItemButtonClick(lua.globals().storeScreen)
+    assert events == ["UpdateBuySellPanel", "Push:CZSTL_CAUGHT"]
+    assert C.IsCaughtTwoButton() is False
+    assert C.GetCaughtSingleButtonText() == "Step Back"
+    body_minor = C.GetCaughtBodyText()
+    assert "Suspicious Fingers" in body_minor and "Battle Axe" in body_minor and "(5)" not in body_minor
+    C.OnCaughtSingleConfirm()
+    assert events[-1] == "Pop:CZSTL_CAUGHT"
+    assert C._state.caughtPending is None
+
+    # 2. Major catch (vig 70 -> 100): rich party gets 2 full-word buttons without "REP" shorthand
+    events.clear()
+    lua.globals().store.storeItems[1].highlight = 1
+    C.SaveStoreRecord("SHOP01", lua.eval("{ vig = 70, permFloor = 0, stolenGP = 0, coolStep = 0, distrust = 1, fine = 0 }"))
+    lua.globals().storeScreen.OnStealItemButtonClick(lua.globals().storeScreen)
+    assert events == ["UpdateBuySellPanel", "Push:CZSTL_CAUGHT"]
+    assert C.IsCaughtTwoButton() is True
+    assert C.GetCaughtPayButtonText() == "Pay 100 Gold"
+    refuse_btn = C.GetCaughtRefuseButtonText()
+    assert refuse_btn == "Refuse (-1 Reputation)" and "REP" not in refuse_btn.upper().replace("REPUTATION", "")
+    body_major = C.GetCaughtBodyText()
+    assert "Caught Red-Handed!" in body_major and "Pay 100 Gold" in body_major and "Battle Axe" in body_major and "(5)" not in body_major
+    assert len(popups) == 0
+
+    # 3. Broke party falls back cleanly to 1-button "Leave (-1 Reputation)"
+    C._mockPartyGold = 25
+    assert C.IsCaughtTwoButton() is False
+    assert C.GetCaughtSingleButtonText() == "Leave (-1 Reputation)"
+    C.OnCaughtSingleConfirm()
+    assert C._mockReputation == 13
+    assert int(C.GetStoreRecord("SHOP01", 2).fine) == 100
+    assert "Done" in events
+
+    # 4. Deferred OnTick store close fallback clears pendingCloseStore after one retry
+    events.clear()
+    lua.execute('Infinity_IsMenuOnStack = function(m) return m == "STORE_BUYSELL" end; e = nil')
+    C._state.pendingCloseStore = True
+    C.OnTick()
+    assert events == ["Done"]
+    assert not C._state.pendingCloseStore
+    C.OnTick()
+    assert events == ["Done"]
+

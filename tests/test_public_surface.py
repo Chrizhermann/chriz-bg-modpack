@@ -267,7 +267,7 @@ class PublicSurfaceTests(unittest.TestCase):
                 "docs/combat-targeting-qol.md",
                 "docs/infinity-ui-frame-throttle.md",
                 "docs/rasaad-gamaz-guard.md",
-                "docs/releases/v0.2.0-alpha.30.md",
+                "docs/releases/v0.2.0-alpha.31.md",
                 "docs/we-overwrite.md",
             },
             {path for path in files if path.startswith("docs/")},
