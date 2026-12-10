@@ -1,0 +1,17 @@
+// Component 706: Purist Default UI Search (Inventory, Bags/Belts/Cases & Shops)
+// (BG:EE, SoD, BG2:EE, EET, IWD:EE 2.7.3.0; requires EEex at runtime).
+//
+// Follows We Overwrite: installs CZSRCSB.BAM, CZSRC.menu, CZSRC.lua, and
+// M_CZSRC.lua into override/ when M___EEex.lua is present, without patching
+// UI.MENU on disk. Safe zero-cost no-op when overhaul skins (Infinity UI++,
+// Dragonspear UI++, LeUI) are active.
+
+ACTION_IF FILE_EXISTS_IN_GAME ~M___EEex.lua~ BEGIN
+  COPY ~chriz-bg-modpack/ui-search/czsrcsb.bam~ ~override/CZSRCSB.BAM~
+       ~chriz-bg-modpack/ui-search/czsrc.menu~  ~override/CZSRC.menu~
+       ~chriz-bg-modpack/ui-search/czsrc.lua~   ~override/CZSRC.lua~
+       ~chriz-bg-modpack/ui-search/m_czsrc.lua~ ~override/M_CZSRC.lua~
+  PRINT @7071
+END ELSE BEGIN
+  PRINT @7072
+END

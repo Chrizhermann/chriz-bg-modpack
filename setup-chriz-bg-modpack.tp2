@@ -1,6 +1,6 @@
 BACKUP ~weidu_external/backup/chriz-bg-modpack~
 AUTHOR ~Christopher Hermann (github.com/Chrizhermann/chriz-bg-modpack)~
-VERSION ~v0.2.0-alpha.31~
+VERSION ~v0.2.0-alpha.32~
 
 ALWAYS
   OUTER_SPRINT cbmo_data_root ~chriz-bg-modpack/data/progression~
@@ -631,6 +631,11 @@ INCLUDE ~chriz-bg-modpack/lib/cbm_combat_targeting_qol.tpa~
 BEGIN @705 DESIGNATED 705 GROUP @1600 LABEL ~cbm_infinity_ui_frame_throttle~
   REQUIRE_PREDICATE GAME_IS ~bgee bg2ee eet iwdee~ @7060
 INCLUDE ~chriz-bg-modpack/lib/cbm_infinity_ui_frame_throttle.tpa~
+
+// Default UI: Purist Inventory, Container/Bag & Shop Search (BG:EE, SoD, BG2:EE, EET, IWD:EE; EEex).
+BEGIN @706 DESIGNATED 706 GROUP @1600 LABEL ~cbm_default_ui_search~
+  REQUIRE_PREDICATE GAME_IS ~bgee bg2ee eet iwdee~ @7070
+INCLUDE ~chriz-bg-modpack/lib/cbm_default_ui_search.tpa~
 
 // Experimental/unreleased opt-in source; neither component installs by default.
 BEGIN @650 DESIGNATED 650 GROUP @1600 LABEL ~cbm_campaign_xp~

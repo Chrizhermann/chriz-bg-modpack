@@ -6,7 +6,7 @@ early-party XP boost (`695`), and engine/quest fixes for **Baldur's Gate II: Enh
 Edition** and **EET** (with standalone **BG:EE**, **SoD**, and **IWD:EE `2.7.3.0`**
 support where applicable).
 
-**Release:** `v0.2.0-alpha.31`
+**Release:** `v0.2.0-alpha.32`
 
 **[Chriz Easy BG](https://bg.chrizfader.org/collection)** · **[Rules & Balance](https://bg.chrizfader.org/rules)** · **[Latest Release](https://github.com/Chrizhermann/chriz-bg-modpack/releases/latest)**
 
@@ -58,6 +58,13 @@ building blocks of **[Chriz Easy BG](https://bg.chrizfader.org/collection)**.
   or **during combat only (`700`)**, automatically unpausing if a fight starts
   while paused inside Inventory across **BG:EE, SoD, BG2:EE, EET, and IWD:EE**. See
   the [Unpaused Inventory guide](docs/unpaused-inventory.md).
+- **Purist Default UI Search (`706`, EEex):** Adds native carved-stone search bars
+  across **BG:EE, SoD, BG2:EE, EET, and IWD:EE `2.7.3.0`** for Inventory
+  (equipped slots, backpacks, ground piles, all 6 party companions, and **closed
+  holding containers** like Bags of Holding, Ammo Belts, Potion/Scroll/Gem cases)
+  as well as Shops and open containers (`STORE_BUYSELL`) without modifying `UI.MENU` on
+  disk. Auto-skips custom overhaul UIs cleanly. See the
+  [Default UI Search guide](docs/default-ui-search.md).
 - **Merchant Vigilance, Store Stealing & Fence Economy (`701`, EEex):** Replaces
   exploitable shop stealing across **BG:EE, SoD, BG2:EE, EET, and IWD:EE** with store
   security tiers (`Tier I`–`IV`), S-curve `Pick Pockets` checks against value/bulk
@@ -207,13 +214,14 @@ integrates *Chriz Fast Traps* directly into the modpack:
 | `703` | `cbm_spell_audio_leveling` | Spell & Buff-Expiry Audio Leveling: silent Grease/Web/Entangle area loops, leveled WAVs, and EEex sound coalescing across BG:EE/SoD/BG2:EE/EET/IWD:EE |
 | `704` | `cbm_combat_targeting_qol` | Combat & Targeting Quality of Life: ranged/summoned weapon depletion safety, Quick Weapon target retention, interrupted item round refund, and 4:3 isometric cones across BG:EE/SoD/BG2:EE/EET/IWD:EE (EEex) |
 | `705` | `cbm_infinity_ui_frame_throttle` | Infinity UI++: throttle per-frame EEex HUD effect-bar and NPC-bar scans + fix RACE/CLASS IDS leak across BG:EE/SoD/BG2:EE/EET/IWD:EE (EEex; safe no-op without Infinity UI++) |
+| `706` | `cbm_default_ui_search` | Purist Default UI Search: carved-stone search bars for Inventory (including companions & closed containers) plus Shops & open bags across BG:EE/SoD/BG2:EE/EET/IWD:EE (EEex; auto-skips custom UI overhauls) |
 
 > Component IDs `191` and `600` are reserved and are not exposed by this release.
 
 ### Key Load Order & We Overwrite Policy
 
 - **Pre-`EET_end` pass:** Install companion builds, class conversions (`220`–`223`), stats (`230`–`234`), `188`, and `199` continuity after upstream NPC/kit mods and before `EET_end` (`236` goes immediately after Artisan NPC `5102` and before Spell Revisions `60`; `235` after spellbook passes).
-- **Post-`EET_end` pass:** Install `430` (after spell/item mods), `470` (after EEex, or standalone BG:EE/SoD/IWD:EE), `610` or `611`, `620`, `630` (excluding Item Randomiser's cursed-appearance option), `650`–`652`, `680` (after worldmap, quest, and SoD mods), `690` (after EEex on EET, or standalone BG:EE/SoD/IWD:EE), `695` (after EEex on EET, or standalone BG:EE), `696` (after EEex on EET/BG:EE/SoD/BG2:EE/IWD:EE), `697` (`BG2:EE`/`EET`), `698` (after EEex on EET/BG2:EE/BG:EE/SoD), at most one of `699` or `700` (after EEex on EET/BG:EE/SoD/BG2:EE/IWD:EE), `701`, and `702` (after all item, spell, kit, and companion mods on BG:EE/SoD/BG2:EE/EET/IWD:EE).
+- **Post-`EET_end` pass:** Install `430` (after spell/item mods), `470` (after EEex, or standalone BG:EE/SoD/IWD:EE), `610` or `611`, `620`, `630` (excluding Item Randomiser's cursed-appearance option), `650`–`652`, `680` (after worldmap, quest, and SoD mods), `690` (after EEex on EET, or standalone BG:EE/SoD/IWD:EE), `695` (after EEex on EET, or standalone BG:EE), `696` (after EEex on EET/BG:EE/SoD/BG2:EE/IWD:EE), `697` (`BG2:EE`/`EET`), `698` (after EEex on EET/BG2:EE/BG:EE/SoD), at most one of `699` or `700` (after EEex on EET/BG:EE/SoD/BG2:EE/IWD:EE), `701`, `702` (after all item, spell, kit, and companion mods on BG:EE/SoD/BG2:EE/EET/IWD:EE), and `706` (after EEex on BG:EE/SoD/BG2:EE/EET/IWD:EE).
 - **We Overwrite:** Every component writes its decided fields and behavior directly over pre-existing edits or other mods' versions of the same files ([We Overwrite Scope](docs/we-overwrite.md)). Missing optional targets and unreadable resources are logged individually without blocking remaining components; native memory signatures remain required.
 - **Further Guides & CI:** See [Detailed Load Order & Testing Notes](docs/load-order-and-testing.md), [Alpha.22 Release Notes](docs/releases/v0.2.0-alpha.22.md), [Alpha.21 Release Notes](docs/releases/v0.2.0-alpha.21.md), [Alpha.20 Release Notes](docs/releases/v0.2.0-alpha.20.md), [Unpaused Inventory (699/700)](docs/unpaused-inventory.md), [Disable Quick Loot in Combat (696)](docs/combat-quickloot.md), [Watcher's Keep Instant Teleporters (697)](docs/watchers-keep-teleporters.md), [Clear Lingering Room Effects (698)](docs/area-effects-clear.md), [BG1 Early-Party XP Boost (695)](docs/bg1-early-party-xp.md), [Spell Learning Fix (470)](docs/scroll-learn-fix.md), [Fast Traps (690)](docs/fast-traps.md), [EET World Progression (680)](docs/eet-world-progression.md), [Scroll Casting (430)](docs/scroll-casting.md), [Campaign XP Banking (650–652)](docs/campaign-xp-banking.md), [Story Utility XP (611)](docs/story-utility-xp.md), and the other guides in `docs/`. CI runs WeiDU 249 `--parse-check`, generated fixtures, deterministic archive builds (`tools/build_release.py`), and extracted-archive install/uninstall tests.
 

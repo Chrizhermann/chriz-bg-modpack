@@ -26,6 +26,7 @@ tests/test_ci_pytest_selection.py
 tests/test_combat_quickloot.py
 tests/test_combat_targeting_qol.py
 tests/test_companion_classes_installer.py
+tests/test_default_ui_search.py
 tests/test_edwin_redwizard.py
 tests/test_eet_world_progression.py
 tests/test_evandra_sorcerer.py

@@ -887,5 +887,31 @@ class NewComponentReleaseAcceptanceTests(unittest.TestCase):
                     self.assertNotIn("OVERRIDE/M_CBMUIP.LUA", after)
                 self.assert_restored(game, 705, before)
 
+    def test_706_extracted_default_ui_search_installs_with_and_without_eeex_and_restores(self) -> None:
+        ui_dir = Path(__file__).resolve().parents[1] / "chriz-bg-modpack/ui-search"
+        expected_files = {
+            "OVERRIDE/CZSRCSB.BAM": (ui_dir / "czsrcsb.bam").read_bytes(),
+            "OVERRIDE/CZSRC.MENU": (ui_dir / "czsrc.menu").read_bytes(),
+            "OVERRIDE/CZSRC.LUA": (ui_dir / "czsrc.lua").read_bytes(),
+            "OVERRIDE/M_CZSRC.LUA": (ui_dir / "m_czsrc.lua").read_bytes(),
+        }
+        for eeex in (True, False):
+            with self.subTest(eeex=eeex), tempfile.TemporaryDirectory(
+                prefix="cbm-release-uisearch706-"
+            ) as raw:
+                game = utility.SyntheticGame(Path(raw) / "game", game="bg2ee", eeex=eeex)
+                before = self.extract_release(game)
+                returncode, transcript = self.run_installer(game, 706)
+                self.assertEqual(0, returncode, transcript)
+                self.assertIn("SUCCESSFULLY INSTALLED", transcript)
+                self.assertRegex(game.active_log(), r"(?m)#0\s+#706\b")
+                after = self.game_files(game.root)
+                for dest_key, payload in expected_files.items():
+                    if eeex:
+                        self.assertEqual(payload, after[dest_key])
+                    else:
+                        self.assertNotIn(dest_key, after)
+                self.assert_restored(game, 706, before)
+
 if __name__ == "__main__":
     unittest.main()
