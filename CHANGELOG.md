@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.2.0-alpha.33 - 2026-12-17
+
+Alpha.33 ships **708: In-Game Quality of Life Options (`cbm_quality_of_life_options`, `M_CBMQOL.lua`)** and **709: Container QoL (`cbm_container_qol`, `M_CZBAG.lua` / `CZBAG.lua` / `CZBAG.MENU`)** across `BG:EE`, `SoD`, `BG2:EE`, `EET`, and `IWD:EE` (`2.7.3.0` + EEex) without modifying `UI.MENU` on disk:
+
+- **708 — In-Game Quality of Life Options (`cbm_quality_of_life_options`, `override/M_CBMQOL.lua`):** Adds a dedicated **Quality of Life** tab under **Options -> EEex** persisted in `Baldur.lua` with live toggles for Out-of-Combat Movement Speed (`Off` / `+50%` / `+100%` / `+150%`), Out-of-Combat Casting Speed, Affect Familiars & Summons, Fast Trap Detection (`15 ↔ 100` ticks), and Unpaused Inventory (`Off` / `In Combat Only` / `Always`). See the [Quality of Life Options guide](docs/quality-of-life-options.md).
+- **709 — Container QoL: Store All + Direct Scroll, Identify & Potion Use (`cbm_container_qol`, `override/M_CZBAG.lua`, `CZBAG.lua`, `CZBAG.MENU`):**
+  - **Store All:** Adds a native `Store All` action inside party-owned holding containers (`Scroll Case`, `Potion Case`, `Gem Bag`, `Ammo Belt`, `Bag of Holding`, and compatible bags) across `STORE_BUYSELL` and `STORE_CHOOSER`.
+  - **Identify & Lore:** Automatically checks full-party Lore to identify matching items inside owned containers cleanly, and adds an in-container `Identify` flow powered by memorized `Identify` spells or `Identify` scrolls without pulling items into a full backpack first.
+  - **Direct Scroll Learning & Consume:** Adds green learnable-scroll tinting and a direct `Write Magic` flow for arcane scrolls, plus out-of-combat `Drink` / `Read Tome` actions directly out of owned containers — strictly gated to bags owned in active party inventory (never merchant or fence windows) via an EEex runtime `CStore::CompressItems` trampoline. See the [Container QoL guide](docs/container-qol.md).
+
 ## v0.2.0-alpha.32 - 2026-12-10
 
 Alpha.32 adds **706: Purist Default UI Search (`cbm_default_ui_search`, `CZSRC.lua` / `CZSRC.MENU`)** for default Infinity Engine UIs across `BG:EE`, `SoD`, `BG2:EE`, `EET`, and `IWD:EE` (`2.7.3.0` + EEex) without modifying `UI.MENU` on disk:

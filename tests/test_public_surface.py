@@ -279,7 +279,7 @@ class PublicSurfaceTests(unittest.TestCase):
                 "docs/quality-of-life-options.md",
                 "docs/container-qol.md",
                 "docs/rasaad-gamaz-guard.md",
-                "docs/releases/v0.2.0-alpha.32.md",
+                "docs/releases/v0.2.0-alpha.33.md",
                 "docs/we-overwrite.md",
             },
             {path for path in files if path.startswith("docs/")},

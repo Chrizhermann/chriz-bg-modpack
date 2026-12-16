@@ -1,6 +1,6 @@
 {
-  "version": "v0.2.0-alpha.32",
-  "archive_basename": "chriz-bg-modpack-v0.2.0-alpha.32",
+  "version": "v0.2.0-alpha.33",
+  "archive_basename": "chriz-bg-modpack-v0.2.0-alpha.33",
   "weidu": {
     "version": "249.00",
     "url": "https://github.com/WeiDUorg/weidu/releases/download/v249.00/WeiDU-Windows-249-amd64.zip",
@@ -305,7 +305,7 @@
     "docs/quality-of-life-options.md",
     "docs/rasaad-gamaz-guard.md",
     "docs/recruitment-xp.md",
-    "docs/releases/v0.2.0-alpha.32.md",
+    "docs/releases/v0.2.0-alpha.33.md",
     "docs/scroll-casting.md",
     "docs/scroll-learn-fix.md",
     "docs/spell-audio-leveling.md",
