@@ -65,6 +65,14 @@ building blocks of **[Chriz Easy BG](https://bg.chrizfader.org/collection)**.
   as well as Shops and open containers (`STORE_BUYSELL`) without modifying `UI.MENU` on
   disk. Auto-skips custom overhaul UIs cleanly. See the
   [Default UI Search guide](docs/default-ui-search.md).
+- **In-Game Quality of Life Options (`708`, EEex):** Adds a dedicated **Quality of Life**
+  tab inside **Options -> EEex** across **BG:EE, SoD, BG2:EE, EET, and IWD:EE**, saved in
+  `Baldur.lua` and applied live without reinstalling: Out-of-Combat Movement Speed
+  (`Off` / `+50%` / `+100%` / `+150%`, default `Off`), Out-of-Combat Casting Speed
+  (`Off` / `On`, default `Off`), Affect Familiars & Summons (default `On`), Fast Trap
+  Detection (`On` by default, live 15↔100 tick toggle), and Unpaused Inventory
+  (`Off` / `In Combat Only` / `Always`, default `Off`). See the
+  [Quality of Life Options guide](docs/quality-of-life-options.md).
 - **Merchant Vigilance, Store Stealing & Fence Economy (`701`, EEex):** Replaces
   exploitable shop stealing across **BG:EE, SoD, BG2:EE, EET, and IWD:EE** with store
   security tiers (`Tier I`–`IV`), S-curve `Pick Pockets` checks against value/bulk
@@ -215,6 +223,7 @@ integrates *Chriz Fast Traps* directly into the modpack:
 | `704` | `cbm_combat_targeting_qol` | Combat & Targeting Quality of Life: ranged/summoned weapon depletion safety, Quick Weapon target retention, interrupted item round refund, and 4:3 isometric cones across BG:EE/SoD/BG2:EE/EET/IWD:EE (EEex) |
 | `705` | `cbm_infinity_ui_frame_throttle` | Infinity UI++: throttle per-frame EEex HUD effect-bar and NPC-bar scans + fix RACE/CLASS IDS leak across BG:EE/SoD/BG2:EE/EET/IWD:EE (EEex; safe no-op without Infinity UI++) |
 | `706` | `cbm_default_ui_search` | Purist Default UI Search: carved-stone search bars for Inventory (including companions & closed containers) plus Shops & open bags across BG:EE/SoD/BG2:EE/EET/IWD:EE (EEex; auto-skips custom UI overhauls) |
+| `708` | `cbm_quality_of_life_options` | In-Game Quality of Life Options: live EEex Options tab for Out-of-Combat Movement/Casting Speed, Fast Trap Detection, and Unpaused Inventory across BG:EE/SoD/BG2:EE/EET/IWD:EE (EEex) |
 
 > Component IDs `191` and `600` are reserved and are not exposed by this release.
 
