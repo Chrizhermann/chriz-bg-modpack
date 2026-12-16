@@ -6,7 +6,7 @@ early-party XP boost (`695`), and engine/quest fixes for **Baldur's Gate II: Enh
 Edition** and **EET** (with standalone **BG:EE**, **SoD**, and **IWD:EE `2.7.3.0`**
 support where applicable).
 
-**Release:** `v0.2.0-alpha.32`
+**Release:** `v0.2.0-alpha.33`
 
 **[Chriz Easy BG](https://bg.chrizfader.org/collection)** · **[Rules & Balance](https://bg.chrizfader.org/rules)** · **[Latest Release](https://github.com/Chrizhermann/chriz-bg-modpack/releases/latest)**
 
@@ -73,6 +73,13 @@ building blocks of **[Chriz Easy BG](https://bg.chrizfader.org/collection)**.
   Detection (`On` by default, live 15↔100 tick toggle), and Unpaused Inventory
   (`Off` / `In Combat Only` / `Always`, default `Off`). See the
   [Quality of Life Options guide](docs/quality-of-life-options.md).
+- **Container Quality of Life (`709`, EEex):** Enables direct **Write Magic** (even with
+  a 16/16 full backpack), live portrait-aware scroll learn-status icons/labels, direct
+  **Identify** (passive Lore + `ITEM_IDENTIFY` spell or scroll inside the container),
+  strictly out-of-combat potion drinking & single-use stat tomes, and a `Store All` button
+  inside **party-owned inventory containers** across **BG:EE, SoD, BG2:EE, EET, and
+  IWD:EE `2.7.3.0`** without modifying `UI.MENU` on disk or activating inside merchant
+  windows. See the [Container Quality of Life guide](docs/container-qol.md).
 - **Merchant Vigilance, Store Stealing & Fence Economy (`701`, EEex):** Replaces
   exploitable shop stealing across **BG:EE, SoD, BG2:EE, EET, and IWD:EE** with store
   security tiers (`Tier I`–`IV`), S-curve `Pick Pockets` checks against value/bulk
@@ -224,6 +231,7 @@ integrates *Chriz Fast Traps* directly into the modpack:
 | `705` | `cbm_infinity_ui_frame_throttle` | Infinity UI++: throttle per-frame EEex HUD effect-bar and NPC-bar scans + fix RACE/CLASS IDS leak across BG:EE/SoD/BG2:EE/EET/IWD:EE (EEex; safe no-op without Infinity UI++) |
 | `706` | `cbm_default_ui_search` | Purist Default UI Search: carved-stone search bars for Inventory (including companions & closed containers) plus Shops & open bags across BG:EE/SoD/BG2:EE/EET/IWD:EE (EEex; auto-skips custom UI overhauls) |
 | `708` | `cbm_quality_of_life_options` | In-Game Quality of Life Options: live EEex Options tab for Out-of-Combat Movement/Casting Speed, Fast Trap Detection, and Unpaused Inventory across BG:EE/SoD/BG2:EE/EET/IWD:EE (EEex) |
+| `709` | `cbm_container_qol` | Container Quality of Life: direct Write Magic, live scroll status highlights, Identify, out-of-combat potions/tomes, and Store All inside party-owned containers across BG:EE/SoD/BG2:EE/EET/IWD:EE (EEex) |
 
 > Component IDs `191` and `600` are reserved and are not exposed by this release.
 

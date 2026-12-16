@@ -1,0 +1,10 @@
+// Container Quality of Life (Component 709): EEex-only pure runtime UI + container QoL module.
+// Installs override/M_CZBAG.lua, override/CZBAG.lua, and override/CZBAG.menu cleanly without touching UI.MENU or dialog.tlk.
+ACTION_IF FILE_EXISTS_IN_GAME ~m___eeex.lua~ THEN BEGIN
+  COPY ~chriz-bg-modpack/container-qol/m_czbag.lua~ ~override/M_CZBAG.lua~
+  COPY ~chriz-bg-modpack/container-qol/czbag.lua~ ~override/CZBAG.lua~
+  COPY ~chriz-bg-modpack/container-qol/czbag.menu~ ~override/CZBAG.menu~
+  PRINT @7096
+END ELSE BEGIN
+  PRINT @7097
+END

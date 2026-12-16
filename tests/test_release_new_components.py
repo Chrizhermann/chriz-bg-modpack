@@ -913,5 +913,51 @@ class NewComponentReleaseAcceptanceTests(unittest.TestCase):
                         self.assertNotIn(dest_key, after)
                 self.assert_restored(game, 706, before)
 
+    def test_708_extracted_quality_of_life_options_installs_with_and_without_eeex_and_restores(self) -> None:
+        payload = (
+            Path(__file__).resolve().parents[1] / "chriz-bg-modpack/qol/m_cbmqol.lua"
+        ).read_bytes()
+        for eeex in (True, False):
+            with self.subTest(eeex=eeex), tempfile.TemporaryDirectory(
+                prefix="cbm-release-qol708-"
+            ) as raw:
+                game = utility.SyntheticGame(Path(raw) / "game", game="bg2ee", eeex=eeex)
+                before = self.extract_release(game)
+                returncode, transcript = self.run_installer(game, 708)
+                self.assertEqual(0, returncode, transcript)
+                self.assertIn("SUCCESSFULLY INSTALLED", transcript)
+                self.assertRegex(game.active_log(), r"(?m)#0\s+#708\b")
+                after = self.game_files(game.root)
+                if eeex:
+                    self.assertEqual(payload, after["OVERRIDE/M_CBMQOL.LUA"])
+                else:
+                    self.assertNotIn("OVERRIDE/M_CBMQOL.LUA", after)
+                self.assert_restored(game, 708, before)
+
+    def test_709_extracted_container_qol_installs_with_and_without_eeex_and_restores(self) -> None:
+        ui_dir = Path(__file__).resolve().parents[1] / "chriz-bg-modpack/container-qol"
+        expected_files = {
+            "OVERRIDE/M_CZBAG.LUA": (ui_dir / "m_czbag.lua").read_bytes(),
+            "OVERRIDE/CZBAG.LUA": (ui_dir / "czbag.lua").read_bytes(),
+            "OVERRIDE/CZBAG.MENU": (ui_dir / "czbag.menu").read_bytes(),
+        }
+        for eeex in (True, False):
+            with self.subTest(eeex=eeex), tempfile.TemporaryDirectory(
+                prefix="cbm-release-container709-"
+            ) as raw:
+                game = utility.SyntheticGame(Path(raw) / "game", game="bg2ee", eeex=eeex)
+                before = self.extract_release(game)
+                returncode, transcript = self.run_installer(game, 709)
+                self.assertEqual(0, returncode, transcript)
+                self.assertIn("SUCCESSFULLY INSTALLED", transcript)
+                self.assertRegex(game.active_log(), r"(?m)#0\s+#709\b")
+                after = self.game_files(game.root)
+                for dest_key, payload in expected_files.items():
+                    if eeex:
+                        self.assertEqual(payload, after[dest_key])
+                    else:
+                        self.assertNotIn(dest_key, after)
+                self.assert_restored(game, 709, before)
+
 if __name__ == "__main__":
     unittest.main()
