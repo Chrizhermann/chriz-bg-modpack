@@ -2,7 +2,7 @@
 // Works across BG:EE, SoD, BG2:EE, EET, and IWD:EE (EEex v1.2.0 / v1.3.1).
 // Pure runtime Lua: no TLK edits, no loader .db files, no save-baked effects.
 
-ACTION_IF FILE_EXISTS ~override/M___EEex.lua~ BEGIN
+ACTION_IF FILE_EXISTS_IN_GAME ~M___EEex.lua~ BEGIN
   COPY ~chriz-bg-modpack/qol/m_cbmqol.lua~ ~override/M_CBMQOL.lua~
   PRINT @7091
 END ELSE BEGIN

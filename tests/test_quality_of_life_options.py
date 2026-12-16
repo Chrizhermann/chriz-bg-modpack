@@ -573,8 +573,9 @@ def test_weidu_install_and_byte_exact_uninstall(tmp_path, game_type):
     )
     assert res.returncode == 0, res.stdout + res.stderr
     assert "SUCCESSFULLY INSTALLED" in res.stdout + res.stderr
-    installed = game.override / "M_CBMQOL.lua"
-    assert installed.read_bytes() == SOURCE.read_bytes()
+    override_files = {k.lower(): v for k, v in _file_tree(game.override).items() if not _is_weidu_artifact(k)}
+    assert "m_cbmqol.lua" in override_files
+    assert override_files["m_cbmqol.lua"] == SOURCE.read_bytes()
 
     un = subprocess.run(
         [
