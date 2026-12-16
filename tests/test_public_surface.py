@@ -80,6 +80,7 @@ PUBLIC_COMPONENTS = {
     704,
     705,
     706,
+    708,
 }
 
 
@@ -154,6 +155,7 @@ class PublicSurfaceTests(unittest.TestCase):
             704: "cbm_combat_targeting_qol",
             705: "cbm_infinity_ui_frame_throttle",
             706: "cbm_default_ui_search",
+            708: "cbm_quality_of_life_options",
             470: "cbm_scroll_learn_fix",
         }
         for component, label in expected.items():
@@ -215,6 +217,7 @@ class PublicSurfaceTests(unittest.TestCase):
             "docs/combat-targeting-qol.md",
             "docs/default-ui-search.md",
             "docs/infinity-ui-frame-throttle.md",
+            "docs/quality-of-life-options.md",
         ):
             self.assertIn(required, files)
         forbidden_fragments = (
@@ -270,6 +273,7 @@ class PublicSurfaceTests(unittest.TestCase):
                 "docs/combat-targeting-qol.md",
                 "docs/default-ui-search.md",
                 "docs/infinity-ui-frame-throttle.md",
+                "docs/quality-of-life-options.md",
                 "docs/rasaad-gamaz-guard.md",
                 "docs/releases/v0.2.0-alpha.32.md",
                 "docs/we-overwrite.md",

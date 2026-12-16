@@ -637,6 +637,11 @@ BEGIN @706 DESIGNATED 706 GROUP @1600 LABEL ~cbm_default_ui_search~
   REQUIRE_PREDICATE GAME_IS ~bgee bg2ee eet iwdee~ @7070
 INCLUDE ~chriz-bg-modpack/lib/cbm_default_ui_search.tpa~
 
+// In-Game Quality of Life Options (EEex Options -> Quality of Life: OOC speed, Fast Traps, Unpaused Inventory).
+BEGIN @708 DESIGNATED 708 GROUP @1600 LABEL ~cbm_quality_of_life_options~
+  REQUIRE_PREDICATE GAME_IS ~bgee bg2ee eet iwdee~ @7090
+INCLUDE ~chriz-bg-modpack/lib/cbm_quality_of_life_options.tpa~
+
 // Experimental/unreleased opt-in source; neither component installs by default.
 BEGIN @650 DESIGNATED 650 GROUP @1600 LABEL ~cbm_campaign_xp~
   REQUIRE_PREDICATE GAME_IS ~eet~ @1650
