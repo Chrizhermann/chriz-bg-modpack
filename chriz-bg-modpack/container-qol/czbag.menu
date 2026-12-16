@@ -1,0 +1,19 @@
+menu
+{
+	name 'CZBAG_PROTOTYPES'
+	ignoreEsc
+	button
+	{
+		name "CZBAG_PROTO_StoreAllBtn"
+		area 0 0 200 42
+		enabled "CZBAG.IsStoreAllVisible()"
+		bam "GUIBUTNT"
+		text lua "CZBAG.GetStoreAllButtonText()"
+		text style "button"
+		clickable lua "CZBAG.IsStoreAllClickable()"
+		action
+		"
+			CZBAG.OnStoreAllClick()
+		"
+	}
+}

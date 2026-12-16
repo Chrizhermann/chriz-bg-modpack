@@ -642,6 +642,11 @@ BEGIN @708 DESIGNATED 708 GROUP @1600 LABEL ~cbm_quality_of_life_options~
   REQUIRE_PREDICATE GAME_IS ~bgee bg2ee eet iwdee~ @7090
 INCLUDE ~chriz-bg-modpack/lib/cbm_quality_of_life_options.tpa~
 
+// Container Quality of Life: Write Magic, Identify, Out-of-Combat Potions/Tomes & Store All directly inside party-owned containers.
+BEGIN @709 DESIGNATED 709 GROUP @1600 LABEL ~cbm_container_qol~
+  REQUIRE_PREDICATE GAME_IS ~bgee bg2ee eet iwdee~ @7095
+INCLUDE ~chriz-bg-modpack/lib/cbm_container_qol.tpa~
+
 // Experimental/unreleased opt-in source; neither component installs by default.
 BEGIN @650 DESIGNATED 650 GROUP @1600 LABEL ~cbm_campaign_xp~
   REQUIRE_PREDICATE GAME_IS ~eet~ @1650
