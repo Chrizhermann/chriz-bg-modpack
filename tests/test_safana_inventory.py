@@ -177,8 +177,9 @@ class SafanaInventoryInstallerTests(unittest.TestCase):
         normalize = lambda text: re.sub(r"\s+", "", text).lower()
         before = normalize(before)
         after = normalize(after)
-        added = 'actionoverride("safana",destroyallequipment())'
-        self.assertEqual(after.count(added), 1)
+        added = 'actionoverride("safana",destroyallequipment())actionoverride("safana",setglobal("bd_joinxp","locals",0))'
+        self.assertEqual(after.count('actionoverride("safana",destroyallequipment())'), 1)
+        self.assertEqual(after.count('actionoverride("safana",setglobal("bd_joinxp","locals",0))'), 1)
         self.assertEqual(after.replace(added, ""), before)
         self.assertIn('smallwait(1)' + added + 'actionoverride("safana",face(w))', after)
         self.assertLess(after.index('moveglobal('), after.index(added))
@@ -223,6 +224,7 @@ class SafanaInventoryInstallerTests(unittest.TestCase):
                 self.assertNotIn("INSTALLED WITH WARNINGS", output)
                 text=self.decompile()
                 self.assertEqual(1,text.lower().count("destroyallequipment()"))
+                self.assertEqual(1,text.lower().count('setglobal("bd_joinxp","locals",0)'))
                 self.assertIn('[250.350]',text)
                 self.run_weidu("safana-harness.tp2", "--force-uninstall-list", "0", "--quick-log")
                 self.assertEqual(snapshot(self.override),before)
@@ -239,7 +241,7 @@ class SafanaInventoryInstallerTests(unittest.TestCase):
 
     def test_replacement_before_original_keeps_unrelated_block_boundaries(self):
         replacement = ARRIVAL.replace("SmallWait(1)",
-            'SmallWait(1)\nActionOverride("SAFANA",DestroyAllEquipment())')
+            'SmallWait(1)\nActionOverride("SAFANA",DestroyAllEquipment())\nActionOverride("SAFANA",SetGlobal("BD_JOINXP","LOCALS",0))')
         # Enough trailing compiled object records to keep the stale old offset
         # inside the buffer, where the previous code inserted into an object.
         tail = "".join(OTHER_BLOCK.replace("CBMOtherQuest", f"CBMQuest{i}") for i in range(20))

@@ -187,6 +187,7 @@ class CompanionContinuityInstallerTests(unittest.TestCase):
         self.assertEqual(returned.count("destroyallequipment()"), 1)
         self.assertIn(f'actionoverride("{dv}",setnumtimestalkedto(0))', returned)
         self.assertIn(f'actionoverride("{dv}",setglobal("kickedout","locals",0))', returned)
+        self.assertIn(f'actionoverride("{dv}",setglobal("bd_joinxp","locals",0))', returned)
         self.assertIn(f'actionoverride("{dv}",setdialog("{dialog.lower()}"))', returned)
         for name, slot in zip(scripts if scripts is not None else self.scripts, [4, 5, 6, 7, 0]):
             self.assertIn(f'actionoverride("{dv}",changeaiscript("{name.lower()}",{slot}))', returned)

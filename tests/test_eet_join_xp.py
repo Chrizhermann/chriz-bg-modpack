@@ -127,8 +127,12 @@ SCRIPTS = {
     "WILSON": party_block("WILSON") + STORY + ladder() + raise_block(),
     # Yoshimo's ToB-start creature keeps his SoA script.
     "YOSHIMO": party_block("Yoshimo") + STORY + ladder(),
-    # Safana in Amn moves her BG1 actor without EET's NPC transition.
+    # Safana in Amn moves her BG1 actor via AR0311 without EET's NPC transition.
     "SAFANA2": STORY,
+    "AR0311": (
+        'IF\n Global("bd_safana_spawn","AR0311",0)\nTHEN\n RESPONSE #100\n'
+        ' ActionOverride("SAFANA",ChangeAIScript("SAFANA2",OVERRIDE))\nEND\n'
+    ),
     "CHGOOD": STORY,
     "AR4000": (
         'IF\n InPartyAllowDead("K#SARAH")\nTHEN\n RESPONSE #100\n'
@@ -151,7 +155,7 @@ SCRIPTS = {
     ),
 }
 CREATURES = {"YOSHI12": ("Yoshimo", "YOSHIMO"), "CHGOOD01": ("CHGOOD01", "CHGOOD")}
-PATCHED = {"K#SARAH":"soa", "AERIE":"soa", "WILSON":"both", "YOSHIMO":"both", "AERI25":"tob", "K#SARA25":"tob"}
+PATCHED = {"K#SARAH":"soa", "AERIE":"soa", "WILSON":"both", "YOSHIMO":"both", "AERI25":"tob", "K#SARA25":"tob", "SAFANA2":"soa"}
 
 
 def tree(game):
@@ -345,7 +349,7 @@ def test_authors_eet_catch_up_for_every_discovered_script_and_uninstalls(tmp_pat
             assert source.count("ChangeStat(Myself,XP,2500000,SET)")==1
     soa_missing=re.search(r"SoA party-table entries without an EET SoA script, unchanged:(.*)",transcript)
     tob_missing=re.search(r"ToB party-table entries without an EET ToB script, unchanged:(.*)",transcript)
-    assert set(soa_missing[1].split())=={"KIVAN","SAFANA"}
+    assert set(soa_missing[1].split())=={"KIVAN"}
     assert set(tob_missing[1].split())=={"SAFANA"}
     assert_uninstalled(game)
 

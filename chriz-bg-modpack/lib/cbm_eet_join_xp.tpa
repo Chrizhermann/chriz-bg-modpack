@@ -104,6 +104,53 @@ DEFINE_ACTION_FUNCTION cbm_eet_join_xp BEGIN
       END ELSE BEGIN PATCH_PRINT ~EET join XP: %SOURCE_FILE% is too damaged to read.~ END
   END
 
+  // 2b. Fallback for joinable SoA NPCs moved by an area script without
+  // EET_NPC_TRANSITION (e.g., Safana in Amn assigns SAFANA2 in AR0311.BCS).
+  // Scan SoA area scripts AR0000-AR2999 (excluding Watcher's Keep AR30* and
+  // ToB AR4000/AR4500/AR5*/AR6*). Read-only scan avoids rewriting area BCSs.
+  ACTION_CLEAR_ARRAY cbmj_soa_areas
+  ACTION_CLEAR_ARRAY cbmj_soa_missing_dvs
+  OUTER_SET cbmj_soa_missing_cnt = 0
+  ACTION_PHP_EACH cbmj_soa_dvs AS cbmj_dv => cbmj_unused BEGIN
+    ACTION_IF NOT VARIABLE_IS_SET $cbmj_soa_found(~%cbmj_dv%~) BEGIN
+      OUTER_SET $cbmj_soa_missing_dvs(~%cbmj_dv%~) = 1
+      OUTER_SET cbmj_soa_missing_cnt += 1
+    END
+  END
+  ACTION_IF cbmj_soa_missing_cnt > 0 BEGIN
+    COPY_EXISTING_REGEXP GLOB ~^AR[0-2][0-9][0-9][0-9]\.BCS$~ ~override~
+      PATCH_IF BUFFER_LENGTH >= 6 BEGIN
+        PHP_EACH cbmj_soa_missing_dvs AS cbmj_dv => cbmj_unused BEGIN
+          PATCH_IF INDEX_BUFFER (CASE_INSENSITIVE EXACT_MATCH ~%cbmj_dv%~) >= 0 BEGIN
+            SPRINT cbmj_area ~%SOURCE_RES%~
+            TO_UPPER cbmj_area
+            SET $cbmj_soa_areas(~%cbmj_area%~) = 1
+          END
+        END
+      END
+    BUT_ONLY
+    ACTION_PHP_EACH cbmj_soa_areas AS cbmj_area => cbmj_unused BEGIN
+      COPY_EXISTING - ~%cbmj_area%.BCS~ ~.../cbmj-soa-area~
+        LPF cbmo_bcs_writable RET cbmo_bcs_ok END
+        PATCH_IF cbmo_bcs_ok BEGIN
+          DECOMPILE_BCS_TO_BAF
+          REPLACE_EVALUATE ~ActionOverride("\([^"]+\)",ChangeAIScript("\([^"]+\)",OVERRIDE))~ BEGIN
+            SPRINT cbmj_dv ~%MATCH1%~
+            SPRINT cbmj_script ~%MATCH2%~
+            TO_UPPER cbmj_dv
+            TO_UPPER cbmj_script
+            PATCH_IF VARIABLE_IS_SET $cbmj_soa_dvs(~%cbmj_dv%~)
+                 AND NOT VARIABLE_IS_SET $cbmj_soa_found(~%cbmj_dv%~)
+                 AND NOT (~%cbmj_script%~ STRING_EQUAL ~~)
+                 AND NOT (~%cbmj_script%~ STRING_EQUAL ~NONE~) BEGIN
+              SPRINT $cbmj_soa_scripts(~%cbmj_script%~) ~%cbmj_dv%~
+              SET $cbmj_soa_found(~%cbmj_dv%~) = 1
+            END
+          END ~%MATCH0%~
+        END ELSE BEGIN PATCH_PRINT ~EET join XP: %SOURCE_FILE% is too damaged to read.~ END
+    END
+  END
+
   // 3. ToB override scripts: EET's transition switches and ToB-start creatures.
   ACTION_CLEAR_ARRAY cbmj_tob_scripts
   ACTION_CLEAR_ARRAY cbmj_tob_found

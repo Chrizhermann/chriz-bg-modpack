@@ -53,8 +53,7 @@ memorized spells, thief skills, proficiencies, effects and personal history.
 BG2 template class/kit settings do not overwrite returning companions; coordinate
 the BG1 class preset separately if that is the desired starting build. Their
 BG2 dialogue, script slots, allegiance, specifics and soundset come from the
-effective BG2 CRE. Their existing name and portraits remain. Talk count and
-the kicked-out local are reset for their new introduction.
+effective BG2 CRE. Their existing name and portraits remain. Talk count, the kicked-out local, and `BD_JOINXP` are reset for their new introduction (allowing component `239`'s SoA `BD_JOINXP` ladder to run while keeping `O#XanExperienceSet = 3`).
 
 Imported equipment is cleared. Only Xan's required BG2 mod moonblade is recreated,
 using the blade variant selected by his installed class component. Yeslick receives

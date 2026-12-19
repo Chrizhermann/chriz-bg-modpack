@@ -39,6 +39,7 @@ PUBLIC_COMPONENTS = {
     223,
     224,
     225,
+    226,
     230,
     231,
     232,
@@ -129,6 +130,7 @@ class PublicSurfaceTests(unittest.TestCase):
             611: "cbm_story_utility_xp",
             224: "cbm_evandra_sorcerer",
             225: "cbm_evandra_portrait",
+            226: "cbm_safana_abettor",
             230: "cbm_rasaad_stats",
             231: "cbm_dorn_stats",
             232: "cbm_eldoth_stats",
@@ -221,6 +223,7 @@ class PublicSurfaceTests(unittest.TestCase):
             "docs/infinity-ui-frame-throttle.md",
             "docs/quality-of-life-options.md",
             "docs/container-qol.md",
+            "docs/safana-abettor.md",
         ):
             self.assertIn(required, files)
         forbidden_fragments = (
@@ -279,7 +282,8 @@ class PublicSurfaceTests(unittest.TestCase):
                 "docs/quality-of-life-options.md",
                 "docs/container-qol.md",
                 "docs/rasaad-gamaz-guard.md",
-                "docs/releases/v0.2.0-alpha.33.md",
+                "docs/safana-abettor.md",
+                "docs/releases/v0.2.0-alpha.34.md",
                 "docs/we-overwrite.md",
             },
             {path for path in files if path.startswith("docs/")},

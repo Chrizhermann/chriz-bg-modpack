@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.2.0-alpha.34 - 2026-12-19
+
+Alpha.34 adds **226: Safana: Bard - Abettor of Mask (`cbm_safana_abettor`)** and fixes SoA join-XP catch-up for **Safana in Amn** (`189`, `239`) and returning BG1 **Xan / Yeslick** (`199`):
+
+- **226 — Safana: Bard - Abettor of Mask (`cbm_safana_abettor`):** Converts joinable Safana templates (`SAFANA`, `SAFANA4`, `SAFANA6`, `SAFANA7`; leaves non-joinable `C6SAFA` untouched) to Bard / `C0ABETT`, removes `SPCL412`, preserves personal innates (`SPIN119`), sets pre-CLAB Lore and Pick Pockets (zeroing disabled thief skills), builds a semantic `SPELL.IDS` L1–L5 spellbook respecting actual `.SPL` levels and `HIDESPL.2DA`, and populates Wizard slots from `CBRIWD7.2DA` (or `MXSPLBRD.2DA`). See the [Safana Abettor guide](docs/safana-abettor.md).
+- **189 — Safana in Amn (`cbm_safana_inventory`):** Resets `BD_JOINXP` to `0` inside `AR0311.BCS`'s one-shot SoA arrival block alongside `DestroyAllEquipment()`.
+- **199 — EET companion continuity (`cbm_companion_continuity`):** Resets `BD_JOINXP` to `0` on SoA arrival for returning BG1 Xan (`AR1000.BCS`) and Yeslick (`AR2010.BCS`), keeping `O#XanExperienceSet = 3` so Xan's legacy additive catch-up stays disabled.
+- **239 — EET join-XP catch-up (`cbm_eet_join_xp`):** Scans SoA area scripts (`AR0000`–`AR2999`, excluding Watcher's Keep `AR30*` and ToB) read-only for `ActionOverride("<DV>",ChangeAIScript("<SCRIPT>",OVERRIDE))` when a `PDIALOG.2DA` DV lacks a `PartyBG2` marker, discovering `SAFANA2.BCS` automatically and installing the SoA `125,000–1,250,000` `BD_JOINXP` ladder.
+
 ## v0.2.0-alpha.33 - 2026-12-17
 
 Alpha.33 ships **708: In-Game Quality of Life Options (`cbm_quality_of_life_options`, `M_CBMQOL.lua`)** and **709: Container QoL (`cbm_container_qol`, `M_CZBAG.lua` / `CZBAG.lua` / `CZBAG.MENU`)** across `BG:EE`, `SoD`, `BG2:EE`, `EET`, and `IWD:EE` (`2.7.3.0` + EEex) without modifying `UI.MENU` on disk:

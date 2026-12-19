@@ -1,6 +1,6 @@
 {
-  "version": "v0.2.0-alpha.33",
-  "archive_basename": "chriz-bg-modpack-v0.2.0-alpha.33",
+  "version": "v0.2.0-alpha.34",
+  "archive_basename": "chriz-bg-modpack-v0.2.0-alpha.34",
   "weidu": {
     "version": "249.00",
     "url": "https://github.com/WeiDUorg/weidu/releases/download/v249.00/WeiDU-Windows-249-amd64.zip",
@@ -152,6 +152,7 @@
     "chriz-bg-modpack/lib/cbm_quality_of_life_options.tpa",
     "chriz-bg-modpack/lib/cbm_rasaad_gamaz_guard.tpa",
     "chriz-bg-modpack/lib/cbm_recruitment_xp.tpa",
+    "chriz-bg-modpack/lib/cbm_safana_abettor.tpa",
     "chriz-bg-modpack/lib/cbm_safana_inventory.tpa",
     "chriz-bg-modpack/lib/cbm_sarah_archer.tpa",
     "chriz-bg-modpack/lib/cbm_scroll_learn_fix.tpa",
@@ -305,7 +306,8 @@
     "docs/quality-of-life-options.md",
     "docs/rasaad-gamaz-guard.md",
     "docs/recruitment-xp.md",
-    "docs/releases/v0.2.0-alpha.33.md",
+    "docs/releases/v0.2.0-alpha.34.md",
+    "docs/safana-abettor.md",
     "docs/scroll-casting.md",
     "docs/scroll-learn-fix.md",
     "docs/spell-audio-leveling.md",
