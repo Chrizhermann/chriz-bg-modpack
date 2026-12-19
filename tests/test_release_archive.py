@@ -100,6 +100,8 @@ class ReleaseArchiveAcceptanceTests(unittest.TestCase):
                 "chriz-bg-modpack/area-effects-clear/m_czrmfx.lua",
                 "chriz-bg-modpack/lib/cbm_scroll_learn_fix.tpa",
                 "chriz-bg-modpack/scroll-learn/m_czsl.lua",
+                "chriz-bg-modpack/lib/cbm_once_per_spell_learn_xp.tpa",
+                "chriz-bg-modpack/spell-learn-xp/m_czsxp.lua",
                 "chriz-bg-modpack/data/eet_world_progression.2da",
                 "chriz-bg-modpack/lib/cbm_join_xp_blocks.tpa",
                 "chriz-bg-modpack/baf/cbm_eet_join_xp_soa.baf",
@@ -125,6 +127,7 @@ class ReleaseArchiveAcceptanceTests(unittest.TestCase):
                 "docs/watchers-keep-teleporters.md",
                 "docs/area-effects-clear.md",
                 "docs/scroll-learn-fix.md",
+                "docs/spell-learn-xp.md",
                 "docs/imoen-spellhold-xp.md",
                 "docs/yeslick-alaghor.md",
             ):

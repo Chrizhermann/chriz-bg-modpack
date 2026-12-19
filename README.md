@@ -6,7 +6,7 @@ early-party XP boost (`695`), and engine/quest fixes for **Baldur's Gate II: Enh
 Edition** and **EET** (with standalone **BG:EE**, **SoD**, and **IWD:EE `2.7.3.0`**
 support where applicable).
 
-**Release:** `v0.2.0-alpha.34`
+**Release:** `v0.2.0-alpha.35`
 
 **[Chriz Easy BG](https://bg.chrizfader.org/collection)** · **[Rules & Balance](https://bg.chrizfader.org/rules)** · **[Latest Release](https://github.com/Chrizhermann/chriz-bg-modpack/releases/latest)**
 
@@ -53,6 +53,12 @@ building blocks of **[Chriz Easy BG](https://bg.chrizfader.org/collection)**.
   EET, and IWD:EE** so items must be looted from corpses/ground piles directly, and
   restores Quick Loot once combat ends. See the
   [Combat Quick Loot guide](docs/combat-quickloot.md).
+- **Once-per-spell learning XP (`710`, Challenge Mode, Windows EEex):** Prevents a
+  character from earning spell-learning XP more than once for the same spell across
+  **BG:EE, SoD, BG2:EE, EET, and IWD:EE** (including learn → erase → re-learn loops,
+  erasing starting/NPC spells, and duplicate `op147` grants) while allowing re-learning
+  into the spellbook and letting other party members earn XP for their own first learn.
+  See the [Once-per-spell learning XP guide](docs/spell-learn-xp.md).
 - **Unpaused Inventory (`699` / `700`, Windows EEex, mutually exclusive):** Keeps the
   game unpaused while `Inventory` is open in singleplayer — either **always (`699`)**
   or **during combat only (`700`)**, automatically unpausing if a fight starts

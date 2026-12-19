@@ -83,6 +83,7 @@ PUBLIC_COMPONENTS = {
     706,
     708,
     709,
+    710,
 }
 
 
@@ -160,6 +161,7 @@ class PublicSurfaceTests(unittest.TestCase):
             706: "cbm_default_ui_search",
             708: "cbm_quality_of_life_options",
             709: "cbm_container_qol",
+            710: "cbm_once_per_spell_learn_xp",
             470: "cbm_scroll_learn_fix",
         }
         for component, label in expected.items():
@@ -224,6 +226,7 @@ class PublicSurfaceTests(unittest.TestCase):
             "docs/quality-of-life-options.md",
             "docs/container-qol.md",
             "docs/safana-abettor.md",
+            "docs/spell-learn-xp.md",
         ):
             self.assertIn(required, files)
         forbidden_fragments = (
@@ -283,7 +286,8 @@ class PublicSurfaceTests(unittest.TestCase):
                 "docs/container-qol.md",
                 "docs/rasaad-gamaz-guard.md",
                 "docs/safana-abettor.md",
-                "docs/releases/v0.2.0-alpha.34.md",
+                "docs/spell-learn-xp.md",
+                "docs/releases/v0.2.0-alpha.35.md",
                 "docs/we-overwrite.md",
             },
             {path for path in files if path.startswith("docs/")},

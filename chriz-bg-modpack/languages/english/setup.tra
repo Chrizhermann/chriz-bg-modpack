@@ -330,3 +330,6 @@ Every stolen item raises a merchant's vigilance and leaves a lasting mark on the
 @7095 = ~Container Quality of Life requires BG:EE, SoD, BG2:EE, EET, or IWD:EE.~
 @7096 = ~[CBM Container QoL] Installed EEex Container Quality of Life (override/M_CZBAG.lua, CZBAG.lua, CZBAG.menu).~
 @7097 = ~[CBM Container QoL] EEex (M___EEex.lua) not detected; Container Quality of Life left inactive.~
+@710 = ~Challenge Mode: grant spell-learning XP at most once per character and spell (BG:EE, SoD, BG2:EE, EET, IWD:EE; Windows EEex)~
+@7101 = ~[CBM spell-learn XP] EEex (M___EEex.lua) not detected; once-per-spell scribing XP limit left inactive.~
+@7102 = ~[CBM spell-learn XP] Installed EEex once-per-spell scribing XP limit (override/M_CZSXP.lua).~
