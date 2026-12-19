@@ -1,0 +1,274 @@
+// Component 226: Convert Safana's joinable templates to Bard (Abettor of Mask).
+// We Overwrite: incoming class, kit, thief skills, and wizard spells are
+// replaced directly with the authored build. Personal innates (e.g., SPIN119)
+// and priest spells are preserved. Spell resrefs and levels come from the
+// installed SPELL.IDS, SPL headers, HIDESPL.2DA, and Bard slot tables.
+
+DEFINE_PATCH_FUNCTION cbms_apply_to_cre
+  INT_VAR
+    cbms_class = 5
+    cbms_kit = 0
+  STR_VAR
+    cbms_slot_table = ~MXSPLBRD~
+BEGIN
+  LPF cbmo_cre_writable RET cbmo_writable END
+  PATCH_IF cbmo_writable BEGIN
+    READ_BYTE 0x234 cbms_lv
+    PATCH_IF cbms_lv < 1 BEGIN
+      SET cbms_lv = 1
+    END
+    WRITE_BYTE 0x234 cbms_lv
+    WRITE_BYTE 0x235 0
+    WRITE_BYTE 0x236 0
+
+    // Pre-CLAB template values: JoinParty() replays kit CLABs on first join
+    // (AP_C0BLORE -5*L -> half Lore; AP_C0ABETT4 +5*L -> Pick Pockets).
+    SET cbms_lore = cbms_lv * 10
+    PATCH_IF cbms_lore > 255 BEGIN SET cbms_lore = 255 END
+    SET cbms_pp = 25 + 5 * (cbms_lv - 1)
+    PATCH_IF cbms_pp > 255 BEGIN SET cbms_pp = 255 END
+
+    WRITE_BYTE 0x45 0          // Hide in Shadows
+    WRITE_BYTE 0x64 0          // Detect Illusions
+    WRITE_BYTE 0x65 0          // Set Traps
+    WRITE_BYTE 0x66 cbms_lore  // Lore
+    WRITE_BYTE 0x67 0          // Open Locks
+    WRITE_BYTE 0x68 0          // Move Silently
+    WRITE_BYTE 0x69 0          // Find/Disarm Traps
+    WRITE_BYTE 0x6a cbms_pp    // Pick Pockets
+
+    LPF cbm_npc_clear_previous_kit INT_VAR target_kit = cbms_kit END
+
+    // Keep all non-wizard known spells except obsolete Thief Set Snare (SPCL412).
+    SPRINT cbms_known ~~
+    SET cbms_known_count = 0
+    READ_LONG 0x2a0 cbms_known_off
+    READ_LONG 0x2a4 cbms_known_num
+    FOR (cbms_i = 0; cbms_i < cbms_known_num; ++cbms_i) BEGIN
+      SET cbms_at = cbms_known_off + cbms_i * 12
+      READ_ASCII cbms_at cbms_kres (8) NULL
+      PATCH_IF (SHORT_AT (cbms_at + 10) != 1) AND NOT (~%cbms_kres%~ STRING_EQUAL_CASE ~SPCL412~) BEGIN
+        READ_ASCII cbms_at cbms_rec (12)
+        SPRINT cbms_known ~%cbms_known%%cbms_rec%~
+        SET cbms_known_count += 1
+      END
+    END
+
+    // Keep all non-wizard memorization blocks & memorized spells except SPCL412.
+    SPRINT cbms_memory ~~
+    SPRINT cbms_memorized ~~
+    SET cbms_memory_count = 0
+    SET cbms_memorized_count = 0
+    READ_LONG 0x2a8 cbms_info_off
+    READ_LONG 0x2ac cbms_info_num
+    READ_LONG 0x2b0 cbms_mem_off
+    READ_LONG 0x2b4 cbms_mem_num
+    FOR (cbms_i = 0; cbms_i < cbms_info_num; ++cbms_i) BEGIN
+      SET cbms_at = cbms_info_off + cbms_i * 16
+      PATCH_IF SHORT_AT (cbms_at + 6) != 1 BEGIN
+        READ_LONG (cbms_at + 8) cbms_first
+        READ_LONG (cbms_at + 12) cbms_cnt
+        SET cbms_first = cbms_first < 0 ? 0 : (cbms_first > cbms_mem_num ? cbms_mem_num : cbms_first)
+        SET cbms_cnt = cbms_cnt < 0 ? 0 : (cbms_cnt > cbms_mem_num - cbms_first ? cbms_mem_num - cbms_first : cbms_cnt)
+        SET cbms_kept_first = cbms_memorized_count
+        SET cbms_kept_cnt = 0
+        FOR (cbms_j = 0; cbms_j < cbms_cnt; ++cbms_j) BEGIN
+          SET cbms_mat = cbms_mem_off + (cbms_first + cbms_j) * 12
+          READ_ASCII cbms_mat cbms_mres (8) NULL
+          PATCH_IF NOT (~%cbms_mres%~ STRING_EQUAL_CASE ~SPCL412~) BEGIN
+            READ_ASCII cbms_mat cbms_mrec (12)
+            SPRINT cbms_memorized ~%cbms_memorized%%cbms_mrec%~
+            SET cbms_memorized_count += 1
+            SET cbms_kept_cnt += 1
+          END
+        END
+        READ_ASCII cbms_at cbms_irec (16)
+        INNER_PATCH_SAVE cbms_irec ~%cbms_irec%~ BEGIN
+          WRITE_LONG 8 cbms_kept_first
+          WRITE_LONG 12 cbms_kept_cnt
+        END
+        SPRINT cbms_memory ~%cbms_memory%%cbms_irec%~
+        SET cbms_memory_count += 1
+      END
+    END
+
+    // Append resolved semantic Bard known spells at their actual SPL level.
+    FOR (cbms_lvl = 1; cbms_lvl <= 6; ++cbms_lvl) BEGIN
+      SET cbms_avail = $cbms_level_count(~%cbms_lvl%~)
+      FOR (cbms_k = 0; cbms_k < cbms_avail; ++cbms_k) BEGIN
+        SPRINT cbms_res $cbms_level_res(~%cbms_lvl%~ ~%cbms_k%~)
+        INNER_PATCH_SAVE cbms_rec ~~ BEGIN
+          INSERT_BYTES 0 12
+          WRITE_ASCIIE 0 ~%cbms_res%~ (8)
+          WRITE_SHORT 8 (cbms_lvl - 1)
+          WRITE_SHORT 10 1
+        END
+        SPRINT cbms_known ~%cbms_known%%cbms_rec%~
+        SET cbms_known_count += 1
+      END
+    END
+
+    // Emit all 9 Wizard memorization info slots (levels 1-9), reading slot
+    // counts from CBRIWD7.2DA (when present) or MXSPLBRD.2DA.
+    FOR (cbms_lvl = 1; cbms_lvl <= 9; ++cbms_lvl) BEGIN
+      SET cbms_slots = 0
+      PATCH_IF cbms_lvl <= 6 BEGIN
+        LPF cbmo_number
+          INT_VAR fallback = 0
+          STR_VAR table = EVAL ~%cbms_slot_table%~ row = EVAL ~%cbms_lv%~ column = EVAL ~%cbms_lvl%~
+          RET cbms_slots = number
+        END
+      END
+      SET cbms_slots = cbms_slots < 0 ? 0 : (cbms_slots > 65535 ? 65535 : cbms_slots)
+      SET cbms_mem_start = cbms_memorized_count
+      SET cbms_mem_added = 0
+      SET cbms_lvl_cnt = (cbms_lvl <= 6) ? $cbms_level_count(~%cbms_lvl%~) : 0
+      PATCH_IF (cbms_slots > 0) AND (cbms_lvl_cnt > 0) BEGIN
+        SPRINT cbms_pick $cbms_level_default(~%cbms_lvl%~)
+        INNER_PATCH_SAVE cbms_mrec ~~ BEGIN
+          INSERT_BYTES 0 12
+          WRITE_ASCIIE 0 ~%cbms_pick%~ (8)
+          WRITE_LONG 8 1
+        END
+        FOR (cbms_copy = 0; cbms_copy < cbms_slots; ++cbms_copy) BEGIN
+          SPRINT cbms_memorized ~%cbms_memorized%%cbms_mrec%~
+          SET cbms_memorized_count += 1
+          SET cbms_mem_added += 1
+        END
+      END
+      INNER_PATCH_SAVE cbms_irec ~~ BEGIN
+        INSERT_BYTES 0 16
+        WRITE_SHORT 0 (cbms_lvl - 1)
+        WRITE_SHORT 2 cbms_slots
+        WRITE_SHORT 4 cbms_slots
+        WRITE_SHORT 6 1
+        WRITE_LONG 8 cbms_mem_start
+        WRITE_LONG 12 cbms_mem_added
+      END
+      SPRINT cbms_memory ~%cbms_memory%%cbms_irec%~
+      SET cbms_memory_count += 1
+    END
+
+    LPF cbmo_replace_cre_block INT_VAR pointer = 0x2a0 count_pointer = 0x2a4 stride = 12
+      new_count = cbms_known_count STR_VAR replacement = EVAL ~%cbms_known%~ END
+    LPF cbmo_replace_cre_block INT_VAR pointer = 0x2a8 count_pointer = 0x2ac stride = 16
+      new_count = cbms_memory_count STR_VAR replacement = EVAL ~%cbms_memory%~ END
+    LPF cbmo_replace_cre_block INT_VAR pointer = 0x2b0 count_pointer = 0x2b4 stride = 12
+      new_count = cbms_memorized_count STR_VAR replacement = EVAL ~%cbms_memorized%~ END
+
+    WRITE_BYTE 0x273 cbms_class
+    WRITE_LONG 0x244 cbms_kit
+  END ELSE BEGIN
+    PATCH_PRINT ~CBM Safana Abettor: %SOURCE_FILE% is too damaged to write; leaving this resource alone.~
+  END
+END
+
+DEFINE_ACTION_FUNCTION cbm_apply_safana_abettor BEGIN
+  LAF cbm_collection_resolve_class STR_VAR symbol = ~BARD~ RET cbms_class = class_id END
+  LAF cbm_collection_resolve_kit STR_VAR symbol = ~C0ABETT~ RET cbms_kit = kit_dword END
+
+  ACTION_IF FILE_EXISTS_IN_GAME ~CBRIWD7.2DA~ BEGIN
+    OUTER_SPRINT cbms_slot_table ~CBRIWD7~
+  END ELSE BEGIN
+    OUTER_SPRINT cbms_slot_table ~MXSPLBRD~
+  END
+
+  ACTION_CLEAR_ARRAY cbmo_cell
+  ACTION_CLEAR_ARRAY cbmo_column
+  ACTION_CLEAR_ARRAY cbmo_cols
+  LAF cbmo_read_table STR_VAR table = EVAL ~%cbms_slot_table%~ RET_ARRAY cbmo_cell cbmo_column cbmo_cols END
+  ACTION_IF FILE_EXISTS_IN_GAME ~HIDESPL.2DA~ BEGIN
+    LAF cbmo_read_table STR_VAR table = ~HIDESPL~ RET_ARRAY cbmo_cell cbmo_column cbmo_cols END
+  END
+
+  ACTION_CLEAR_ARRAY cbms_level_count
+  ACTION_CLEAR_ARRAY cbms_level_res
+  ACTION_CLEAR_ARRAY cbms_level_default
+  ACTION_CLEAR_ARRAY cbms_seen_res
+  OUTER_FOR (cbms_l = 1; cbms_l <= 6; ++cbms_l) BEGIN
+    OUTER_SET $cbms_level_count(~%cbms_l%~) = 0
+    OUTER_SPRINT $cbms_level_default(~%cbms_l%~) ~~
+  END
+
+  ACTION_DEFINE_ASSOCIATIVE_ARRAY cbms_preferred BEGIN
+    WIZARD_MAGIC_MISSILE        => 1
+    WIZARD_MIRROR_IMAGE         => 1
+    WIZARD_HASTE                => 1
+    WIZARD_IMPROVED_INVISIBILITY => 1
+    WIZARD_BREACH               => 1
+  END
+
+  ACTION_FOR_EACH cbms_sym IN
+    WIZARD_FRIENDS
+    WIZARD_CHARM_PERSON
+    WIZARD_ARMOR
+    WIZARD_MAGIC_MISSILE
+    WIZARD_MIRROR_IMAGE
+    WIZARD_INVISIBILITY
+    WIZARD_MELF_ACID_ARROW
+    WIZARD_GLITTERDUST
+    WIZARD_HASTE
+    WIZARD_INVISIBILITY_10_FOOT
+    WIZARD_IMPROVED_INVISIBILITY
+    WIZARD_CONFUSION
+    WIZARD_BREACH
+    WIZARD_SPELL_SHIELD
+  BEGIN
+  OUTER_SET cbms_id = (FILE_EXISTS_IN_GAME ~SPELL.IDS~ ? IDS_OF_SYMBOL (~spell~ ~%cbms_sym%~) : (0 - 1))
+    ACTION_IF (cbms_id >= 2100) AND (cbms_id < 3000) BEGIN
+      OUTER_SET cbms_slot = cbms_id - 2000
+      OUTER_SPRINT cbms_res ~SPWI%cbms_slot%~
+      ACTION_IF NOT VARIABLE_IS_SET $cbms_seen_res(~%cbms_res%~) BEGIN
+        OUTER_SET cbms_hidden = 0
+        ACTION_IF FILE_EXISTS_IN_GAME ~HIDESPL.2DA~ BEGIN
+          OUTER_PATCH ~~ BEGIN
+            LPF cbmo_number
+              INT_VAR fallback = 0
+              STR_VAR table = ~HIDESPL~ row = EVAL ~%cbms_res%~ column = ~IS_HIDDEN~
+              RET cbms_hidden = number
+            END
+          END
+        END
+        ACTION_IF (cbms_hidden = 0) AND (FILE_EXISTS_IN_GAME ~%cbms_res%.SPL~) BEGIN
+          OUTER_SET cbms_type = 0
+          OUTER_SET cbms_spl_lvl = 0
+          COPY_EXISTING - ~%cbms_res%.SPL~ ~.../cbms-spell-header.spl~
+            PATCH_IF BUFFER_LENGTH >= 0x72 BEGIN
+              READ_ASCII 0 cbms_sig (8)
+              PATCH_IF ~%cbms_sig%~ STRING_EQUAL ~SPL V1  ~ BEGIN
+                READ_SHORT 0x1c cbms_type
+                READ_LONG 0x34 cbms_spl_lvl
+              END
+            END
+          ACTION_IF (cbms_type = 1) AND (cbms_spl_lvl >= 1) AND (cbms_spl_lvl <= 6) BEGIN
+            OUTER_SET $cbms_seen_res(~%cbms_res%~) = 1
+            OUTER_SET cbms_idx = $cbms_level_count(~%cbms_spl_lvl%~)
+            OUTER_SPRINT $cbms_level_res(~%cbms_spl_lvl%~ ~%cbms_idx%~) ~%cbms_res%~
+            OUTER_SET $cbms_level_count(~%cbms_spl_lvl%~) = cbms_idx + 1
+            OUTER_SPRINT cbms_cur_def $cbms_level_default(~%cbms_spl_lvl%~)
+            ACTION_IF (VARIABLE_IS_SET $cbms_preferred(~%cbms_sym%~))
+                   OR (~%cbms_cur_def%~ STRING_EQUAL ~~) BEGIN
+              OUTER_SPRINT $cbms_level_default(~%cbms_spl_lvl%~) ~%cbms_res%~
+            END
+          END
+        END
+      END
+    END
+  END
+
+  OUTER_SET cbms_applied = 0
+  ACTION_FOR_EACH cbms_cre IN ~SAFANA~ ~SAFANA4~ ~SAFANA6~ ~SAFANA7~ BEGIN
+    ACTION_IF FILE_EXISTS_IN_GAME ~%cbms_cre%.CRE~ BEGIN
+      COPY_EXISTING ~%cbms_cre%.CRE~ ~override~
+        LPF cbms_apply_to_cre
+          INT_VAR cbms_class = cbms_class cbms_kit = cbms_kit
+          STR_VAR cbms_slot_table = EVAL ~%cbms_slot_table%~
+        END
+      BUT_ONLY
+      OUTER_SET cbms_applied += 1
+    END ELSE BEGIN
+      PRINT ~CBM Safana Abettor: %cbms_cre%.CRE is absent.~
+    END
+  END
+  PRINT ~[cbm_safana_abettor] Converted %cbms_applied% Safana template(s) to Bard / Abettor of Mask using %cbms_slot_table%.2DA.~
+END

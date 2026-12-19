@@ -43,6 +43,7 @@ class ReleaseArchiveAcceptanceTests(unittest.TestCase):
             for required in (
                 "chriz-bg-modpack/lib/cbm_companion_continuity.tpa",
                 "chriz-bg-modpack/lib/cbm_continuity_identity.tpa",
+                "chriz-bg-modpack/lib/cbm_safana_abettor.tpa",
                 "chriz-bg-modpack/lib/cbm_safana_inventory.tpa",
                 "chriz-bg-modpack/lib/cbm_yeslick_alaghor.tpa",
                 "chriz-bg-modpack/lib/cbm_imoen_spellhold_xp.tpa",
@@ -108,6 +109,7 @@ class ReleaseArchiveAcceptanceTests(unittest.TestCase):
                 "docs/eet-join-xp.md",
                 "docs/eet-world-progression.md",
                 "docs/rasaad-gamaz-guard.md",
+                "docs/safana-abettor.md",
                 "docs/fast-traps.md",
                 "docs/bg1-early-party-xp.md",
                 "docs/combat-quickloot.md",

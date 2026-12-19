@@ -1,6 +1,6 @@
 BACKUP ~weidu_external/backup/chriz-bg-modpack~
 AUTHOR ~Christopher Hermann (github.com/Chrizhermann/chriz-bg-modpack)~
-VERSION ~v0.2.0-alpha.33~
+VERSION ~v0.2.0-alpha.34~
 
 ALWAYS
   OUTER_SPRINT cbmo_data_root ~chriz-bg-modpack/data/progression~
@@ -418,6 +418,17 @@ LAF cbm_evandra_install END
 BEGIN @225 DESIGNATED 225 GROUP @1100 LABEL ~cbm_evandra_portrait~
   REQUIRE_PREDICATE GAME_IS ~bg2ee eet~ @1224
 INCLUDE ~chriz-bg-modpack/lib/cbm_evandra_portrait.tpa~
+
+// Convert joinable Safana templates to Bard (Abettor of Mask), removing
+// obsolete Thief Set Snare (SPCL412) and adding semantically resolved Bard
+// spells. Non-joinable cameo C6SAFA is untouched.
+BEGIN @226 DESIGNATED 226 GROUP @1100 LABEL ~cbm_safana_abettor~
+  REQUIRE_PREDICATE (GAME_IS ~bgee eet~) @22601
+  REQUIRE_PREDICATE (FILE_EXISTS_IN_GAME ~KIT.IDS~ ? IDS_OF_SYMBOL (~KIT~ ~C0ABETT~) >= 0 : 0) @22602
+INCLUDE ~chriz-bg-modpack/lib/cbm_collection_defaults.tpa~
+INCLUDE ~chriz-bg-modpack/lib/cbm_npc_build_helpers.tpa~
+INCLUDE ~chriz-bg-modpack/lib/cbm_safana_abettor.tpa~
+LAF cbm_apply_safana_abettor END
 
 // =====================================================================
 // Optional companion stat choices (230-234)

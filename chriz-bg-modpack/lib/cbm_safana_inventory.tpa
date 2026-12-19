@@ -40,10 +40,11 @@ END
 COPY - ~.../cbm_safana_arrival_old.baf~ ~.../cbm_safana_arrival_new.baf~
   REPLACE_TEXTUALLY EXACT_MATCH ~    SmallWait(1)~
     ~    SmallWait(1)
-    ActionOverride("SAFANA",DestroyAllEquipment())~
+    ActionOverride("SAFANA",DestroyAllEquipment())
+    ActionOverride("SAFANA",SetGlobal("BD_JOINXP","LOCALS",0))~
 
 COPY_EXISTING ~ar0311.bcs~ ~override~
   LPF cbmo_script_block STR_VAR original = ~.../cbm_safana_arrival_old.baf~ replacement = ~.../cbm_safana_arrival_new.baf~ marker = ~bd_safana_spawn~ END
 BUT_ONLY
 
-PRINT ~[cbm_safana_inventory] Safana's existing one-shot SoA arrival now clears her carried and equipped items. Existing character development is preserved.~
+PRINT ~[cbm_safana_inventory] Safana's existing one-shot SoA arrival now clears her carried and equipped items and resets BD_JOINXP for SoA catch-up. Existing character development is preserved.~

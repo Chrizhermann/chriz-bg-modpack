@@ -34,7 +34,7 @@ BEGIN
       SET cbm_slot = (offset = 0x248) ? 0 : ((offset - 0x250) / 8 + 4)
       SPRINT cbm_actions ~%cbm_actions%ActionOverride("%cbm_dv%",ChangeAIScript("%cbm_script%",%cbm_slot%))%LNL%~
     END
-    SPRINT cbm_actions ~%cbm_actions%MoveGlobal("%cbm_area%","%cbm_dv%",%cbm_point%)%LNL%ActionOverride("%cbm_dv%",Face(%cbm_facing%))%LNL%ActionOverride("%cbm_dv%",SetNumTimesTalkedTo(0))%LNL%ActionOverride("%cbm_dv%",SetGlobal("KickedOut","LOCALS",0))%LNL%ActionOverride("%cbm_dv%",DestroyAllEquipment())%LNL%~
+    SPRINT cbm_actions ~%cbm_actions%MoveGlobal("%cbm_area%","%cbm_dv%",%cbm_point%)%LNL%ActionOverride("%cbm_dv%",Face(%cbm_facing%))%LNL%ActionOverride("%cbm_dv%",SetNumTimesTalkedTo(0))%LNL%ActionOverride("%cbm_dv%",SetGlobal("KickedOut","LOCALS",0))%LNL%ActionOverride("%cbm_dv%",SetGlobal("BD_JOINXP","LOCALS",0))%LNL%ActionOverride("%cbm_dv%",DestroyAllEquipment())%LNL%~
     // Xan's mod requires its own moonblade. Recreate only that personal item;
     // all other imported inventory is discarded. The installed class component
     // selects the blade variant in the effective template (never hardcode it).

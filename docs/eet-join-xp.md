@@ -63,10 +63,13 @@ application leaves the authored output stable.
   scripts. His new SoA ladder completes `BD_JOINXP` first. Without 239 that raise
   could set him to 2,500,000 in SoA (static finding; the engine's run order for
   those script slots was not tested).
-- Xan and Yeslick imported from BG1 by component 199, and Safana in Amn, keep
-  `BD_JOINXP` 1 from their BG1/SoD ladder and receive no SoA catch-up, as before.
-  EET's ladder relies on EET's import reset, which these routes do not do.
-- Sarevok (fixed 2,700,000) and Safana (no ToB route in EET) are unchanged.
+- Returning Xan and Yeslick imported from BG1 by component 199, and Safana in Amn
+  with component 189, have `BD_JOINXP` reset to 0 on SoA arrival so the SoA ladder
+  can catch them up to the protagonist's XP band. Component 239 also scans SoA area
+  scripts (`AR0000`–`AR2999`, excluding Watcher's Keep `AR30*` and ToB) read-only for
+  `ActionOverride("<DV>",ChangeAIScript("<SCRIPT>",OVERRIDE))` to discover
+  companions such as `SAFANA2.BCS` that omit `EET_NPC_TRANSITION`.
+- Sarevok (fixed 2,700,000) and Safana (no ToB route in EET) remain unchanged in ToB.
 - With 650, the added blocks behave like the vanilla NPCs' ladders and raise.
 - With 237/238 (Fade, Evandra), the last selected component owns the private
   recruitment ladder. Both orders retain the chosen 1,250,000 ceiling and

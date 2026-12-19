@@ -36,6 +36,7 @@ from tests import test_spell_audio_leveling as spell_audio
 from tests import test_marek_boomerang_dagger as marek
 from tests import test_recruitment_xp as recruitment
 from tests import test_release_archive as release_archive
+from tests import test_safana_abettor as safana_abettor
 from tests import test_scroll_learn_fix as scroll_learn_fix
 from tests import test_unidentified_items_installer as unidentified
 from tests import test_utility_xp_installer as utility
@@ -958,6 +959,18 @@ class NewComponentReleaseAcceptanceTests(unittest.TestCase):
                     else:
                         self.assertNotIn(dest_key, after)
                 self.assert_restored(game, 709, before)
+
+    def test_226_extracted_safana_abettor_converts_and_restores(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="cbm-release-safana226-") as raw:
+            game = safana_abettor.make_game(Path(raw), include_cbriwd7=True)
+            before = self.extract_release(game)
+            self.run_component(game, 226)
+            after = self.game_files(game.root)
+            parsed = safana_abettor.parse_cre(after["OVERRIDE/SAFANA.CRE"])
+            self.assertEqual(safana_abettor.BARD_CLASS_ID, parsed["class"])
+            self.assertEqual(safana_abettor.C0ABETT_CRE_DWORD, parsed["kit"])
+            self.assertEqual(before["OVERRIDE/C6SAFA.CRE"], after["OVERRIDE/C6SAFA.CRE"])
+            self.assert_restored(game, 226, before)
 
 if __name__ == "__main__":
     unittest.main()
