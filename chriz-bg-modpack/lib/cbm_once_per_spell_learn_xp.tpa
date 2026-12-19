@@ -1,0 +1,9 @@
+// Component 710: Challenge Mode — grant spell-learning XP at most once per
+// character and spell (BG:EE, SoD, BG2:EE, EET, IWD:EE; Windows EEex).
+
+ACTION_IF FILE_EXISTS ~override/M___EEex.lua~ BEGIN
+  COPY ~chriz-bg-modpack/spell-learn-xp/m_czsxp.lua~ ~override/M_CZSXP.lua~
+  PRINT @7102
+END ELSE BEGIN
+  PRINT @7101
+END

@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.2.0-alpha.35 - 2026-12-20
+
+Alpha.35 adds optional Challenge Mode **710: Once-per-spell learning XP (`cbm_once_per_spell_learn_xp`)**:
+
+- **710 — Challenge Mode: Once-per-spell learning XP (`cbm_once_per_spell_learn_xp`, `override/M_CZSXP.lua`):** Prevents a single character from earning spell-learning XP (`opcode 147`) more than once for the same spell across `BG:EE`, `SoD`, `BG2:EE`, `EET`, and `IWD:EE` (`2.7.3.0` + `BG2:EE/EET 2.6.6.0`, EEex `v1.2.0`/`v1.3.1`), blocking learn → erase → re-learn loops, erasing starting/NPC spells to re-scribe them, and duplicate `op147` grants while keeping re-learning into the spellbook intact and allowing other party members to earn first-time XP. Dual-layer EEex marshalling (`"CZSXP"` on each sprite plus Player1's `actors[DV]` save ledger) persists across saves, `LeaveParty()` → `JoinParty()`, and respawned companion `.CRE`s sharing the same Death Variable. Respects `[Challenge Mode] OncePerSpellLearnXP` and `CBRCHM.IsActive()`, ignores innate removals (`op172`), and coexists with Component `470` (`M_CZSL.lua`). See the [Once-per-spell learning XP guide](docs/spell-learn-xp.md).
+
 ## v0.2.0-alpha.34 - 2026-12-19
 
 Alpha.34 adds **226: Safana: Bard - Abettor of Mask (`cbm_safana_abettor`)** and fixes SoA join-XP catch-up for **Safana in Amn** (`189`, `239`) and returning BG1 **Xan / Yeslick** (`199`):

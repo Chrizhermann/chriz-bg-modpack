@@ -972,5 +972,26 @@ class NewComponentReleaseAcceptanceTests(unittest.TestCase):
             self.assertEqual(before["OVERRIDE/C6SAFA.CRE"], after["OVERRIDE/C6SAFA.CRE"])
             self.assert_restored(game, 226, before)
 
+    def test_710_extracted_once_per_spell_learn_xp_installs_with_and_without_eeex_and_restores(self) -> None:
+        payload = (
+            Path(__file__).resolve().parents[1] / "chriz-bg-modpack/spell-learn-xp/m_czsxp.lua"
+        ).read_bytes()
+        for eeex in (True, False):
+            with self.subTest(eeex=eeex), tempfile.TemporaryDirectory(
+                prefix="cbm-release-spelllearnxp710-"
+            ) as raw:
+                game = utility.SyntheticGame(Path(raw) / "game", game="bg2ee", eeex=eeex)
+                before = self.extract_release(game)
+                returncode, transcript = self.run_installer(game, 710)
+                self.assertEqual(0, returncode, transcript)
+                self.assertIn("SUCCESSFULLY INSTALLED", transcript)
+                self.assertRegex(game.active_log(), r"(?m)#0\s+#710\b")
+                after = self.game_files(game.root)
+                if eeex:
+                    self.assertEqual(payload, after["OVERRIDE/M_CZSXP.LUA"])
+                else:
+                    self.assertNotIn("OVERRIDE/M_CZSXP.LUA", after)
+                self.assert_restored(game, 710, before)
+
 if __name__ == "__main__":
     unittest.main()
