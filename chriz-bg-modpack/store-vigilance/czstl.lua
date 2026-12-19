@@ -213,6 +213,7 @@ end
 local function _makeState()
     return {
         enabled = nil,
+        showExactNumbers = nil,
         isIWDEE = nil,
         optionsRegistered = false,
         hooksInstalled = false,
@@ -306,6 +307,29 @@ function M.SetEnabled(val)
     end
     if clean == 0 then
         M._RestoreMarkupIfApplied()
+    end
+    if M._IsStoreScreenActive() and type(_G.storeScreen.UpdateBuySellPanel) == "function" then
+        pcall(function() _G.storeScreen:UpdateBuySellPanel() end)
+    end
+end
+
+function M.IsShowExactNumbers()
+    if M._state.showExactNumbers == nil then
+        local raw = 0
+        if type(_G.Infinity_GetINIValue) == "function" then
+            local ok, v = pcall(_G.Infinity_GetINIValue, "Merchant Vigilance", "ShowExactNumbers", 0)
+            if ok and v ~= nil and v ~= "" then raw = v end
+        end
+        M._state.showExactNumbers = (tonumber(raw) == 1) and 1 or 0
+    end
+    return M._state.showExactNumbers == 1
+end
+
+function M.SetShowExactNumbers(val)
+    local clean = (val == true or tonumber(val) == 1) and 1 or 0
+    M._state.showExactNumbers = clean
+    if type(_G.Infinity_SetINIValue) == "function" then
+        pcall(_G.Infinity_SetINIValue, "Merchant Vigilance", "ShowExactNumbers", clean)
     end
     if M._IsStoreScreenActive() and type(_G.storeScreen.UpdateBuySellPanel) == "function" then
         pcall(function() _G.storeScreen:UpdateBuySellPanel() end)
@@ -490,6 +514,22 @@ function M.GetVigilanceStage(vig)
     return 1, "Unnoticed", "^0xFF66DD55"
 end
 
+function M.GetStealOddsTier(chance)
+    local c = tonumber(chance) or 0
+    if c >= 90 then
+        return 6, "Almost Certain", "^0xFF55EE44"
+    elseif c >= 75 then
+        return 5, "Likely", "^0xFF66DD77"
+    elseif c >= 55 then
+        return 4, "Even Odds", "^0xFF55D8FF"
+    elseif c >= 35 then
+        return 3, "Risky", "^0xFF3399FF"
+    elseif c >= 15 then
+        return 2, "Long Shot", "^0xFF5566FF"
+    end
+    return 1, "Near Impossible", "^0xFF3838EE"
+end
+
 function M.GetMerchantTrustModifier(reputation, isShady)
     if isShady then return 0 end
     local rep = tonumber(reputation) or 11
@@ -530,6 +570,9 @@ function M.ComputeStealChance(params)
             stage = 4,
             stageName = "Locked Down",
             vigGain = 0,
+            oddsTier = 0,
+            oddsLabel = "Unavailable",
+            oddsColor = "^0xFF4444FF",
         }
     end
     local tier = M.TIER_DC50[params.tier] and params.tier or 2
@@ -549,6 +592,7 @@ function M.ComputeStealChance(params)
     local exposure = 1.0 - 0.78 * ((math.max(0.0, vig - 20.0) / 80.0) ^ 1.75)
     local finalChance = _clamp(_round(rawP * exposure), 1, 99)
     local stage, stageName, color = M.GetVigilanceStage(vig)
+    local oddsTier, oddsLabel, oddsColor = M.GetStealOddsTier(finalChance)
 
     return {
         chance      = finalChance,
@@ -566,6 +610,9 @@ function M.ComputeStealChance(params)
         stage       = stage,
         stageName   = stageName,
         stageColor  = color,
+        oddsTier    = oddsTier,
+        oddsLabel   = oddsLabel,
+        oddsColor   = oddsColor,
     }
 end
 
@@ -1289,6 +1336,52 @@ end
 -- Live Store Evaluation & UI Text Providers
 -- ============================================================================
 
+function M.CanSelectedCharacterSteal(info)
+    if type(M._mockCanSteal) == "boolean" then
+        return M._mockCanSteal
+    end
+    info = info or M._GetLiveStoreInfo()
+    if not info or info.isFence or not info.nativeCanSteal then
+        return false
+    end
+
+    local ss = _G.storeScreen
+    local origFn = nil
+    if type(ss) == "table" or type(ss) == "userdata" then
+        local okO, fn = pcall(function()
+            if ss._czstlWrapped then
+                return ss._czstlOrigIsStealEnabled
+            end
+            return ss.IsStealEnabled
+        end)
+        if okO and _isCallable(fn) then origFn = fn end
+    end
+
+    local engineChecked = false
+    if _isCallable(origFn) and ss ~= nil then
+        local okE, enabled = pcall(origFn, ss)
+        if okE then
+            engineChecked = true
+            local truthy = (enabled == true) or (type(enabled) == "number" and enabled ~= 0)
+            if not truthy then
+                return false
+            end
+        end
+    end
+
+    local thief = M._GetSelectedThiefSprite()
+    if thief ~= nil then
+        return M._GetSpritePickPockets(thief) > 0
+    end
+    if engineChecked then
+        return true
+    end
+    if type(_G.EEex_Sprite_GetInPortrait) == "function" then
+        return false
+    end
+    return true
+end
+
 function M.EvaluateOpenStore()
     if not M.IsEnabled() then return nil end
     local info = M._GetLiveStoreInfo()
@@ -1306,11 +1399,12 @@ function M.EvaluateOpenStore()
         singleRow = nil
     end
 
+    local canCharacterSteal = M.CanSelectedCharacterSteal(info)
     local calc = nil
     local bundlePrice = 0
     local bundleWeight = 0
     local itemLabel = ""
-    if singleRow and not info.isFence and rec.fine == 0 then
+    if canCharacterSteal and singleRow and not info.isFence and rec.fine == 0 then
         local res = _norm(singleRow.item.res)
         local meta = M.GetItemMeta(res)
         local bundleCnt = M._BundleCountForStoreRow(singleRow)
@@ -1338,18 +1432,19 @@ function M.EvaluateOpenStore()
 
     local stage, stageName, stageColor = M.GetVigilanceStage(rec.vig)
     return {
-        info          = info,
-        tier          = tier,
-        tierName      = M.TIER_NAMES[tier],
-        rec           = rec,
-        stage         = stage,
-        stageName     = stageName,
-        stageColor    = stageColor,
-        multiSelected = multiSelected,
-        singleRow     = singleRow,
-        bundlePrice   = bundlePrice,
-        itemLabel     = itemLabel,
-        calc          = calc,
+        info              = info,
+        tier              = tier,
+        tierName          = M.TIER_NAMES[tier],
+        rec               = rec,
+        stage             = stage,
+        stageName         = stageName,
+        stageColor        = stageColor,
+        canCharacterSteal = canCharacterSteal,
+        multiSelected     = multiSelected,
+        singleRow         = singleRow,
+        bundlePrice       = bundlePrice,
+        itemLabel         = itemLabel,
+        calc              = calc,
     }
 end
 
@@ -1357,7 +1452,13 @@ function M.IsHudVisible()
     if not M.IsEnabled() or M._IsContainerOpen() then return false end
     local state = M.EvaluateOpenStore()
     if not state then return false end
-    return state.info.isFence or state.info.nativeCanSteal or state.rec.fine > 0
+    if state.info.isFence or state.rec.fine > 0 then
+        return true
+    end
+    if state.canCharacterSteal then
+        return true
+    end
+    return tonumber(state.rec.distrust) == 1
 end
 
 function M.GetHudTierText()
@@ -1368,6 +1469,9 @@ function M.GetHudTierText()
     end
     if state.info.isFence then
         return "^0xFFFFCC44UNDERWORLD FENCE^-"
+    end
+    if not state.canCharacterSteal then
+        return ""
     end
     local bag = (state.calc and state.calc.bagSaved) and " [Bag]" or ""
     return "^0xFF82BEDF" .. state.tierName .. bag .. "^-"
@@ -1383,18 +1487,33 @@ function M.GetHudStatusText()
     if state.info.isFence then
         return string.format("^0xFF44CCFF-%d%% on Stolen Goods^-\nNo Stealing Here", M.GetFenceCommissionPct())
     end
-    if not state.info.nativeCanSteal then return "" end
+    local exact = M.IsShowExactNumbers()
+    if not state.canCharacterSteal then
+        if tonumber(rec.distrust) == 1 then
+            if exact then
+                return string.format("%s%s (%d/100)^-\n+10%% Buy Prices", state.stageColor, state.stageName, rec.vig)
+            end
+            return "^0xFF55AAFFMerchant Wary^-\n+10% Buy Prices"
+        end
+        return ""
+    end
 
     if rec.vig >= 100 then
-        return string.format("%sLocked Down (100/100)^-\nStealing Unavailable", state.stageColor)
+        if exact then
+            return string.format("%sLocked Down (100/100)^-\nStealing Unavailable", state.stageColor)
+        end
+        return string.format("%sLocked Down^-\nStealing Unavailable", state.stageColor)
     end
-    if state.multiSelected then
-        return string.format("%s%s (%d/100)^-\nSelect 1 Item to Steal", state.stageColor, state.stageName, rec.vig)
+    if state.multiSelected or not state.calc then
+        if exact then
+            return string.format("%s%s (%d/100)^-\nSelect 1 Item to Steal", state.stageColor, state.stageName, rec.vig)
+        end
+        return string.format("%s%s^-\nSelect 1 Item to Steal", state.stageColor, state.stageName)
     end
-    if state.calc then
+    if exact then
         return string.format(
-            "Steal: %s%d%%^- (+%d Vig)\n%s%s (%d/100)^-",
-            state.stageColor,
+            "Steal: %s%d%%^- (+%d Alert)\n%s%s (%d/100)^-",
+            state.calc.oddsColor,
             state.calc.chance,
             state.calc.vigGain,
             state.stageColor,
@@ -1402,7 +1521,13 @@ function M.GetHudStatusText()
             rec.vig
         )
     end
-    return string.format("%s%s (%d/100)^-\nSelect 1 Item to Steal", state.stageColor, state.stageName, rec.vig)
+    return string.format(
+        "Steal: %s%s^-\n%s%s^-",
+        state.calc.oddsColor,
+        state.calc.oddsLabel,
+        state.stageColor,
+        state.stageName
+    )
 end
 
 function M.IsFineButtonVisible()
@@ -1632,8 +1757,18 @@ function M._HandleStealFailure(state, roll)
             tier      = tier,
         }
         if type(_G.Infinity_DisplayString) == "function" then
-            pcall(_G.Infinity_DisplayString, string.format("[Steal Failed] Caught by %s (rolled %d > %d%%) - Vigilance %d/100 (+10%% prices).",
-                info.displayName, roll, state.calc and state.calc.chance or 1, rec.vig))
+            local _, stName = M.GetVigilanceStage(rec.vig)
+            if M.IsShowExactNumbers() then
+                pcall(_G.Infinity_DisplayString, string.format(
+                    "[Steal Failed] Caught by %s (rolled %d > %d%%) - %s (%d/100, +10%% prices).",
+                    info.displayName, roll, state.calc and state.calc.chance or 1, stName, rec.vig
+                ))
+            else
+                pcall(_G.Infinity_DisplayString, string.format(
+                    "[Steal Failed] Caught by %s - %s (+10%% prices).",
+                    info.displayName, stName
+                ))
+            end
         end
         -- UpdateBuySellPanel MUST run before pushing any modal menu (Baldur.exe 2.7.3.0 0xC0000005 guard).
         if _G.storeScreen and _G.storeScreen.UpdateBuySellPanel then
@@ -1663,8 +1798,17 @@ function M._HandleStealFailure(state, roll)
             tier      = tier,
         }
         if type(_G.Infinity_DisplayString) == "function" then
-            pcall(_G.Infinity_DisplayString, string.format("[Steal Failed] Caught red-handed at %s (rolled %d > %d%%)! Shop Locked Down.",
-                info.displayName, roll, state.calc and state.calc.chance or 1))
+            if M.IsShowExactNumbers() then
+                pcall(_G.Infinity_DisplayString, string.format(
+                    "[Steal Failed] Caught red-handed at %s (rolled %d > %d%%)! Shop Locked Down (100/100).",
+                    info.displayName, roll, state.calc and state.calc.chance or 1
+                ))
+            else
+                pcall(_G.Infinity_DisplayString, string.format(
+                    "[Steal Failed] Caught red-handed at %s! Shop Locked Down.",
+                    info.displayName
+                ))
+            end
         end
         -- UpdateBuySellPanel MUST run before pushing any modal menu (Baldur.exe 2.7.3.0 0xC0000005 guard).
         if _G.storeScreen and _G.storeScreen.UpdateBuySellPanel then
@@ -1750,7 +1894,7 @@ end
 
 function M.PerformStealAttempt(origStealClick, selfScreen)
     local state = M.EvaluateOpenStore()
-    if not state or state.info.isFence or state.rec.fine > 0 or state.rec.vig >= 100 or not state.calc then
+    if not state or not state.canCharacterSteal or state.info.isFence or state.rec.fine > 0 or state.rec.vig >= 100 or not state.calc then
         return false
     end
     local chance = state.calc.chance
@@ -1772,10 +1916,18 @@ function M.PerformStealAttempt(origStealClick, selfScreen)
 
             local _, stName = M.GetVigilanceStage(rec.vig)
             if type(_G.Infinity_DisplayString) == "function" then
-                pcall(_G.Infinity_DisplayString, string.format(
-                    "[Steal] Success (rolled %d <= %d%%) - %s vigilance: %s (%d/100).",
-                    roll, chance, state.info.displayName, stName, rec.vig
-                ))
+                if M.IsShowExactNumbers() then
+                    pcall(_G.Infinity_DisplayString, string.format(
+                        "[Steal] Success (rolled %d <= %d%%, +%d Alert) - %s vigilance: %s (%d/100).",
+                        roll, chance, state.calc.vigGain, state.info.displayName, stName, rec.vig
+                    ))
+                else
+                    local stolenName = (state.itemLabel ~= "") and _cleanItemLabel(state.itemLabel) or "merchandise"
+                    pcall(_G.Infinity_DisplayString, string.format(
+                        "[Steal] Quietly lifted %s - %s vigilance: %s.",
+                        stolenName, state.info.displayName, stName
+                    ))
+                end
             end
             M.SyncGroupItems()
             return true
@@ -1814,6 +1966,7 @@ function M.WrapStoreUI()
         local origOnMainDone          = target.OnMainDoneButtonClick
 
         if origIsStealEnabled then
+            target._czstlOrigIsStealEnabled = origIsStealEnabled
             target.IsStealEnabled = function(self, ...)
                 if not M.IsEnabled() or M._IsContainerOpen() then
                     return origIsStealEnabled(self, ...)
@@ -1832,7 +1985,7 @@ function M.WrapStoreUI()
                 if not M.IsEnabled() or not base or M._IsContainerOpen() then return base end
                 local state = M.EvaluateOpenStore()
                 if not state then return base end
-                if state.info.isFence or state.rec.fine > 0 or state.rec.vig >= 100 then
+                if state.info.isFence or state.rec.fine > 0 or state.rec.vig >= 100 or not state.canCharacterSteal then
                     return false
                 end
                 if state.multiSelected or not state.calc then
@@ -2239,6 +2392,8 @@ function M._PopulateUiStrings()
         CZSTL_Tab = "Store & Fence",
         CZSTL_Enabled = "Merchant Vigilance & Fence Economy",
         CZSTL_Enabled_Desc = "Dynamic shop stealing & fence economy: store security tiers I-IV, item value & bulk difficulty (mitigated by Bags of Holding), 4 visible vigilance stages with persistent memory, stack-laundering protection, fence commission, and no-reload-safe consequences when caught.",
+        CZSTL_ShowExactNumbers = "Show Exact Steal Numbers",
+        CZSTL_ShowExactNumbers_Desc = "Transparency / testing mode: display exact steal percentages, merchant alert gain (+Alert), raw 0-100 vigilance scores, and dice rolls in the combat log. Leave off for immersive word-based risk tiers.",
     }
     for k, v in pairs(strings) do
         if _G.uiStrings[k] == nil or _G.uiStrings[k] == k then
@@ -2262,6 +2417,7 @@ end
 function M.RegisterOptions()
     if M._state.optionsRegistered then return end
     M.IsEnabled()
+    M.IsShowExactNumbers()
     pcall(function()
         if not (_G.EEex_Options_AddTab and _G.EEex_Options_Register and _G.EEex_Options_Option
             and _G.EEex_Options_DisplayEntry and _G.EEex_Options_ToggleType
@@ -2289,6 +2445,24 @@ function M.RegisterOptions()
             ["storage"]  = Storage.new(),
         }))
 
+        local ExactStorage = {}
+        ExactStorage.__index = ExactStorage
+        setmetatable(ExactStorage, _G.EEex_Options_Private_Storage)
+        function ExactStorage:read() return M.IsShowExactNumbers() and 1 or 0 end
+        function ExactStorage:write(_, v)
+            local want = (v == true or tonumber(v) == 1) and 1 or 0
+            if (M.IsShowExactNumbers() and 1 or 0) == want then return end
+            M.SetShowExactNumbers(want)
+        end
+        ExactStorage.new = function(o) o = o or {}; setmetatable(o, ExactStorage); return o end
+
+        _G.EEex_Options_Register("CZSTL_ShowExactNumbers", _G.EEex_Options_Option.new({
+            ["default"]  = 0,
+            ["type"]     = _G.EEex_Options_ToggleType.new(),
+            ["accessor"] = _G.EEex_Options_ClampedAccessor.new({ ["min"] = 0, ["max"] = 1 }),
+            ["storage"]  = ExactStorage.new(),
+        }))
+
         _G.EEex_Options_AddTab("CZSTL_Tab", function()
             return {
                 {
@@ -2298,14 +2472,22 @@ function M.RegisterOptions()
                         ["description"] = "CZSTL_Enabled_Desc",
                         ["widget"]      = _G.EEex_Options_ToggleWidget.new(),
                     }),
+                    _G.EEex_Options_DisplayEntry.new({
+                        ["optionID"]    = "CZSTL_ShowExactNumbers",
+                        ["label"]       = "CZSTL_ShowExactNumbers",
+                        ["description"] = "CZSTL_ShowExactNumbers_Desc",
+                        ["widget"]      = _G.EEex_Options_ToggleWidget.new(),
+                    }),
                 },
             }
         end)
 
         if type(_G.EEex_Options_Get) == "function" then
-            local opt = _G.EEex_Options_Get("CZSTL_Enabled")
-            if opt and opt._read and opt._set then
-                opt:_set(opt:_read(), true)
+            for _, id in ipairs({ "CZSTL_Enabled", "CZSTL_ShowExactNumbers" }) do
+                local opt = _G.EEex_Options_Get(id)
+                if opt and opt._read and opt._set then
+                    opt:_set(opt:_read(), true)
+                end
             end
         end
         if not M._state.translationHooked and type(_G.EEex_Menu_AddTranslationLoadedListener) == "function" then

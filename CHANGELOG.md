@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.2.0-alpha.36 - 2026-12-20
+
+Alpha.36 refines **701: Store & Fence (`cbm_store_vigilance_and_fence`, `CZSTL.lua`)** with an immersive default word-tier readout, an optional `Show Exact Steal Numbers` transparency toggle (`+Alert`), and automatic hiding when the selected character cannot pick pockets:
+
+- **Immersive 6-Tier Word Readout (Default Mode, Zero Raw Numbers):** Replaces raw percentages, `(+N Vig)`, and `(0/100)` counters in `CZSTL_StatusWell` and combat-log messages with six color-coded risk tiers (`Almost Certain`, `Likely`, `Even Odds`, `Risky`, `Long Shot`, `Near Impossible`) plus the merchant's vigilance stage (`Unnoticed`, `Watched`, `On Alert`, `Locked Down`).
+- **`Show Exact Steal Numbers` Toggle (`EEex Options -> Store & Fence`):** Adds a live `[Merchant Vigilance] ShowExactNumbers` toggle (`default = 0`) displaying `Steal: X% (+Y Alert)` (replacing the opaque `Vig` abbreviation), `(vig/100)`, and full combat-log roll breakdowns when enabled for testing or full transparency.
+- **Auto-Hide Without `Pick Pockets`:** Automatically hides the `Tier I`–`IV` security badge and steal-odds trough whenever the selected store character lacks active `Pick Pockets` capability (`pickPockets <= 0` or native `IsStealEnabled` disabled by class/armor), while keeping `UNDERWORLD FENCE`, `BANNED` fine payment, and active `+10% Buy Prices` (`Merchant Wary`) notices visible for all party shoppers. See the [Store Vigilance & Fence guide](docs/store-vigilance.md).
+
 ## v0.2.0-alpha.35 - 2026-12-20
 
 Alpha.35 adds optional Challenge Mode **710: Once-per-spell learning XP (`cbm_once_per_spell_learn_xp`)**:

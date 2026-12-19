@@ -442,6 +442,7 @@ def test_eeex_options_tab_strings_and_no_active_store_crash_guard(rt_name):
     lua, C, *_ = _make_lua(rt_name)
     lua.execute("""
         _opts = {}
+        _tabs = {}
         _transListeners = {}
         _iniSets = 0
         _updateCalls = 0
@@ -449,7 +450,7 @@ def test_eeex_options_tab_strings_and_no_active_store_crash_guard(rt_name):
         function Infinity_IsMenuOnStack(name) return _menus[name] == true end
         function Infinity_SetINIValue() _iniSets = _iniSets + 1 end
         function EEex_Menu_AddTranslationLoadedListener(fn) table.insert(_transListeners, fn) end
-        function EEex_Options_AddTab() end
+        function EEex_Options_AddTab(id, fn) _tabs[id] = fn() end
         function EEex_Options_Register(id, o) _opts[id] = o; return o end
         function EEex_Options_Get(id) return _opts[id] end
         EEex_Options_Private_Storage = {}
@@ -470,6 +471,11 @@ def test_eeex_options_tab_strings_and_no_active_store_crash_guard(rt_name):
     """)
     C.RegisterOptions()
     assert lua.globals().uiStrings["CZSTL_Tab"] == "Store & Fence"
+    assert lua.globals().uiStrings["CZSTL_ShowExactNumbers"] == "Show Exact Steal Numbers"
+    assert "Transparency / testing mode" in lua.globals().uiStrings["CZSTL_ShowExactNumbers_Desc"]
+    assert int(lua.globals()._opts["CZSTL_ShowExactNumbers"]["default"]) == 0
+    assert lua.globals()._tabs["CZSTL_Tab"][1][1]["optionID"] == "CZSTL_Enabled"
+    assert lua.globals()._tabs["CZSTL_Tab"][1][2]["optionID"] == "CZSTL_ShowExactNumbers"
 
     # Simulate switching away from CZSTL_Tab on title screen without store open (must not call UpdateBuySellPanel or IsContainer)
     lua.execute("""
@@ -479,22 +485,32 @@ def test_eeex_options_tab_strings_and_no_active_store_crash_guard(rt_name):
         assert(_iniSets == 0)
         opt.storage:write(opt, 0) -- changed while storeScreen inactive: 0 UpdateBuySellPanel calls!
         assert(_iniSets == 1 and _updateCalls == 0)
+        local exOpt = _opts["CZSTL_ShowExactNumbers"]
+        exOpt.storage:write(exOpt, 0) -- unchanged: 0 INI writes
+        assert(_iniSets == 1)
+        exOpt.storage:write(exOpt, 1) -- changed while storeScreen inactive: 0 UpdateBuySellPanel calls!
+        assert(_iniSets == 2 and _updateCalls == 0)
         assert(CZSTL._IsContainerOpen() == false)
         assert(CZSTL._GetLiveStoreInfo() == nil)
     """)
 
     # Simulate L_en_US.LUA wipe + getUiString self-key fallback
-    lua.execute('uiStrings = { CZSTL_Tab = "CZSTL_Tab", CZSTL_Enabled = "CZSTL_Enabled" }')
+    lua.execute('uiStrings = { CZSTL_Tab = "CZSTL_Tab", CZSTL_Enabled = "CZSTL_Enabled", CZSTL_ShowExactNumbers = "CZSTL_ShowExactNumbers" }')
     lua.execute('for _, fn in ipairs(_transListeners) do fn() end')
     assert lua.globals().uiStrings["CZSTL_Tab"] == "Store & Fence"
     assert lua.globals().uiStrings["CZSTL_Enabled"] == "Merchant Vigilance & Fence Economy"
+    assert lua.globals().uiStrings["CZSTL_ShowExactNumbers"] == "Show Exact Steal Numbers"
+    assert "Transparency / testing mode" in lua.globals().uiStrings["CZSTL_ShowExactNumbers_Desc"]
 
-    # When STORE_BUYSELL IS open, SetEnabled refreshes the store panel
+    # When STORE_BUYSELL IS open, toggling either option refreshes the store panel
     lua.execute("""
         _menus.STORE_BUYSELL = true
         local opt = _opts["CZSTL_Enabled"]
         opt.storage:write(opt, 1)
         assert(_updateCalls == 1)
+        local exOpt = _opts["CZSTL_ShowExactNumbers"]
+        exOpt.storage:write(exOpt, 0)
+        assert(_updateCalls == 2)
     """)
 
 
@@ -626,4 +642,240 @@ def test_wide_guierr6_caught_dialog_minor_and_major_prose_and_panel_order(rt_nam
     assert not C._state.pendingCloseStore
     C.OnTick()
     assert events == ["Done"]
+
+
+@pytest.mark.parametrize("rt_name", RUNTIMES)
+def test_immersive_word_tiers_vs_exact_numbers_mode_and_combat_log(rt_name):
+    lua, C, _, ini_db, messages, _, _ = _make_lua(rt_name)
+    assert C.IsShowExactNumbers() is False
+
+    # Verify all 6 word-tier boundaries
+    expected_tiers = [
+        (99, 6, "Almost Certain"),
+        (90, 6, "Almost Certain"),
+        (89, 5, "Likely"),
+        (75, 5, "Likely"),
+        (74, 4, "Even Odds"),
+        (64, 4, "Even Odds"),
+        (55, 4, "Even Odds"),
+        (54, 3, "Risky"),
+        (35, 3, "Risky"),
+        (34, 2, "Long Shot"),
+        (15, 2, "Long Shot"),
+        (14, 1, "Near Impossible"),
+        (1, 1, "Near Impossible"),
+    ]
+    for pct, exp_num, exp_label in expected_tiers:
+        tier_num, tier_label, tier_color = C.GetStealOddsTier(pct)
+        assert (int(tier_num), str(tier_label)) == (exp_num, exp_label)
+        assert str(tier_color).startswith("^0xFF")
+
+    C._mockReputation = 14
+    C._mockStoreInfo = lua.eval("{ storeKey = 'SHOP01', displayName = 'Merchant', cStore = { m_nBuyMarkUp = 150 }, storeFlags = 8, buyMarkup = 150, isFence = false, nativeCanSteal = true }")
+    C._mockItemMeta = lua.eval("{ SW1H99 = { price = 2000, weight = 1, itemType = 20, maxStack = 1 } }")
+    C._mockThiefSprite = lua.eval("{ pickPockets = 115 }")
+    C._state.menuLoaded = True
+
+    lua.execute("""
+        store = {
+            storeItems = {
+                { item = { res = "SW1H99", stackSize = 0 }, label = "Fine Blade (1)", highlight = 0, amountSelected = 1 },
+            },
+            groupItems = {},
+        }
+        storeScreen = {
+            IsContainer = function() return false end,
+            IsCloseBagButtonClickable = function() return false end,
+            IsStealEnabled = function() return true end,
+            IsStealItemButtonClickable = function() return true end,
+            OnStealItemButtonClick = function()
+                store.storeItems[1].highlight = 0
+            end,
+            SelectStoreItem = function(self, idx, hi)
+                store.storeItems[idx + 1].highlight = hi and 1 or 0
+            end,
+            UpdateBuySellPanel = function() end,
+        }
+    """)
+    C.WrapStoreUI()
+
+    # Default Immersive Mode (ShowExactNumbers = 0)
+    idle_hud = C.GetHudStatusText()
+    assert "Unnoticed" in idle_hud and "Select 1 Item to Steal" in idle_hud
+    for forbidden in ("(0/100)", "%", "Vig", "Alert", "/100"):
+        assert forbidden not in idle_hud
+
+    lua.globals().store.storeItems[1].highlight = 1
+    item_hud = C.GetHudStatusText()
+    assert "Steal:" in item_hud and "Even Odds" in item_hud and "Unnoticed" in item_hud
+    for forbidden in ("%", "Vig", "Alert", "/100"):
+        assert forbidden not in item_hud
+
+    # Success combat log in immersive mode
+    messages.clear()
+    C._rngOverride = lambda: 1
+    lua.globals().storeScreen.OnStealItemButtonClick(lua.globals().storeScreen)
+    assert len(messages) == 1
+    assert "[Steal] Quietly lifted Fine Blade" in messages[0]
+    for forbidden in ("%", "rolled", "/100", "Vig", "Alert"):
+        assert forbidden not in messages[0]
+
+    # Minor failure combat log in immersive mode (keeps "+10% prices" penalty notice, no steal roll % or /100)
+    messages.clear()
+    lua.globals().store.storeItems[1].highlight = 1
+    C.SaveStoreRecord("SHOP01", lua.eval("{ vig = 0, permFloor = 0, stolenGP = 0, coolStep = 0, distrust = 0, fine = 0 }"))
+    C._rngOverride = lambda: 100
+    lua.globals().storeScreen.OnStealItemButtonClick(lua.globals().storeScreen)
+    assert len(messages) == 1 and "[Steal Failed] Caught by Merchant" in messages[0]
+    assert "+10% prices" in messages[0]
+    stripped_minor = messages[0].replace("+10% prices", "")
+    for forbidden in ("%", "rolled", "/100", "Vig"):
+        assert forbidden not in stripped_minor
+
+    # Major failure combat log & Locked Down HUD in immersive mode
+    messages.clear()
+    lua.globals().store.storeItems[1].highlight = 1
+    C.SaveStoreRecord("SHOP01", lua.eval("{ vig = 70, permFloor = 0, stolenGP = 0, coolStep = 0, distrust = 1, fine = 0 }"))
+    lua.globals().storeScreen.OnStealItemButtonClick(lua.globals().storeScreen)
+    assert len(messages) == 1 and "Locked Down" in messages[0]
+    for forbidden in ("%", "rolled", "/100", "Vig"):
+        assert forbidden not in messages[0]
+    locked_hud = C.GetHudStatusText()
+    assert "Locked Down" in locked_hud and "Stealing Unavailable" in locked_hud
+    assert "(100/100)" not in locked_hud
+
+    # Switch to Exact Numbers Mode (ShowExactNumbers = 1)
+    C.SetShowExactNumbers(1)
+    assert C.IsShowExactNumbers() is True
+    assert ini_db[("Merchant Vigilance", "ShowExactNumbers")] == 1
+
+    assert "Locked Down (100/100)" in C.GetHudStatusText()
+
+    C.SaveStoreRecord("SHOP01", lua.eval("{ vig = 0, permFloor = 0, stolenGP = 0, coolStep = 0, distrust = 0, fine = 0 }"))
+    lua.globals().store.storeItems[1].highlight = 1
+    exact_hud = C.GetHudStatusText()
+    assert re.search(r"Steal: \^0x[0-9A-F]{8}66%\^- \(\+\d+ Alert\)", exact_hud)
+    assert "(0/100)" in exact_hud
+    assert "Vig" not in exact_hud
+
+    # Success combat log in exact mode
+    messages.clear()
+    C._rngOverride = lambda: 1
+    lua.globals().storeScreen.OnStealItemButtonClick(lua.globals().storeScreen)
+    assert len(messages) == 1
+    assert "rolled 1 <= 66%" in messages[0]
+    assert "Alert" in messages[0] and "/100" in messages[0] and "Vig" not in messages[0]
+
+    # Minor failure combat log in exact mode
+    messages.clear()
+    lua.globals().store.storeItems[1].highlight = 1
+    C.SaveStoreRecord("SHOP01", lua.eval("{ vig = 0, permFloor = 0, stolenGP = 0, coolStep = 0, distrust = 0, fine = 0 }"))
+    C._rngOverride = lambda: 100
+    lua.globals().storeScreen.OnStealItemButtonClick(lua.globals().storeScreen)
+    assert len(messages) == 1
+    assert "rolled 100 > 66%" in messages[0]
+    assert "/100" in messages[0] and "Vig" not in messages[0]
+
+    # Major failure combat log in exact mode
+    messages.clear()
+    lua.globals().store.storeItems[1].highlight = 1
+    C.SaveStoreRecord("SHOP01", lua.eval("{ vig = 70, permFloor = 0, stolenGP = 0, coolStep = 0, distrust = 1, fine = 0 }"))
+    lua.globals().storeScreen.OnStealItemButtonClick(lua.globals().storeScreen)
+    assert len(messages) == 1
+    assert "rolled 100 >" in messages[0]
+    assert "(100/100)" in messages[0] and "Vig" not in messages[0]
+
+
+@pytest.mark.parametrize("rt_name", RUNTIMES)
+def test_hide_steal_hud_when_selected_character_cannot_pick_pockets(rt_name):
+    lua, C, *_ = _make_lua(rt_name)
+    C._mockReputation = 14
+    C._mockItemMeta = lua.eval("{ SW1H05 = { price = 500, weight = 3, itemType = 20, maxStack = 1 } }")
+    C._mockStoreInfo = lua.eval("{ storeKey = 'SHOP01', displayName = 'Merchant', cStore = { m_nBuyMarkUp = 150 }, storeFlags = 8, buyMarkup = 150, isFence = false, nativeCanSteal = true }")
+
+    lua.execute("""
+        _nativeStealEnabled = false
+        store = {
+            storeItems = {
+                { item = { res = "SW1H05", stackSize = 0 }, label = "Long Sword +1", highlight = 1, amountSelected = 1 },
+            },
+            groupItems = {},
+        }
+        storeScreen = {
+            IsContainer = function() return false end,
+            IsCloseBagButtonClickable = function() return false end,
+            IsStealEnabled = function() return _nativeStealEnabled end,
+            IsStealItemButtonClickable = function() return true end,
+            OnStealItemButtonClick = function() end,
+            UpdateBuySellPanel = function() end,
+        }
+    """)
+    C.WrapStoreUI()
+
+    # 1. Fighter/Paladin: pickPockets = 0, IsStealEnabled = false -> HUD hidden even with item highlighted
+    C._mockThiefSprite = lua.eval("{ pickPockets = 0 }")
+    lua.globals()._nativeStealEnabled = False
+    assert C.CanSelectedCharacterSteal() is False
+    assert C.IsHudVisible() is False
+    assert C.GetHudTierText() == ""
+    assert C.GetHudStatusText() == ""
+
+    # 1b. pickPockets = 0 even if native IsStealEnabled returns true -> still hidden
+    lua.globals()._nativeStealEnabled = True
+    assert C.CanSelectedCharacterSteal() is False
+    assert C.IsHudVisible() is False
+    assert C.GetHudTierText() == ""
+    assert C.GetHudStatusText() == ""
+
+    # 2. Armored Thief: pickPockets = 85, but native IsStealEnabled returns false / 0 -> hidden
+    C._mockThiefSprite = lua.eval("{ pickPockets = 85 }")
+    lua.globals()._nativeStealEnabled = False
+    assert C.CanSelectedCharacterSteal() is False
+    assert C.IsHudVisible() is False
+    assert C.GetHudTierText() == ""
+    assert C.GetHudStatusText() == ""
+    lua.globals()._nativeStealEnabled = 0
+    assert C.CanSelectedCharacterSteal() is False
+    assert C.IsHudVisible() is False
+
+    # 3. Active Thief: pickPockets = 85 and native IsStealEnabled returns true -> Tier + Steal odds visible
+    lua.globals()._nativeStealEnabled = True
+    assert C.CanSelectedCharacterSteal() is True
+    assert C.IsHudVisible() is True
+    assert "Tier II (Merchant)" in C.GetHudTierText()
+    assert "Steal:" in C.GetHudStatusText()
+
+    # 4. Non-thief exceptions remain visible
+    C._mockThiefSprite = lua.eval("{ pickPockets = 0 }")
+    lua.globals()._nativeStealEnabled = False
+
+    # 4a. Underworld Fence
+    C._mockIsIWDEE = False
+    C._mockStoreInfo = lua.eval("{ storeKey = 'JAYES', displayName = 'Jayes', storeFlags = 0x100F, isFence = true, nativeCanSteal = true }")
+    assert C.IsHudVisible() is True
+    assert "UNDERWORLD FENCE" in C.GetHudTierText()
+    assert "-20% on Stolen Goods" in C.GetHudStatusText()
+
+    # 4b. Banned store with unpaid fine
+    C._mockStoreInfo = lua.eval("{ storeKey = 'SHOP02', displayName = 'Smith', storeFlags = 8, isFence = false, nativeCanSteal = true }")
+    C.SaveStoreRecord("SHOP02", lua.eval("{ vig = 100, permFloor = 100, stolenGP = 12000, coolStep = 0, distrust = 1, fine = 250 }"))
+    assert C.IsHudVisible() is True
+    assert "BANNED" in C.GetHudTierText()
+    assert "Pay 250 Gold Fine" in C.GetHudStatusText()
+    assert C.IsFineButtonVisible() is True
+
+    # 4c. Distrustful store (active +10% markup, no unpaid fine) -> no Tier badge, shows markup notice
+    C.SaveStoreRecord("SHOP01", lua.eval("{ vig = 35, permFloor = 0, stolenGP = 0, coolStep = 0, distrust = 1, fine = 0 }"))
+    C._mockStoreInfo = lua.eval("{ storeKey = 'SHOP01', displayName = 'Merchant', storeFlags = 8, isFence = false, nativeCanSteal = true }")
+    assert C.IsHudVisible() is True
+    assert C.GetHudTierText() == ""
+    assert "Merchant Wary" in C.GetHudStatusText()
+    assert "+10% Buy Prices" in C.GetHudStatusText()
+    assert "/100" not in C.GetHudStatusText()
+
+    C.SetShowExactNumbers(1)
+    assert "(35/100)" in C.GetHudStatusText()
+    assert "+10% Buy Prices" in C.GetHudStatusText()
+    assert C.GetHudTierText() == ""
+
 
