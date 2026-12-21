@@ -630,3 +630,22 @@ def test_missing_eeex_logs_inactive_and_enables_on_reinstall(tmp_path):
     after_uninstall = _game_files(game.root)
     assert "OVERRIDE/M_CZSXP.LUA" not in after_uninstall
     assert after_uninstall["OVERRIDE/M___EEEX.LUA"] == b"-- EEex installed later\n"
+
+
+def test_spell_learn_xp_cbrchm_toggle_preserves_ledger():
+    r = Runtime(runtime="luajit21").run()
+    r.assert_active()
+    t = r.lua.globals().CZSpellLearnXP._test
+    r.lua.execute("""
+        _sxpRuleOn = true
+        CBRCHM = { IsRuleActive = function(k) return k == 'OncePerSpellLearnXP' and _sxpRuleOn end }
+    """)
+    sprite = r.lua.eval(b"{ m_id = 10, m_scriptName = 'MAGE1' }")
+    assert t.gate(sprite, 1000, 1, b"SPWI101") == 1
+    r.lua.execute(b"_sxpRuleOn = false")
+    assert t.isEnabled() is False
+    assert t.gate(sprite, 1000, 0, b"SPWI101") == 1
+    assert t.gate(sprite, 2000, 1, b"SPWI202") == 1
+    r.lua.execute(b"_sxpRuleOn = true")
+    assert t.isEnabled() is True
+    assert t.gate(sprite, 2000, 0, b"SPWI202") == 0

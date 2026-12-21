@@ -267,6 +267,15 @@ end
 -- ============================================================================
 
 function M.IsEnabled()
+    local chm = _G.CBRCHM
+    if type(chm) == "table" and type(chm.IsRuleActive) == "function" then
+        local ok, active = pcall(chm.IsRuleActive, "StoreVigilance")
+        if ok then
+            local flag = (active == true) and 1 or 0
+            M._state.enabled = flag
+            return flag == 1
+        end
+    end
     if M._state.enabled == nil then
         local raw = 1
         if type(_G.Infinity_GetINIValue) == "function" then
@@ -299,7 +308,7 @@ function M._IsStoreScreenActive()
     return type(_G.storeScreen) == "table"
 end
 
-function M.SetEnabled(val)
+function M.SetEnabled(val, fromChallengeSync)
     local clean = (val == true or tonumber(val) == 1) and 1 or 0
     M._state.enabled = clean
     if type(_G.Infinity_SetINIValue) == "function" then
@@ -307,6 +316,21 @@ function M.SetEnabled(val)
     end
     if clean == 0 then
         M._RestoreMarkupIfApplied()
+    end
+    if not fromChallengeSync then
+        local chm = _G.CBRCHM
+        if type(chm) == "table" and type(chm.SetOption) == "function" then
+            pcall(chm.SetOption, "StoreVigilance", clean)
+            if type(_G.EEex_Options_Get) == "function" then
+                pcall(function()
+                    local opt = _G.EEex_Options_Get("CBRCHM_StoreVigilance")
+                    if opt then
+                        if opt._set then opt:_set(clean, true) end
+                        if opt._setWorkingValue then opt:_setWorkingValue(clean) end
+                    end
+                end)
+            end
+        end
     end
     if M._IsStoreScreenActive() and type(_G.storeScreen.UpdateBuySellPanel) == "function" then
         pcall(function() _G.storeScreen:UpdateBuySellPanel() end)
@@ -2463,6 +2487,18 @@ function M.RegisterOptions()
             ["storage"]  = ExactStorage.new(),
         }))
 
+        local enabledWidgetOpts = nil
+        if type(_G.CBRCHM) == "table" and type(_G.CBRCHM.MakePurityToggleWarning) == "function" then
+            enabledWidgetOpts = {
+                ["toggleWarning"] = _G.CBRCHM.MakePurityToggleWarning("StoreVigilance", function()
+                    local opt = type(_G.EEex_Options_Get) == "function" and _G.EEex_Options_Get("CZSTL_Enabled") or nil
+                    if opt and opt._getWorkingValue then
+                        return opt:_getWorkingValue()
+                    end
+                    return M.IsEnabled() and 1 or 0
+                end),
+            }
+        end
         _G.EEex_Options_AddTab("CZSTL_Tab", function()
             return {
                 {
@@ -2470,7 +2506,7 @@ function M.RegisterOptions()
                         ["optionID"]    = "CZSTL_Enabled",
                         ["label"]       = "CZSTL_Enabled",
                         ["description"] = "CZSTL_Enabled_Desc",
-                        ["widget"]      = _G.EEex_Options_ToggleWidget.new(),
+                        ["widget"]      = _G.EEex_Options_ToggleWidget.new(enabledWidgetOpts),
                     }),
                     _G.EEex_Options_DisplayEntry.new({
                         ["optionID"]    = "CZSTL_ShowExactNumbers",

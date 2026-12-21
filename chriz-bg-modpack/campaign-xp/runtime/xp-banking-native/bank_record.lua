@@ -79,6 +79,9 @@ function M.Decorate(text)
         if not sprite then return text end
         local view=M.runtime.RecordView(sprite,M.reset.NativeCap(sprite))
         if not view then return text end
+        if type(_G.CBMBank_IsCapActive)=="function" and not _G.CBMBank_IsCapActive() then
+            return text:sub(1,at).."\n\nChapter XP Cap: Paused (Challenge Mode toggle off)."..text:sub(at+1)
+        end
         return text:sub(1,at).."\n\nBanked XP: "..number(view.bank).."\n"..
             explanation(view)..text:sub(at+1)
     end)

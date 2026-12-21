@@ -799,3 +799,18 @@ def test_closed_quickloot_ontick_performs_zero_idle_los_scans(runtime):
         end
     """)
     assert h.eval("Meter.triggerEvalCalls == callsBefore") is True
+
+
+@pytest.mark.parametrize("runtime", RUNTIMES)
+def test_cbrchm_rule_active_overrides_local_config(runtime):
+    h = CombatQuickLootHarness(runtime).load_mod()
+    h.exec("""
+        local ruleOn = false
+        CBRCHM = {
+            IsActive = function() return true end,
+            IsRuleActive = function(k) return k == 'NoCombatQuickLoot' and ruleOn end,
+        }
+        assert(CZCombatQuickLoot.IsEnabled() == false)
+        ruleOn = true
+        assert(CZCombatQuickLoot.IsEnabled() == true)
+    """)

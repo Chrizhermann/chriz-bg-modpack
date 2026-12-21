@@ -57,6 +57,9 @@ end
 M.Validate=valid
 function M.Ceiling(s,native)
     valid(s); assert(integer(native,U32),"Invalid native XP ceiling")
+    if type(_G.CBMBank_IsCapActive)=="function" and not _G.CBMBank_IsCapActive() then
+        return native
+    end
     local own
     if s.policy=="chapter_caps" then own=chapterCaps[s.phase]
     elseif s.phase=="BG1" then own=161000

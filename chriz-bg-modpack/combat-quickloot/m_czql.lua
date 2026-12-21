@@ -113,10 +113,16 @@ local function loadConfig()
 end
 
 function CZCombatQuickLoot.IsEnabled()
+    local chm = _G.CBRCHM
+    if type(chm) == 'table' and type(chm.IsRuleActive) == 'function' then
+        local ok, active = pcall(chm.IsRuleActive, 'NoCombatQuickLoot')
+        if ok then
+            return isTruthy(active)
+        end
+    end
     if loadConfig() ~= 1 then
         return false
     end
-    local chm = _G.CBRCHM
     if type(chm) == 'table' and type(chm.IsActive) == 'function' then
         local ok, active = pcall(chm.IsActive)
         if ok and not isTruthy(active) then

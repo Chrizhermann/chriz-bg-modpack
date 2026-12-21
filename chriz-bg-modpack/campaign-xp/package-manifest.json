@@ -217,11 +217,11 @@
     },
     "runtime/xp-banking-native/bank_record.lua": {
       "source": "research/xp-banking-native/bank_record.lua",
-      "sha256": "1fd3cae3f2f86f11e67856cb2fc1f3ea592f896a48172c0dd1fdfb6d1fd5c08d"
+      "sha256": "694a850176cccd85d8a8980f9cfb4f64bd587c9dc743e0a32a74f82c971497eb"
     },
     "runtime/xp-banking-native/bank_runtime.lua": {
       "source": "research/xp-banking-native/bank_runtime.lua",
-      "sha256": "48d7fd6f803fedec67e3d5ead1d0379fcd74f13bb1b8776750f77ee75629d8fb"
+      "sha256": "9d73cc495bf6e833b847614282ca5ec68ba0ca1b0fed1a555db94817541a6322"
     },
     "runtime/xp-banking-native/callback_abi.lua": {
       "source": "research/xp-banking-native/callback_abi.lua",
@@ -229,7 +229,7 @@
     },
     "runtime/xp-banking-native/cap_hook.lua": {
       "source": "research/xp-banking-native/cap_hook.lua",
-      "sha256": "b550a723fe58c75f6938cc0a3aa1aeaecf40301f9a520ef854b7390ccff69568"
+      "sha256": "8933368da4f5f9af785660883a172a2fca6801a418be8e8cef251596ddc32002"
     },
     "runtime/xp-banking-native/dual_bootstrap.lua": {
       "source": "research/xp-banking-native/dual_bootstrap.lua",
@@ -357,7 +357,7 @@
     },
     "runtime/xp-banking/native_account.lua": {
       "source": "research/xp-banking/native_account.lua",
-      "sha256": "65f81b7c48bcef2664cf9024c064d9aca6ae85298231b84a1bd8ee5cca230f95"
+      "sha256": "4761dbe3d61c90e9df2aaf10dd29368e517b423854782040d2ad8f94c6b7f308"
     }
   }
 }
