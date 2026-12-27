@@ -1134,6 +1134,9 @@ function R.Register()
         local ok,why=pcall(R.OnLoaded,sprite)
         if not ok then R.Report(why) end
     end)
+    if _G.CBMBank_ChallengeCapActive==nil then
+        _G.CBMBank_ChallengeCapActive=R.IsCapActive()
+    end
     R.registered=true
 end
 return R

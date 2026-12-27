@@ -121,9 +121,9 @@ def test_cap_toggle_pauses_ceiling_cleanly(model):
     lua, m = model
     lua.globals().cap = m
     lua.execute("""
-      CBMBank_IsCapActive = function() return false end
+      CBMBank_ChallengeCapActive = false
       local s = { eligible = true, policy = "chapter_caps", phase = "CH2", classKind = "single", usableFloor = 0 }
       assert(cap.Select(s, 8000000, 950000) == 950000)
-      CBMBank_IsCapActive = function() return true end
+      CBMBank_ChallengeCapActive = true
       assert(cap.Select(s, 8000000, 950000) == 16000)
     """)

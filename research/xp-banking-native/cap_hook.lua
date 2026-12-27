@@ -20,7 +20,7 @@ function M.Select(snapshot,nativeCap,derivedXP)
     if not uint(nativeCap) or not uint(derivedXP) then return nil,"Invalid native XP/cap." end
     if type(snapshot)~="table" or type(snapshot.eligible)~="boolean" then return nil,"Missing verified eligibility." end
     if not snapshot.eligible then return derivedXP end
-    if type(_G.CBMBank_IsCapActive)=="function" and not _G.CBMBank_IsCapActive() then
+    if _G.CBMBank_ChallengeCapActive==false then
         return derivedXP
     end
     if snapshot.policy~="bg1_sod" and snapshot.policy~="bg1_sod_soa"

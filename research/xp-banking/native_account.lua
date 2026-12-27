@@ -57,7 +57,7 @@ end
 M.Validate=valid
 function M.Ceiling(s,native)
     valid(s); assert(integer(native,U32),"Invalid native XP ceiling")
-    if type(_G.CBMBank_IsCapActive)=="function" and not _G.CBMBank_IsCapActive() then
+    if _G.CBMBank_ChallengeCapActive==false then
         return native
     end
     local own
