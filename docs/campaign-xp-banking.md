@@ -54,26 +54,19 @@ automatically. Multiclasses share one character cap.
 
 ## Seeing your bank
 
-With 650 installed, open the character record screen and select the **Class**
-tab. On the default interface, **Banked XP: N** appears below that character's
-class and XP details, before the kit description. Normal XP stays separate.
-The bank is shown even when it is zero. A short explanation gives the current
-usable XP limit and when a later campaign makes the bank usable; other installed
-XP limits and any XP kept when adopting an existing character still apply.
+With 650 installed, open the character record screen:
 
-Changing the selected character updates the display. Multiclass characters see
-one shared bank, and dual-class characters see the sum of their old- and
-new-class banks. Viewing the record does not release XP, change levels, or
-produce award messages. An account still being initialized or reconciled is
-left to the existing banking system before its bank can be displayed.
+- **Default UI & EET SoD GUI:**
+  - **Information tab (default tab):** Shows a compact line — **`Banked XP: N (<Phase> Cap: M)`** (or **`No campaign cap`** / paused Challenge Mode notice) — directly below the character's class/XP block and above `Proficiencies`.
+  - **Class tab:** Shows **`Banked XP: N`** with the full cap and release explanation below the character's class/XP details and before the kit description.
+- **Alternative UI skins:**
+  - **LeUI (BG1 / BG2 / SoD):** Shows the compact `Banked XP` line directly below the class/XP block in the record overview list (`recordInfos`).
+  - **Infinity UI++:** Shows the compact line at the top of the **Information** tab (Tab 1) and the full `Banked XP` block after class details on the **Class** tab (Tab 3).
+  - **Dragonspear UI++:** Shows the compact line at the top of **Overview** and the full `Banked XP` block on the **Class** tab.
 
-The default BG1, BG2 and SoD record layouts have been checked from their source,
-with automated checks of the display logic. The display has not been tested in
-game. Infinity UI++, Dragonspear UI++, LeUI's BG1/BG2/SoD styles and EET's
-SoD-style UI are **not verified** for this feature. If the expected class XP
-panel cannot be identified, the interface stays unchanged and one diagnostic is
-written to the log. Cap/release notices and `CBMBank_Status()` in the cheat
-console remain available.
+Normal XP stays separate, and the bank is shown even when it is zero so the active cap is always visible. Changing the selected character updates the display. Multiclass characters see one shared bank, and dual-class characters see the sum of their old- and new-class banks. Viewing the record does not release XP, change levels, or produce award messages. An account still being initialized or reconciled is left to the existing banking system before its bank can be displayed.
+
+The Default UI **Information** and **Class** tabs (including real startup ordering without UI reload, tab isolation, and the live Challenge Mode pause toggle) have been live-verified with screenshots in a quiet EET `2.7.3.0` + EEex `v1.3.1` lab. Multi-class/dual-class separator variants and the **LeUI**, **Infinity UI++**, and **Dragonspear UI++** adapters are covered by automated Lua 5.1/LuaJIT tests against their source layouts (in-game visual acceptance on those alternative skins is still pending player feedback). If an interface layout cannot be identified, it stays unchanged and one diagnostic is written to the log. Cap/release notices and `CBMBank_Status()` in the cheat console remain available.
 
 ## Dual-classing with banked XP
 
