@@ -20,6 +20,9 @@ function M.Select(snapshot,nativeCap,derivedXP)
     if not uint(nativeCap) or not uint(derivedXP) then return nil,"Invalid native XP/cap." end
     if type(snapshot)~="table" or type(snapshot.eligible)~="boolean" then return nil,"Missing verified eligibility." end
     if not snapshot.eligible then return derivedXP end
+    if _G.CBMBank_ChallengeCapActive==false then
+        return derivedXP
+    end
     if snapshot.policy~="bg1_sod" and snapshot.policy~="bg1_sod_soa"
         and snapshot.policy~="chapter_caps" then return nil,"Unknown saved cap policy." end
     local validPhase=(snapshot.policy=="chapter_caps" and chapterCaps[snapshot.phase]~=nil)

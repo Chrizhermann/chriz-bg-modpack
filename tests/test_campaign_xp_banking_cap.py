@@ -115,3 +115,15 @@ def test_callback_owns_only_derived_xp_and_reports_provider_failure(model):
           report=cap.report,callbacks=callbacks})
       assert(not installed and tostring(err):find('EEex required') and cap.installed==nil)
     ''')
+
+
+def test_cap_toggle_pauses_ceiling_cleanly(model):
+    lua, m = model
+    lua.globals().cap = m
+    lua.execute("""
+      CBMBank_ChallengeCapActive = false
+      local s = { eligible = true, policy = "chapter_caps", phase = "CH2", classKind = "single", usableFloor = 0 }
+      assert(cap.Select(s, 8000000, 950000) == 950000)
+      CBMBank_ChallengeCapActive = true
+      assert(cap.Select(s, 8000000, 950000) == 16000)
+    """)

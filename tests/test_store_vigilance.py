@@ -879,3 +879,26 @@ def test_hide_steal_hud_when_selected_character_cannot_pick_pockets(rt_name):
     assert C.GetHudTierText() == ""
 
 
+def test_store_vigilance_syncs_bidirectionally_with_cbrchm():
+    lua, C, *_ = _make_lua("luajit21")
+    recorded = []
+    rule_state = {"StoreVigilance": 1}
+    g = lua.globals()
+    g["_py_rec"] = lambda k, v: (recorded.append((k, v)), rule_state.__setitem__(k, v))
+    g["_py_get"] = lambda k: rule_state.get(k, 0) == 1
+    lua.execute("""
+        CBRCHM = {
+            IsRuleActive = function(k) return _py_get(k) end,
+            SetOption = function(k, v) _py_rec(k, v) end,
+        }
+    """)
+    assert C.IsEnabled() is True
+    C.SetEnabled(0, True)
+    assert recorded == []
+    C.SetEnabled(0)
+    assert recorded == [("StoreVigilance", 0)]
+    assert C.IsEnabled() is False
+    rule_state["StoreVigilance"] = 1
+    assert C.IsEnabled() is True
+
+

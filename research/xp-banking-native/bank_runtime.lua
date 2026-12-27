@@ -1088,6 +1088,40 @@ function R.OldProgression(sprite)
     if not ok then return nil,tostring(result) end
     return result
 end
+function R.IsCapActive()
+    local chm=_G.CBRCHM
+    if type(chm)=="table" and type(chm.IsRuleActive)=="function" then
+        local ok,active=pcall(chm.IsRuleActive,"ChapterXpCaps")
+        if ok then return active==true end
+    end
+    if type(_G.Infinity_GetINIValue)=="function" then
+        local ok,raw=pcall(_G.Infinity_GetINIValue,"Challenge Mode","ChapterXpCaps",1)
+        if ok and raw~=nil and raw~="" then
+            local n=tonumber(raw)
+            if n~=nil then return n~=0 end
+            if raw==false then return false end
+        end
+    end
+    return true
+end
+function R.OnCapToggleChanged(active)
+    _G.CBMBank_ChallengeCapActive=(active==true)
+    if type(_G.EEex_Sprite_GetInPortrait)~="function" then return end
+    for i=0,5 do
+        local okP,sprite=pcall(_G.EEex_Sprite_GetInPortrait,i)
+        if okP and sprite~=nil then
+            if type(_G.CBMBank_BeforeNativeClamp)=="function" and type(_G.CBMBank_Reset)=="table"
+                and type(_G.CBMBank_Reset.NativeCap)=="function" then
+                local okCap,nativeCap=pcall(_G.CBMBank_Reset.NativeCap,sprite)
+                if okCap and nativeCap then
+                    pcall(_G.CBMBank_BeforeNativeClamp,sprite,nativeCap)
+                end
+            end
+        end
+    end
+end
+_G.CBMBank_IsCapActive=R.IsCapActive
+_G.CBMBank_OnCapToggleChanged=R.OnCapToggleChanged
 function R.ResetResourceCache() xpLevels,stockXPLevels=nil,nil end
 function R.Register()
     assert(R.account and not R.registered,"Runtime must be configured exactly once")
@@ -1100,6 +1134,9 @@ function R.Register()
         local ok,why=pcall(R.OnLoaded,sprite)
         if not ok then R.Report(why) end
     end)
+    if _G.CBMBank_ChallengeCapActive==nil then
+        _G.CBMBank_ChallengeCapActive=R.IsCapActive()
+    end
     R.registered=true
 end
 return R

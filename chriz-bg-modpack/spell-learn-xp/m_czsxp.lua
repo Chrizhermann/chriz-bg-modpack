@@ -151,11 +151,25 @@ function CZSpellLearnXP.ReloadConfig()
     return loadConfig()
 end
 
+function CZSpellLearnXP.SetEnabled(enabled)
+    local clean = (enabled == true or tonumber(enabled) == 1) and 1 or 0
+    state.configEnabled = clean
+    if type(_G.Infinity_SetINIValue) == 'function' then
+        pcall(_G.Infinity_SetINIValue, 'Challenge Mode', 'OncePerSpellLearnXP', clean)
+    end
+end
+
 function CZSpellLearnXP.IsEnabled()
+    local chm = _G.CBRCHM
+    if type(chm) == 'table' and type(chm.IsRuleActive) == 'function' then
+        local ok, active = pcall(chm.IsRuleActive, 'OncePerSpellLearnXP')
+        if ok then
+            return isTruthy(active)
+        end
+    end
     if loadConfig() ~= 1 then
         return false
     end
-    local chm = _G.CBRCHM
     if type(chm) == 'table' and type(chm.IsActive) == 'function' then
         local ok, active = pcall(chm.IsActive)
         if ok and not isTruthy(active) then
@@ -436,6 +450,7 @@ state._test = {
     onRemoved = onRemoved,
     gate = gateLearnXP,
     reloadConfig = CZSpellLearnXP.ReloadConfig,
+    setEnabled = CZSpellLearnXP.SetEnabled,
     isEnabled = CZSpellLearnXP.IsEnabled,
     notifySkipped = notifySkipped,
 }
