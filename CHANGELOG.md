@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.2.0-alpha.37 - 2026-12-28
+
+Alpha.37 wires live Challenge Mode (`CBRCHM`) synchronization across the four Modpack Challenge Mode companion modules so all 15 rules can be toggled live from *Options -> EEex Options -> Challenge Mode* (with purity confirmation when disabling a Core Purity rule on a pure save):
+
+- **696 — Combat Quick Loot (`m_czql.lua`):** Adds live `CZCombatQuickLoot.IsEnabled()` / `SetEnabled()` synchronized with `CBRCHM.IsRuleActive("NoCombatQuickLoot")`.
+- **710 — Once-per-spell learning XP (`m_czsxp.lua`):** Adds live `CZSpellLearnXP.IsEnabled()` / `SetEnabled()` synchronized with `CBRCHM.IsRuleActive("OncePerSpellLearnXP")`.
+- **701 — Store Vigilance & Fence (`czstl.lua`):** Synchronizes `CZSTL` with `CBRCHM.IsRuleActive("StoreVigilance")`, updating the `Store & Fence` EEex option cleanly and wiring purity confirmation when disabling on a pure save.
+- **650 / 652 — Campaign XP Banking & Chapter Caps (`bank_runtime.lua`, `cap_hook.lua`, `native_account.lua`, `bank_record.lua`):** Adds safe boolean-gated live cap pausing (`_G.CBMBank_ChallengeCapActive` + `CBMBank_OnCapToggleChanged`) keeping all native XP callbacks strictly callback-lifetime-safe (`151/151` static lifetime assertions passing) and displaying a paused notice on the Character Record when turned off.
+
 ## v0.2.0-alpha.36 - 2026-12-20
 
 Alpha.36 refines **701: Store & Fence (`cbm_store_vigilance_and_fence`, `CZSTL.lua`)** with an immersive default word-tier readout, an optional `Show Exact Steal Numbers` transparency toggle (`+Alert`), and automatic hiding when the selected character cannot pick pockets:
