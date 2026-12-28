@@ -689,7 +689,7 @@ class EETWorldProgressionTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory(prefix="cbm-ewp-eeex-") as raw:
             game = stage_eet_game(Path(raw), WEIDU)
-            (game / "override" / "M___EEex.lua").write_text("-- eeex marker\n", encoding="ascii")
+            (game / "override" / "m___eeex.lua").write_text("-- eeex marker\n", encoding="ascii")
             before = game_files(game)
             res = run_680(WEIDU, game)
             self.assertEqual(0, res.returncode, res.stdout + res.stderr)
@@ -1353,7 +1353,7 @@ class EETWorldProgressionTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory(prefix="cbm-ewp-remix-") as raw:
             game = stage_eet_game(Path(raw), WEIDU)
-            (game / "override" / "M___EEex.lua").write_text("-- eeex marker\n", encoding="ascii")
+            (game / "override" / "m___eeex.lua").write_text("-- eeex marker\n", encoding="ascii")
             (game / "weidu.log").write_text(
                 "~CHRIZ-SOD-REMIX/SETUP-CHRIZ-SOD-REMIX.TP2~ #0 #210 // Hide BD7000\n",
                 encoding="utf-8",
@@ -1404,7 +1404,7 @@ class EETWorldProgressionTests(unittest.TestCase):
         ]
         with tempfile.TemporaryDirectory(prefix="cbm-ewp-restore-") as raw:
             game = stage_eet_game(Path(raw), WEIDU, links=severed_links)
-            (game / "override" / "M___EEex.lua").write_text("-- eeex marker\n", encoding="ascii")
+            (game / "override" / "m___eeex.lua").write_text("-- eeex marker\n", encoding="ascii")
             before_edges = parse_wmp((game / "override" / "worldmap.wmp").read_bytes())[1]
             self.assertNotIn("BG4800", [e[0] for e in before_edges[("AR0020", 0)]])
             self.assertNotIn("AR0020", [e[0] for e in before_edges[("BG4800", 0)]])
@@ -1423,7 +1423,7 @@ class EETWorldProgressionTests(unittest.TestCase):
         assert WEIDU is not None
         with tempfile.TemporaryDirectory(prefix="cbm-ewp-bd4k-") as raw:
             game = stage_eet_game(Path(raw), WEIDU)
-            (game / "override" / "M___EEex.lua").write_text("-- eeex marker\n", encoding="ascii")
+            (game / "override" / "m___eeex.lua").write_text("-- eeex marker\n", encoding="ascii")
             compile_bafs(WEIDU, game, {
                 "BD4000": """IF
   Global("K#CleanAreaBG2","BD4000",0)
