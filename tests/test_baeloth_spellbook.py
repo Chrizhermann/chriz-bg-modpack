@@ -523,7 +523,7 @@ def test_recruitment_level7_choice_budget_remains_open_without_script_writers(tm
 def test_eeex_keeps_cre_vanilla_and_emits_live_runtime(tmp_path):
     lupa = pytest.importorskip("lupa")
     game, spells = make_game(tmp_path)
-    (game.override / "M___EEex.lua").write_text("-- eeex marker\n", encoding="ascii")
+    (game.override / "m___eeex.lua").write_text("-- eeex marker\n", encoding="ascii")
     game.before = game_files(game)
     result, transcript = run(game)
     assert result.returncode == 0, transcript
@@ -3386,7 +3386,7 @@ def test_eeex_keeps_cre_vanilla_and_emits_live_runtime(tmp_path):
 def test_eeex_escapes_special_template_resrefs_and_reads_levels_4_to_9(tmp_path):
     lupa = pytest.importorskip("lupa")
     game, spells = make_game(tmp_path)
-    (game.override / "M___EEex.lua").write_text("-- eeex marker\n", encoding="ascii")
+    (game.override / "m___eeex.lua").write_text("-- eeex marker\n", encoding="ascii")
     cre_path = game.override / "baeloth.cre"
     cre = bytearray(cre_path.read_bytes())
     koff, kcnt = struct.unpack_from("<II", cre, 0x2A0)
@@ -3421,7 +3421,7 @@ def test_eeex_escapes_special_template_resrefs_and_reads_levels_4_to_9(tmp_path)
 def _install_eeex_baeloth_lua(tmp_path):
     lupa = pytest.importorskip("lupa")
     game, spells = make_game(tmp_path)
-    (game.override / "M___EEex.lua").write_text("-- eeex marker\n", encoding="ascii")
+    (game.override / "m___eeex.lua").write_text("-- eeex marker\n", encoding="ascii")
     result, transcript = run(game)
     assert result.returncode == 0, transcript
     assert "SUCCESSFULLY INSTALLED" in transcript
