@@ -256,20 +256,57 @@ BEGIN
         READ_LONG 0x08 cbme_mcnt
         READ_LONG 0x0c cbme_moff
         // Precompute active sever pairs as KEY ~SRC>DST~.
+        // Under EEex, keep worldmap edges intact so BackTravelClosed can toggle live.
         CLEAR_ARRAY cbme_active_severs
-        PHP_EACH sever_src AS cbme_sid => cbme_ssrc BEGIN
-          SPRINT cbme_sdst $sever_dst(~%cbme_sid%~)
-          SPRINT cbme_srule $sever_rule(~%cbme_sid%~)
-          PATCH_IF VARIABLE_IS_SET $rules(~%cbme_srule%~) AND $rules(~%cbme_srule%~) != 0 BEGIN
-            SET $cbme_active_severs(~%cbme_ssrc%>%cbme_sdst%~) = 1
+        PATCH_IF cbme_eeex_live = 0 BEGIN
+          PHP_EACH sever_src AS cbme_sid => cbme_ssrc BEGIN
+            SPRINT cbme_sdst $sever_dst(~%cbme_sid%~)
+            SPRINT cbme_srule $sever_rule(~%cbme_sid%~)
+            PATCH_IF VARIABLE_IS_SET $rules(~%cbme_srule%~) AND $rules(~%cbme_srule%~) != 0 BEGIN
+              SET $cbme_active_severs(~%cbme_ssrc%>%cbme_sdst%~) = 1
+            END
           END
         END
+
+        // Canonical EET cross-campaign edges so EEex (and rule=0) installs can
+        // recreate links that a previous static install severed.
+        CLEAR_ARRAY cbme_restore_list
+        CLEAR_ARRAY cbme_restore_src
+        CLEAR_ARRAY cbme_restore_dst
+        CLEAR_ARRAY cbme_restore_entry
+        CLEAR_ARRAY cbme_restore_time
+        CLEAR_ARRAY cbme_restore_def
+        SET $cbme_restore_list(~AR0020_BG4800~) = 1
+        SPRINT $cbme_restore_src(~AR0020_BG4800~) ~AR0020~
+        SPRINT $cbme_restore_dst(~AR0020_BG4800~) ~BG4800~
+        SPRINT $cbme_restore_entry(~AR0020_BG4800~) ~CDEastExit~
+        SET $cbme_restore_time(~AR0020_BG4800~) = 8
+        SET $cbme_restore_def(~AR0020_BG4800~) = 1
+        SET $cbme_restore_list(~BG4800_AR0020~) = 1
+        SPRINT $cbme_restore_src(~BG4800_AR0020~) ~BG4800~
+        SPRINT $cbme_restore_dst(~BG4800_AR0020~) ~AR0020~
+        SPRINT $cbme_restore_entry(~BG4800_AR0020~) ~ExitNE~
+        SET $cbme_restore_time(~BG4800_AR0020~) = 8
+        SET $cbme_restore_def(~BG4800_AR0020~) = 1
+        SET $cbme_restore_list(~BD1000_BG0900~) = 1
+        SPRINT $cbme_restore_src(~BD1000_BG0900~) ~BD1000~
+        SPRINT $cbme_restore_dst(~BD1000_BG0900~) ~BG0900~
+        SPRINT $cbme_restore_entry(~BD1000_BG0900~) ~Exit1400~
+        SET $cbme_restore_time(~BD1000_BG0900~) = 4
+        SET $cbme_restore_def(~BD1000_BG0900~) = 1
+        SET $cbme_restore_list(~BG0900_BD1000~) = 1
+        SPRINT $cbme_restore_src(~BG0900_BD1000~) ~BG0900~
+        SPRINT $cbme_restore_dst(~BG0900_BD1000~) ~BD1000~
+        SPRINT $cbme_restore_entry(~BG0900_BD1000~) ~ExitSW~
+        SET $cbme_restore_time(~BG0900_BD1000~) = 4
+        SET $cbme_restore_def(~BG0900_BD1000~) = 1
 
         CLEAR_ARRAY cbme_map_words
         CLEAR_ARRAY cbme_area_words
         CLEAR_ARRAY cbme_out_links
         CLEAR_ARRAY cbme_map_na
         CLEAR_ARRAY cbme_map_lc
+        CLEAR_ARRAY cbme_area_dst_seen
 
         SET cbme_adj_cnt = 0
         SET cbme_total_out_links = 0
@@ -306,6 +343,18 @@ BEGIN
           FOR (cbme_a = 0; cbme_a < cbme_na; ++cbme_a) BEGIN
             SPRINT cbme_src $cbme_m_names(~%cbme_a%~)
             SET cbme_ar = cbme_ao + cbme_a * 0xf0
+            // Pre-scan all 4 directions so restored LINK_SEVER edges are never duplicated.
+            FOR (cbme_sj = 0; cbme_sj < 4; ++cbme_sj) BEGIN
+              READ_LONG (cbme_ar + 0x50 + cbme_sj * 8) cbme_sli
+              READ_LONG (cbme_ar + 0x54 + cbme_sj * 8) cbme_snl
+              FOR (cbme_sk = 0; cbme_sk < cbme_snl; ++cbme_sk) BEGIN
+                READ_LONG (cbme_lo + (cbme_sli + cbme_sk) * 0xd8) cbme_stidx
+                SPRINT cbme_sdst_pre $cbme_m_names(~%cbme_stidx%~)
+                PATCH_IF NOT VARIABLE_IS_SET $cbme_active_severs(~%cbme_src%>%cbme_sdst_pre%~) BEGIN
+                  SET $cbme_area_dst_seen(~%cbme_m%~ ~%cbme_a%~ ~%cbme_sdst_pre%~) = 1
+                END
+              END
+            END
             FOR (cbme_j = 0; cbme_j < 4; ++cbme_j) BEGIN
               READ_LONG (cbme_ar + 0x50 + cbme_j * 8) cbme_li
               READ_LONG (cbme_ar + 0x54 + cbme_j * 8) cbme_nl
@@ -368,6 +417,39 @@ BEGIN
                   SET cbme_m_out_lc += 1
                   SET cbme_new_nl += 1
                   SET $cbme_dir_seen(~%cbme_m%~ ~%cbme_a%~ ~%cbme_j%~ ~%cbme_adst%~) = 1
+                END
+              END
+              // Recreate any missing non-severed canonical cross-campaign edge on dir 0 (North).
+              PATCH_IF cbme_j = 0 BEGIN
+                PHP_EACH cbme_restore_list AS cbme_rid => cbme_unused BEGIN
+                  SPRINT cbme_rsrc $cbme_restore_src(~%cbme_rid%~)
+                  SPRINT cbme_rdst $cbme_restore_dst(~%cbme_rid%~)
+                  PATCH_IF ~%cbme_rsrc%~ STRING_EQUAL ~%cbme_src%~
+                       AND VARIABLE_IS_SET $cbme_m_idx(~%cbme_m%~ ~%cbme_rdst%~)
+                       AND NOT VARIABLE_IS_SET $cbme_active_severs(~%cbme_src%>%cbme_rdst%~)
+                       AND NOT VARIABLE_IS_SET $cbme_area_dst_seen(~%cbme_m%~ ~%cbme_a%~ ~%cbme_rdst%~)
+                       AND NOT VARIABLE_IS_SET $cbme_dir_seen(~%cbme_m%~ ~%cbme_a%~ ~0~ ~%cbme_rdst%~) BEGIN
+                    SET cbme_rtidx = $cbme_m_idx(~%cbme_m%~ ~%cbme_rdst%~)
+                    SPRINT cbme_rentry $cbme_restore_entry(~%cbme_rid%~)
+                    SET cbme_rtime = $cbme_restore_time(~%cbme_rid%~)
+                    SET cbme_rdef = $cbme_restore_def(~%cbme_rid%~)
+                    SET cbme_out_g = cbme_m_link_base + cbme_m_out_lc
+                    LPF cbm_ewp_encode_link
+                      INT_VAR target_idx = cbme_rtidx trv_time = cbme_rtime def_entry = cbme_rdef
+                      STR_VAR entry_name = EVAL ~%cbme_rentry%~
+                      RET_ARRAY cbme_new_link_words = out_words
+                    END
+                    FOR (cbme_w = 0; cbme_w < 54; ++cbme_w) BEGIN
+                      SET $cbme_out_links(~%cbme_out_g%~ ~%cbme_w%~) = $cbme_new_link_words(~%cbme_w%~)
+                    END
+                    SET cbme_m_out_lc += 1
+                    SET cbme_new_nl += 1
+                    SET $cbme_dir_seen(~%cbme_m%~ ~%cbme_a%~ ~0~ ~%cbme_rdst%~) = 1
+                    SET $cbme_area_dst_seen(~%cbme_m%~ ~%cbme_a%~ ~%cbme_rdst%~) = 1
+                    SPRINT $adj_src(~%cbme_adj_cnt%~) ~%cbme_src%~
+                    SPRINT $adj_dst(~%cbme_adj_cnt%~) ~%cbme_rdst%~
+                    SET cbme_adj_cnt += 1
+                  END
                 END
               END
               SET cbme_li_word = (0x50 + cbme_j * 8) / 4
@@ -672,8 +754,8 @@ END
   LAF cbm_ewp_build_flag_actions
     INT_VAR
       do_restore_sod = 1
-      do_clear_bg1 = cbme_r_sod_bg1
-      do_clear_city = (cbme_r_sod_bg1 = 0 ? 1 : 0)
+      do_clear_bg1 = (cbme_eeex_live = 0 ? cbme_r_sod_bg1 : 0)
+      do_clear_city = (cbme_eeex_live = 0 AND cbme_r_sod_bg1 = 0 ? 1 : 0)
       do_clear_soa = cbme_r_icons
       do_clear_tob = cbme_r_icons
       do_clear_shared = cbme_r_icons
@@ -723,47 +805,55 @@ END
   //    Hide BG1/SoD (when blocked), hide ToB (when icon cleanup on), restore Athkatla, set WK policy.
   LAF cbm_ewp_build_flag_actions
     INT_VAR
-      do_clear_bg1 = cbme_r_soa_bg1
-      do_clear_sod = cbme_r_soa_bg1
+      do_clear_bg1 = (cbme_eeex_live = 0 ? cbme_r_soa_bg1 : 0)
+      do_clear_sod = (cbme_eeex_live = 0 ? cbme_r_soa_bg1 : 0)
       do_clear_tob = cbme_r_icons
       do_restore_soa = 1
       do_restore_shared = cbme_r_wk_soa
       do_clear_shared = (cbme_r_wk_soa = 0 ? 1 : 0)
     RET cbme_soa_acts = actions
   END
+  OUTER_SPRINT cbme_soa_baf ~~
   ACTION_IF NOT (~%cbme_soa_acts%~ STRING_EQUAL ~~) BEGIN
-    OUTER_SPRINT cbme_soa_baf ~IF
+    OUTER_SPRINT cbme_soa_baf ~%cbme_soa_baf%IF
   Global("CBM_EWP_SOA","AR0602",0)
 THEN
   RESPONSE #100
     SetGlobal("CBM_EWP_SOA","AR0602",1)
+    SetGlobal("CBM_EWP_SOA","GLOBAL",1)
 %cbme_soa_acts%    Continue()
 END
 ~
-    LAF cbm_ewp_prepend_baf STR_VAR script = ~AR0602~ baf_text = EVAL ~%cbme_soa_baf%~ strip_markers = ~CBM_EWP_SOA~ END
+  END
+  ACTION_IF NOT (~%cbme_soa_baf%~ STRING_EQUAL ~~) BEGIN
+    LAF cbm_ewp_prepend_baf STR_VAR script = ~AR0602~ baf_text = EVAL ~%cbme_soa_baf%~ strip_markers = ~CBM_EWP_SOA CBM_EWP_SOA_BACK~ END
   END
 
   // 4. AR4000.BCS (ToB Start & Continuous SoA -> ToB):
   //    Hide BG1/SoD, hide SoA (so AR3000 cannot bridge back to Amn/BG1), keep AR3000 active.
   LAF cbm_ewp_build_flag_actions
     INT_VAR
-      do_clear_bg1 = cbme_r_soa_bg1
-      do_clear_sod = cbme_r_soa_bg1
-      do_clear_soa = cbme_r_tob_soa
+      do_clear_bg1 = (cbme_eeex_live = 0 ? cbme_r_soa_bg1 : 0)
+      do_clear_sod = (cbme_eeex_live = 0 ? cbme_r_soa_bg1 : 0)
+      do_clear_soa = (cbme_eeex_live = 0 ? cbme_r_tob_soa : 0)
       do_restore_tob = 1
       do_restore_shared = 1
     RET cbme_tob_acts = actions
   END
+  OUTER_SPRINT cbme_tob_baf ~~
   ACTION_IF NOT (~%cbme_tob_acts%~ STRING_EQUAL ~~) BEGIN
-    OUTER_SPRINT cbme_tob_baf ~IF
+    OUTER_SPRINT cbme_tob_baf ~%cbme_tob_baf%IF
   Global("CBM_EWP_TOB","AR4000",0)
 THEN
   RESPONSE #100
     SetGlobal("CBM_EWP_TOB","AR4000",1)
+    SetGlobal("CBM_EWP_TOB","GLOBAL",1)
 %cbme_tob_acts%    Continue()
 END
 ~
-    LAF cbm_ewp_prepend_baf STR_VAR script = ~AR4000~ baf_text = EVAL ~%cbme_tob_baf%~ strip_markers = ~CBM_EWP_TOB~ END
+  END
+  ACTION_IF NOT (~%cbme_tob_baf%~ STRING_EQUAL ~~) BEGIN
+    LAF cbm_ewp_prepend_baf STR_VAR script = ~AR4000~ baf_text = EVAL ~%cbme_tob_baf%~ strip_markers = ~CBM_EWP_TOB CBM_EWP_TOB_BACK~ END
   END
 END
 
@@ -792,7 +882,17 @@ DEFINE_ACTION_FUNCTION cbm_ewp_patch_sod_progression BEGIN
             SET cbme_l = cbme_e + 3 - cbme_p
             READ_ASCII cbme_p cbme_b (cbme_l)
             INNER_PATCH_SAVE cbme_b2 ~%cbme_b%~ BEGIN
-              PATCH_IF INDEX_BUFFER (CASE_INSENSITIVE ~GlobalGT("Chapter","GLOBAL",13)~) >= 0 BEGIN
+              SET cbme_resp = INDEX_BUFFER (CASE_INSENSITIVE ~^[ %TAB%]*RESPONSE[ %TAB%]~)
+              SET cbme_has_chap_trig = 0
+              PATCH_IF cbme_resp > 0 BEGIN
+                READ_ASCII 0 cbme_trig (cbme_resp)
+                INNER_PATCH ~%cbme_trig%~ BEGIN
+                  PATCH_IF INDEX_BUFFER (CASE_INSENSITIVE ~"Chapter","GLOBAL"~) >= 0 BEGIN
+                    SET cbme_has_chap_trig = 1
+                  END
+                END
+              END
+              PATCH_IF cbme_has_chap_trig = 1 BEGIN
                 REPLACE_TEXTUALLY ~^[ %TAB%]*RemoveAreaFlag(NOTRAVEL)[ %TAB%]*%MNL%?%LNL%~ ~~
               END
               PATCH_IF INDEX_BUFFER (CASE_INSENSITIVE ~AddAreaFlag(NOTRAVEL)~) >= 0 BEGIN
@@ -811,6 +911,30 @@ DEFINE_ACTION_FUNCTION cbm_ewp_patch_sod_progression BEGIN
           COMPILE_BAF_TO_BCS
         END ELSE BEGIN PATCH_PRINT ~EET world progression: %SOURCE_FILE% is too damaged to write.~ END
       BUT_ONLY
+      ACTION_IF cbme_eeex_live BEGIN
+        OUTER_SPRINT cbme_bd4000_open_baf ~IF
+  GlobalGT("Chapter","GLOBAL",13)
+  Global("CBR_CHM_BACKTRAVEL_OPEN","GLOBAL",1)
+  !Global("CBM_EWP_BD4000_STATE","GLOBAL",1)
+THEN
+  RESPONSE #100
+    SetGlobal("CBM_EWP_BD4000_STATE","GLOBAL",1)
+    RemoveAreaFlag(NOTRAVEL)
+    Continue()
+END
+IF
+  GlobalGT("Chapter","GLOBAL",13)
+  !Global("CBR_CHM_BACKTRAVEL_OPEN","GLOBAL",1)
+  Global("CBM_EWP_BD4000_STATE","GLOBAL",1)
+THEN
+  RESPONSE #100
+    SetGlobal("CBM_EWP_BD4000_STATE","GLOBAL",0)
+    AddAreaFlag(NOTRAVEL)
+    Continue()
+END
+~
+        LAF cbm_ewp_prepend_baf STR_VAR script = ~BD4000~ baf_text = EVAL ~%cbme_bd4000_open_baf%~ strip_markers = ~CBM_EWP_BD4000_OPEN CBM_EWP_BD4000_STATE~ END
+      END
     END ELSE BEGIN PRINT ~EET world progression: BD4000.BCS is absent; skipping.~ END
   END
 
@@ -853,8 +977,8 @@ DEFINE_ACTION_FUNCTION cbm_ewp_patch_sod_progression BEGIN
   LAF cbm_ewp_build_flag_actions
     INT_VAR
       do_restore_sod = 1
-      do_clear_bg1 = cbme_r_sod_bg1
-      do_clear_city = (cbme_r_sod_bg1 = 0 ? 1 : 0)
+      do_clear_bg1 = (cbme_eeex_live = 0 ? cbme_r_sod_bg1 : 0)
+      do_clear_city = (cbme_eeex_live = 0 AND cbme_r_sod_bg1 = 0 ? 1 : 0)
       do_clear_soa = cbme_r_icons
       do_clear_tob = cbme_r_icons
       do_clear_shared = cbme_r_icons
@@ -989,7 +1113,7 @@ END
   ACTION_IF NOT (~%cbme_bd1000_baf%~ STRING_EQUAL ~~) BEGIN
     LAF cbm_ewp_prepend_baf
       STR_VAR script = ~BD1000~ baf_text = EVAL ~%cbme_bd1000_baf%~
-              strip_markers = ~CBM_EWP_SOD CBM_EWP_SOD_NEW CBM_OldCamp CBM_ChestLock9 CBM_ChestLock10 CBM_CleanPit~
+              strip_markers = ~CBM_EWP_SOD CBM_EWP_SOD_BACK CBM_EWP_SOD_NEW CBM_OldCamp CBM_ChestLock9 CBM_ChestLock10 CBM_CleanPit~
     END
   END
 
@@ -1152,7 +1276,558 @@ END
 // Public component entrypoint
 // --------------------------------------------------------------------------
 
+DEFINE_ACTION_FUNCTION cbm_ewp_install_live_lua BEGIN
+  LAF cbm_ewp_rule STR_VAR name = ~BLOCK_SOD_TO_BG1~ RET cbme_r_sod_bg1 = value END
+  LAF cbm_ewp_rule STR_VAR name = ~BLOCK_SOA_TO_BG1_SOD~ RET cbme_r_soa_bg1 = value END
+  LAF cbm_ewp_rule STR_VAR name = ~BLOCK_TOB_TO_SOA~ RET cbme_r_tob_soa = value END
+  OUTER_SET cbme_bd7000_hidden = (MOD_IS_INSTALLED ~chriz-sod-remix/setup-chriz-sod-remix.tp2~ 210)
+    OR (MOD_IS_INSTALLED ~setup-chriz-sod-remix.tp2~ 210)
+  OUTER_TEXT_SPRINT cbme_bd7000_hidden_lua ~false~
+  ACTION_IF cbme_bd7000_hidden BEGIN
+    OUTER_TEXT_SPRINT cbme_bd7000_hidden_lua ~true~
+  END
+  OUTER_SPRINT cbme_lua_rows ~~
+  ACTION_PHP_EACH area_era AS cbme_ares => cbme_era BEGIN
+    OUTER_SET cbme_st = $area_static(~%cbme_ares%~)
+    OUTER_SET cbme_is_city = 0
+    ACTION_FOR_EACH cbme_ca IN BG0100 BG0200 BG0300 BG0400 BG0600 BG0700 BG0800 BG1100 BG1200 BG1300 BEGIN
+      ACTION_IF ~%cbme_ares%~ STRING_EQUAL ~%cbme_ca%~ BEGIN OUTER_SET cbme_is_city = 1 END
+    END
+    OUTER_SPRINT cbme_lua_rows ~%cbme_lua_rows%  { area = "%cbme_ares%", era = "%cbme_era%", static = %cbme_st%, city = %cbme_is_city% },%LNL%~
+  END
+  <<<<<<<< .../cbm-ewp-live.lua
+-- Component 680: live Challenge Mode back-travel toggle (EEex).
+CBMEWP = CBMEWP or {}
+CBMEWP.RULES = {
+    sod_to_bg1 = %cbme_r_sod_bg1%,
+    soa_to_bg1_sod = %cbme_r_soa_bg1%,
+    tob_to_soa = %cbme_r_tob_soa%,
+}
+CBMEWP.BD7000_HIDDEN = %cbme_bd7000_hidden_lua%
+CBMEWP.AREAS = {
+%cbme_lua_rows%}
+CBMEWP.AREA_ERA = {}
+for _, row in ipairs(CBMEWP.AREAS) do
+    if row.area and row.era then
+        CBMEWP.AREA_ERA[row.area:upper()] = row.era
+    end
+end
+CBMEWP._lastKey = nil
+CBMEWP._flagsGen = CBMEWP._flagsGen or 0
+CBMEWP._savedFlags = CBMEWP._savedFlags or {}
+CBMEWP._marshalCandidates = CBMEWP._marshalCandidates or {}
+CBMEWP._marshalRegistered = CBMEWP._marshalRegistered or false
+
+local function _bor4(a, b)
+    a = (tonumber(a) or 0) % 16
+    b = (tonumber(b) or 0) % 16
+    local out = 0
+    local bitVal = 1
+    for _ = 1, 4 do
+        local ba = a % 2
+        local bb = b % 2
+        if ba == 1 or bb == 1 then out = out + bitVal end
+        a = (a - ba) / 2
+        b = (b - bb) / 2
+        bitVal = bitVal * 2
+    end
+    return out
+end
+
+local function _getGlobal(name)
+    if type(_G.EEex_GameState_GetGlobalInt) == "function" then
+        local ok, v = pcall(_G.EEex_GameState_GetGlobalInt, name)
+        if ok then return tonumber(v) or 0 end
+    end
+    return 0
+end
+
+local function _spriteId(sprite)
+    if not sprite then return nil end
+    local ok, id = pcall(function() return sprite.m_id end)
+    if ok and type(id) == "number" and id > 0 and id < math.huge and math.floor(id) == id then
+        return id
+    end
+    return nil
+end
+
+local function _getPlayer1()
+    local okChar, p1 = pcall(function()
+        local objGame = EngineGlobals and EngineGlobals.g_pBaldurChitin and EngineGlobals.g_pBaldurChitin.m_pObjectGame
+        if objGame and objGame.m_characters and type(_G.EEex_GameObject_Get) == "function" then
+            local id = objGame.m_characters:get(0)
+            if type(id) == "number" and id > 0 and id < math.huge and math.floor(id) == id then
+                local cand = _G.EEex_GameObject_Get(id)
+                if cand and _spriteId(cand) == id then
+                    return cand
+                end
+            end
+        end
+        return nil
+    end)
+    if okChar and p1 then return p1 end
+    return nil
+end
+
+local function _currentEra(sprite)
+    -- Current area resref takes precedence so stale GLOBAL markers from a prior
+    -- campaign cannot misclassify an existing SoA/ToB save. Check exact table
+    -- membership FIRST so BG1 mod areas like AR10PB/AR40PB are never misclassified
+    -- by AR[0-6] prefixes.
+    local area = ""
+    local okA, r = pcall(function()
+        return sprite and sprite.m_pArea and sprite.m_pArea.m_resref and sprite.m_pArea.m_resref:get()
+    end)
+    if okA and type(r) == "string" then area = r:upper() end
+    local exact = (area ~= "") and CBMEWP.AREA_ERA[area] or nil
+    if exact == "BG1" or exact == "SOD" or exact == "SOA" or exact == "TOB" then
+        return exact
+    end
+    if exact ~= "SHARED_SOA_TOB" then
+        if area:match("^AR[456]") then return "TOB" end
+        if area:match("^AR[012]") then return "SOA" end
+        if area:match("^BD") then return "SOD" end
+        if area:match("^BG") then return "BG1" end
+    end
+    local chapter = _getGlobal("CHAPTER")
+    if _getGlobal("CBM_EWP_TOB") > 0 or _getGlobal("INTOB") > 0 or chapter >= 20 then
+        return "TOB"
+    end
+    if _getGlobal("CBM_EWP_SOA") > 0 or _getGlobal("NEWGAME_SOA") > 0 or _getGlobal("ENDOFBG1") >= 2 or chapter >= 14 then
+        return "SOA"
+    end
+    if _getGlobal("CBM_EWP_SOD") > 0 or _getGlobal("ENDOFBG1") == 1 or _getGlobal("BD_PLOT") > 0 or chapter >= 8 then
+        return "SOD"
+    end
+    return "BG1"
+end
+
+local function _isPriorEra(era, rowEra)
+    if era == "SOD" then return rowEra == "BG1" end
+    if era == "SOA" then return rowEra == "BG1" or rowEra == "SOD" end
+    if era == "TOB" then return rowEra == "BG1" or rowEra == "SOD" or rowEra == "SOA" end
+    return false
+end
+
+local function _shouldAffectPrior(era, row)
+    local r = CBMEWP.RULES or {}
+    if era == "SOD" then
+        if row.era ~= "BG1" then return false end
+        if (r.sod_to_bg1 or 0) ~= 0 then return true end
+        return row.city == 1
+    elseif era == "SOA" then
+        return (r.soa_to_bg1_sod or 0) ~= 0 and (row.era == "BG1" or row.era == "SOD")
+    elseif era == "TOB" then
+        if row.era == "BG1" or row.era == "SOD" then
+            return (r.soa_to_bg1_sod or 0) ~= 0
+        elseif row.era == "SOA" then
+            return (r.tob_to_soa or 0) ~= 0
+        end
+    end
+    return false
+end
+
+local function _readLiveWorldmapFlags()
+    if type(CBMEWP._getAreaFlagsOverride) == "function" then
+        local ok, res = pcall(CBMEWP._getAreaFlagsOverride)
+        if ok and type(res) == "table" then return res, true end
+        return {}, false
+    end
+    local flags = {}
+    if type(_G.EEex_UDToPtr) ~= "function" or type(_G.EEex_ReadPtr) ~= "function"
+        or type(_G.EEex_ReadU32) ~= "function" or type(_G.EEex_ReadU8) ~= "function" then
+        return flags, false
+    end
+    local okRead = false
+    pcall(function()
+        local game = EngineGlobals and EngineGlobals.g_pBaldurChitin and EngineGlobals.g_pBaldurChitin.m_pObjectGame
+        local wm = game and game.m_cWorldMap
+        if not wm then return end
+        local wmPtr = _G.EEex_UDToPtr(wm)
+        if not wmPtr or wmPtr == 0 then return end
+        local hdrPtr = _G.EEex_ReadPtr(wmPtr + 0x10)
+        local ppAreas = _G.EEex_ReadPtr(wmPtr + 0x18)
+        if not hdrPtr or hdrPtr == 0 or not ppAreas or ppAreas == 0 then return end
+        local numAreas = tonumber(_G.EEex_ReadU32(hdrPtr + 0x20))
+        if numAreas == nil or numAreas <= 0 or numAreas > 4096 then return end
+        local arrPtr = _G.EEex_ReadPtr(ppAreas)
+        if not arrPtr or arrPtr == 0 then return end
+        for i = 0, numAreas - 1 do
+            local entry = arrPtr + i * 0xf0
+            local chars = {}
+            for b = 0, 7 do
+                local ch = tonumber(_G.EEex_ReadU8(entry + b))
+                if ch == nil then return end
+                if ch == 0 then break end
+                chars[#chars + 1] = string.char(ch)
+            end
+            if #chars > 0 then
+                local resref = table.concat(chars):upper()
+                local f = tonumber(_G.EEex_ReadU32(entry + 0x30))
+                if f == nil or f < 0 or math.floor(f) ~= f then return end
+                flags[resref] = f % 16
+            end
+        end
+        okRead = true
+    end)
+    return flags, okRead
+end
+
+local function _exec(sprite, cmd)
+    if type(_G.EEex_Action_ExecuteResponseStringOnAIBaseInstantly) == "function" then
+        local ok, res = pcall(_G.EEex_Action_ExecuteResponseStringOnAIBaseInstantly, cmd, sprite)
+        return ok == true and res ~= false
+    end
+    return false
+end
+
+local function _activeRunId()
+    local chm = _G.CBRCHM
+    -- Read existing profile without calling GetRunProfile(), which would materialize
+    -- a default Gold profile before a pending Silver/Custom New Game selection applies.
+    local p = (type(chm) == "table" and type(chm._state) == "table") and chm._state.profile or nil
+    if type(p) == "table" and type(p.runId) == "string" and p.runId ~= "" then
+        return p.runId
+    end
+    return "default"
+end
+
+function CBMEWP.ResetCache()
+    CBMEWP._lastKey = nil
+end
+
+function CBMEWP.ResetSession()
+    CBMEWP._lastKey = nil
+    CBMEWP._flagsGen = (CBMEWP._flagsGen or 0) + 1
+    CBMEWP._savedFlags = {}
+    CBMEWP._marshalCandidates = {}
+    CBMEWP._lastAuthoritativeP1 = nil
+end
+
+local function _matchesSprite(a, b)
+    if not a or not b then return false end
+    if a == b then return true end
+    local idA = _spriteId(a)
+    local idB = _spriteId(b)
+    return type(idA) == "number" and idA > 0 and type(idB) == "number" and idB > 0 and idA == idB
+end
+
+local function _rememberAuthoritativeP1(p1)
+    local pid = _spriteId(p1)
+    if p1 and pid ~= nil then
+        CBMEWP._lastAuthoritativeP1 = { sprite = p1, id = pid }
+    end
+end
+
+local function _matchesRememberedP1(sprite)
+    local rec = CBMEWP._lastAuthoritativeP1
+    if not rec or not sprite then return false end
+    if rec.sprite and sprite == rec.sprite then return true end
+    local sid = _spriteId(sprite)
+    return type(rec.id) == "number" and rec.id > 0 and type(sid) == "number" and sid > 0 and rec.id == sid
+end
+
+local function _mergeFlags(dst, src)
+    dst = type(dst) == "table" and dst or {}
+    if type(src) == "table" then
+        for area, fl in pairs(src) do
+            local n = (tonumber(fl) or 0) % 16
+            if n > 0 then
+                dst[area] = _bor4(dst[area] or 0, n)
+            end
+        end
+    end
+    return dst
+end
+
+local function _candId(cand)
+    if type(cand) ~= "table" then return nil end
+    local sid = _spriteId(cand.sprite)
+    if sid ~= nil then
+        cand.id = sid
+        return sid
+    end
+    local cid = cand.id
+    if type(cid) == "number" and cid > 0 and cid < math.huge and math.floor(cid) == cid then
+        return cid
+    end
+    return nil
+end
+
+local function _matchesCand(cand, targetSprite, targetId)
+    if type(cand) ~= "table" or not targetSprite then return false end
+    if cand.sprite == targetSprite then return true end
+    local cid = _candId(cand)
+    local tid = (targetId ~= nil) and targetId or _spriteId(targetSprite)
+    return type(cid) == "number" and cid > 0 and type(tid) == "number" and tid > 0 and cid == tid
+end
+
+local function _resolveMarshalCandidates(knownP1)
+    local cands = CBMEWP._marshalCandidates
+    if type(cands) ~= "table" or #cands == 0 then return end
+    local p1 = knownP1 or _getPlayer1()
+    local p1Id = _spriteId(p1)
+    if not p1 or p1Id == nil then return end
+    _rememberAuthoritativeP1(p1)
+    local matched = false
+    local retained = {}
+    for _, cand in ipairs(cands) do
+        if _matchesCand(cand, p1, p1Id) then
+            CBMEWP._savedFlags = _mergeFlags(CBMEWP._savedFlags, cand.flags)
+            matched = true
+        elseif _candId(cand) == nil then
+            -- Retain ambiguous candidates whose identity is temporarily unavailable.
+            retained[#retained + 1] = cand
+        end
+    end
+    if matched then
+        CBMEWP._flagsGen = (CBMEWP._flagsGen or 0) + 1
+        CBMEWP._lastKey = nil
+    end
+    CBMEWP._marshalCandidates = retained
+end
+
+local function _registerMarshal()
+    if CBMEWP._marshalRegistered then return end
+    if type(_G.EEex_Sprite_AddMarshalHandlers) ~= "function" then return end
+    _G.EEex_Sprite_AddMarshalHandlers(
+        "CBM_EWP_Flags",
+        function(sprite)
+            if type(_G.EEex) == "table" and type(_G.EEex.IsMarshallingCopy) == "function"
+                and _G.EEex.IsMarshallingCopy() then
+                return {}
+            end
+            local p1 = _getPlayer1()
+            local p1Id = _spriteId(p1)
+            local exportFlags = CBMEWP._savedFlags or {}
+            if p1 and p1Id ~= nil then
+                _rememberAuthoritativeP1(p1)
+                if not _matchesSprite(sprite, p1) then
+                    return {}
+                end
+                _resolveMarshalCandidates(p1)
+                exportFlags = _mergeFlags({}, CBMEWP._savedFlags)
+                for _, cand in ipairs(CBMEWP._marshalCandidates or {}) do
+                    local cid = _candId(cand)
+                    if cid == nil or cid == p1Id or cand.sprite == sprite then
+                        exportFlags = _mergeFlags(exportFlags, cand.flags)
+                    end
+                end
+            else
+                if CBMEWP._lastAuthoritativeP1 ~= nil and not _matchesRememberedP1(sprite) then
+                    return {}
+                end
+                local matchedAny = false
+                local candFlags = {}
+                local spriteId = _spriteId(sprite)
+                for _, cand in ipairs(CBMEWP._marshalCandidates or {}) do
+                    if _matchesCand(cand, sprite, spriteId) then
+                        candFlags = _mergeFlags(candFlags, cand.flags)
+                        matchedAny = true
+                    end
+                end
+                if _matchesRememberedP1(sprite) then
+                    exportFlags = _mergeFlags(_mergeFlags({}, exportFlags), candFlags)
+                    if next(exportFlags) == nil then
+                        return {}
+                    end
+                elseif matchedAny and next(candFlags) ~= nil then
+                    exportFlags = candFlags
+                else
+                    return {}
+                end
+            end
+            local parts = {}
+            for area, fl in pairs(exportFlags) do
+                local n = (tonumber(fl) or 0) % 16
+                if n > 0 then
+                    parts[#parts + 1] = tostring(area):upper() .. "=" .. tostring(n)
+                end
+            end
+            table.sort(parts)
+            return { flags = table.concat(parts, ";") }
+        end,
+        function(sprite, data)
+            if type(data) ~= "table" or type(data.flags) ~= "string" then return end
+            local loaded = {}
+            for entry in data.flags:gmatch("[^;]+") do
+                local ar, fl = entry:match("^([^=]+)=(%d+)$")
+                local n = tonumber(fl)
+                if ar and n and n > 0 then
+                    loaded[ar:upper()] = n % 16
+                end
+            end
+            local p1 = _getPlayer1()
+            local p1Id = _spriteId(p1)
+            if p1 and p1Id ~= nil then
+                _rememberAuthoritativeP1(p1)
+                _resolveMarshalCandidates(p1)
+                if _matchesSprite(sprite, p1) then
+                    CBMEWP._savedFlags = _mergeFlags(CBMEWP._savedFlags, loaded)
+                    CBMEWP._flagsGen = (CBMEWP._flagsGen or 0) + 1
+                    CBMEWP._lastKey = nil
+                    return
+                end
+                local sId = _spriteId(sprite)
+                if sId ~= nil and sId ~= p1Id then
+                    -- Proven non-Player1 companion: ignore.
+                    return
+                end
+            end
+            -- During CGameSprite::Unmarshal (or while Player1/candidate m_id is temporarily unresolved),
+            -- retain candidates until authoritative Player1 identity resolves.
+            CBMEWP._marshalCandidates = CBMEWP._marshalCandidates or {}
+            CBMEWP._marshalCandidates[#CBMEWP._marshalCandidates + 1] = { sprite = sprite, id = _spriteId(sprite), flags = loaded }
+        end
+    )
+    CBMEWP._marshalRegistered = true
+end
+
+function CBMEWP.SyncBackTravel(isOpen)
+    local authP1 = _getPlayer1()
+    local authP1Id = _spriteId(authP1)
+    if authP1 and authP1Id ~= nil then
+        _rememberAuthoritativeP1(authP1)
+        _resolveMarshalCandidates(authP1)
+    end
+    if type(_G.EEex_Sprite_GetInPortrait) ~= "function" then return false end
+    local ok, p0 = pcall(_G.EEex_Sprite_GetInPortrait, 0)
+    if not ok or not p0 then return false end
+    local hasPendingMarshal = type(CBMEWP._marshalCandidates) == "table" and #CBMEWP._marshalCandidates > 0
+    local era = _currentEra(p0)
+    local openFlag = isOpen and 1 or 0
+    -- Defer destructive flag clearing until authoritative Player1 owns the save marshal payload.
+    if openFlag == 0 and (hasPendingMarshal or authP1 == nil or authP1Id == nil) then
+        return false
+    end
+    local key = _activeRunId() .. ":" .. era .. ":" .. tostring(openFlag) .. ":" .. tostring(CBMEWP._flagsGen or 0)
+    if not hasPendingMarshal and CBMEWP._lastKey == key then
+        local curFlags, okCurRead = _readLiveWorldmapFlags()
+        if okCurRead and curFlags then
+            local drift = false
+            for _, row in ipairs(CBMEWP.AREAS) do
+                local affect = _shouldAffectPrior(era, row)
+                local blockedNow = (openFlag == 0) and affect
+                if blockedNow then
+                    local rawCur = curFlags[row.area]
+                    local cur = tonumber(rawCur)
+                    if cur == nil or cur < 0 or math.floor(cur) ~= cur or (cur % 16) ~= 0 then
+                        drift = true
+                        break
+                    end
+                elseif not (row.area == "BD7000" and CBMEWP.BD7000_HIDDEN == true) then
+                    local saved = (CBMEWP._savedFlags and tonumber(CBMEWP._savedFlags[row.area])) or 0
+                    local shouldRestore = (openFlag == 1 and affect)
+                        or (not affect and _isPriorEra(era, row.era) and saved > 0)
+                    if shouldRestore then
+                        local want = _bor4(row.static or 0, saved)
+                        local rawCur = curFlags[row.area]
+                        local curNum = tonumber(rawCur)
+                        local cur = (curNum ~= nil) and (curNum % 16) or nil
+                        if want > 0 and (cur == nil or _bor4(cur, want) ~= cur) then
+                            drift = true
+                            break
+                        end
+                    end
+                end
+            end
+            if not drift then return true end
+            CBMEWP._lastKey = nil
+        else
+            CBMEWP._lastKey = nil
+            if openFlag == 0 then
+                return false
+            end
+        end
+    end
+
+    local liveFlags, okFlagsRead = nil, true
+    if openFlag == 0 then
+        liveFlags, okFlagsRead = _readLiveWorldmapFlags()
+        if not okFlagsRead then
+            return false
+        end
+    end
+    local allOk = true
+    CBMEWP._lastKey = nil
+    for _, row in ipairs(CBMEWP.AREAS) do
+        local affect = _shouldAffectPrior(era, row)
+        local blockedNow = (openFlag == 0) and affect
+        if blockedNow then
+            local rawCur = liveFlags and liveFlags[row.area] or nil
+            local curNum = tonumber(rawCur)
+            if curNum == nil or curNum < 0 or math.floor(curNum) ~= curNum then
+                allOk = false
+            else
+                local cur = curNum % 16
+                if cur > 0 then
+                    CBMEWP._savedFlags = CBMEWP._savedFlags or {}
+                    CBMEWP._savedFlags[row.area] = _bor4(CBMEWP._savedFlags[row.area] or 0, cur)
+                end
+                if not _exec(p0, string.format('RemoveWorldmapAreaFlag("%s",15)', row.area)) then
+                    allOk = false
+                end
+            end
+        elseif not (row.area == "BD7000" and CBMEWP.BD7000_HIDDEN == true) then
+            local saved = (CBMEWP._savedFlags and tonumber(CBMEWP._savedFlags[row.area])) or 0
+            local shouldRestore = (openFlag == 1 and affect)
+                or (not affect and _isPriorEra(era, row.era) and saved > 0)
+            if shouldRestore then
+                local restore = _bor4(row.static or 0, saved)
+                if restore > 0 then
+                    if not _exec(p0, string.format('AddWorldmapAreaFlag("%s",%d)', row.area, restore)) then
+                        allOk = false
+                    end
+                end
+            end
+        end
+    end
+    if allOk and not hasPendingMarshal then
+        CBMEWP._lastKey = key
+    end
+    return allOk
+end
+
+if _G.EEex_Active and not CBMEWP._installed then
+    CBMEWP._installed = true
+    _registerMarshal()
+    if type(_G.EEex_GameState_AddInitializedListener) == "function" then
+        _G.EEex_GameState_AddInitializedListener(function()
+            CBMEWP._lastKey = nil
+        end)
+    end
+    if type(_G.EEex_GameState_AddDestroyedListener) == "function" then
+        _G.EEex_GameState_AddDestroyedListener(function()
+            CBMEWP.ResetSession()
+        end)
+    end
+    -- Standalone 680 + EEex fallback when Rebalance 370 (CBRCHM) is not installed:
+    -- enforce CBR_CHM_BACKTRAVEL_OPEN (default 0 = closed) every 30 world ticks.
+    local addTick = _G.EEex_Opcode_AddDeferredListsResolvedListener or _G.EEex_Opcode_AddListsResolvedListener
+    if type(addTick) == "function" then
+        local _lastStandaloneTick = -1
+        addTick(function()
+            if type(_G.CBRCHM) == "table" then return end
+            local okT, now = pcall(function() return EngineGlobals.g_pBaldurChitin.m_pObjectGame.m_worldTime.m_gameTime end)
+            now = (okT and tonumber(now)) or 0
+            if now == _lastStandaloneTick or (now - _lastStandaloneTick >= 0 and now - _lastStandaloneTick < 30) then
+                return
+            end
+            local open = (_getGlobal("CBR_CHM_BACKTRAVEL_OPEN") == 1)
+            local okS, synced = pcall(CBMEWP.SyncBackTravel, open)
+            if okS and synced == true then
+                _lastStandaloneTick = now
+            end
+        end)
+    end
+end
+return CBMEWP
+>>>>>>>>
+  COPY ~.../cbm-ewp-live.lua~ ~override/M_CBMEWP.lua~ EVALUATE_BUFFER
+END
+
 DEFINE_ACTION_FUNCTION cbm_eet_world_progression_install BEGIN
+  OUTER_SET cbme_eeex_live = FILE_EXISTS_IN_GAME ~M___EEex.lua~
   LAF cbm_ewp_load_policy
     RET_ARRAY rules eras sever_src sever_dst sever_rule add_list add_src add_dst add_dir add_entry add_time add_def add_rule
   END
@@ -1164,5 +1839,8 @@ DEFINE_ACTION_FUNCTION cbm_eet_world_progression_install BEGIN
     LAF cbm_ewp_patch_campaign_scripts END
   END
   LAF cbm_ewp_patch_sod_progression END
+  ACTION_IF cbme_eeex_live BEGIN
+    LAF cbm_ewp_install_live_lua END
+  END
   PRINT @6804
 END

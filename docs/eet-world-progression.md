@@ -14,8 +14,9 @@ In default EET:
 
 All behavior is driven by `chriz-bg-modpack/data/eet_world_progression.2da` (with an optional override table at `override/EET_WORLD_PROGRESSION.2DA`):
 
-- **Worldmap boundaries (`WORLDMAP.WMP`)**:
-  - Severs `AR0020 <-> BG4800` and `BD1000 <-> BG0900` under default rules (`BLOCK_SOA_TO_BG1_SOD`, `BLOCK_SOD_TO_BG1`).
+- **Worldmap boundaries (`WORLDMAP.WMP`) & live EEex path (`M_CBMEWP.lua`)**:
+  - **Without EEex (static path):** severs `AR0020 <-> BG4800` and `BD1000 <-> BG0900` under default rules (`BLOCK_SOA_TO_BG1_SOD`, `BLOCK_SOD_TO_BG1`).
+  - **With EEex (`M___EEex.lua` present):** keeps those cross-campaign links toggleable per run via `override/M_CBMEWP.lua` (driven by Challenge Mode `BackTravelClosed` or standalone `CBR_CHM_BACKTRAVEL_OPEN`), saving and restoring discovered area flags through authoritative `Player1` marshalling and reconciling live worldmap flags against external script changes.
   - Ensures SoD chapters 8–10 reverse road links (`BD7100 -> BD1000`, `BD3000 -> BD2000`, `BD7400 -> BD3000`) are present (`SOD_OPEN_CH8_TO_CH10_ROAD`), while keeping removed areas such as `BD7000` hidden when already disabled in the installed map.
   - Classifies every worldmap area into `BG1`, `SOD`, `SOA`, `TOB`, or `SHARED_SOA_TOB` (`AR3000`), including quest-mod areas (`NTotSC`, `Blackhearts`, `Aura`) and dynamic neighbors.
 - **Campaign start & transition gating (`BG2600`, `BDCUT08`, `BDDEBUG`, `BD1000`, `AR0602`, `AR4000`, `BD4000`)**:

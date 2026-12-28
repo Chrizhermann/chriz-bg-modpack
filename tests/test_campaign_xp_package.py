@@ -1165,6 +1165,7 @@ def test_chapter_caps_gates_bainvi_bcs_and_preserves_unrelated_blocks(tmp_path, 
         assert result.returncode == 0 and "SUCCESSFULLY INSTALLED" in log, log
     patched = decompile_script(game, "BAINVI")
     assert patched.count(CHAPTER_GATE) == 1
+    assert 'Global("CBR_CHM_CAPS_PAUSED","GLOBAL",1)' in patched
     assert 'StartCutScene("CUTBA01")' in patched
     if layout == "modded_triggers_and_extra_block":
         assert 'Global("OtherModPrep","LOCALS",0)' in patched
@@ -1193,7 +1194,11 @@ def test_chapter_caps_write_other_entrance_and_isolate_unreadable_script(tmp_pat
         from tests.test_recruitment_xp import decompile_script
         patched = decompile_script(game, "BAINVI")
         assert patched.count(CHAPTER_GATE) == 1
+        assert 'Global("CBR_CHM_CAPS_PAUSED","GLOBAL",1)' in patched
         assert 'StartCutScene("OMBA01")' in patched
+        assert 'StartCutScene("CUTBA01")' in patched
+        om_block = next(b for b in patched.split("IF\n")[1:] if 'StartCutScene("OMBA01")' in b)
+        assert "CBR_CHM_CAPS_PAUSED" not in om_block
     for component in (652, 650):
         result, log = run_component(game, component, uninstall=True)
         assert result.returncode == 0 and "SUCCESSFULLY REMOVED" in log, log

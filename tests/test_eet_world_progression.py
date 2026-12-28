@@ -683,6 +683,776 @@ class EETWorldProgressionTests(unittest.TestCase):
                 self.assertIn("SKIPPING:", res.stdout + res.stderr)
                 self.assertEqual(before, game_files(game))
 
+    def test_eeex_preserves_sever_edges_and_emits_live_backtravel_lua(self) -> None:
+        assert WEIDU is not None
+        from lupa import LuaRuntime
+
+        with tempfile.TemporaryDirectory(prefix="cbm-ewp-eeex-") as raw:
+            game = stage_eet_game(Path(raw), WEIDU)
+            (game / "override" / "M___EEex.lua").write_text("-- eeex marker\n", encoding="ascii")
+            before = game_files(game)
+            res = run_680(WEIDU, game)
+            self.assertEqual(0, res.returncode, res.stdout + res.stderr)
+            self.assertIn("SUCCESSFULLY INSTALLED", res.stdout + res.stderr)
+
+            # All 4 LINK_SEVER worldmap edges remain intact under EEex.
+            _, edges = parse_wmp((game / "override" / "worldmap.wmp").read_bytes())
+            self.assertIn("BG4800", [e[0] for e in edges[("AR0020", 0)]])
+            self.assertIn("AR0020", [e[0] for e in edges[("BG4800", 0)]])
+            self.assertIn("BG0900", [e[0] for e in edges[("BD1000", 0)]])
+            self.assertIn("BD1000", [e[0] for e in edges[("BG0900", 0)]])
+
+            bd1000 = decompile_bcs(WEIDU, game, "BD1000").upper()
+            ar0602 = decompile_bcs(WEIDU, game, "AR0602").upper()
+            ar4000 = decompile_bcs(WEIDU, game, "AR4000").upper()
+            bd4000 = decompile_bcs(WEIDU, game, "BD4000").upper()
+            # Prior-era flag toggling lives exclusively in M_CBMEWP.lua under EEex.
+            self.assertNotIn('CBM_EWP_SOD_BACK', bd1000)
+            self.assertNotIn('CBM_EWP_SOA_BACK', ar0602)
+            self.assertNotIn('CBM_EWP_TOB_BACK', ar4000)
+            self.assertNotIn('REMOVEWORLDMAPAREAFLAG("BG0900",15)', ar0602)
+            self.assertNotIn('REMOVEWORLDMAPAREAFLAG("AR0700",15)', ar4000)
+            self.assertIn('SETGLOBAL("CBM_EWP_SOA","GLOBAL",1)', ar0602)
+            self.assertIn('SETGLOBAL("CBM_EWP_TOB","GLOBAL",1)', ar4000)
+            self.assertIn('GLOBAL("CBR_CHM_BACKTRAVEL_OPEN","GLOBAL",1)', bd4000)
+            self.assertIn("REMOVEAREAFLAG(NOTRAVEL)", bd4000)
+            self.assertIn("ADDAREAFLAG(NOTRAVEL)", bd4000)
+            self.assertIn('CBM_EWP_BD4000_STATE', bd4000)
+
+            lua_path = game / "override" / "m_cbmewp.lua"
+            self.assertTrue(lua_path.is_file())
+            lua = LuaRuntime(unpack_returned_tuples=True)
+            g = lua.globals()
+            cmds = []
+            globals_map = {"CBM_EWP_SOA": 1}
+            area_flags = {name: flags for name, flags, _, _ in DEFAULT_AREAS}
+            area_flags["BG0900"] = 7
+            area_flags["BD7000"] = 0
+            p0_obj = lua.table_from({"m_id": 1})
+            p1_ref = [p0_obj]
+            g["EEex_Active"] = True
+            g["_py_getGlobal"] = lambda name: globals_map.get(name, 0)
+            g["_py_getPortrait"] = lambda idx: p1_ref[0] if int(idx) == 0 else None
+            g["_py_cget"] = lambda i: 1 if int(i) == 0 else 0
+            g["_py_oget"] = lambda oid: p1_ref[0] if int(oid) == 1 else None
+            import re as _wmp_re
+            def _exec_and_apply(cmd, sp):
+                cmds.append(cmd)
+                m_add = _wmp_re.match(r'^AddWorldmapAreaFlag\("([^"]+)",(\d+)\)$', cmd)
+                if m_add:
+                    ar, mask = m_add.group(1).upper(), int(m_add.group(2))
+                    area_flags[ar] = (area_flags.get(ar, 0) | mask) & 0xF
+                m_rem = _wmp_re.match(r'^RemoveWorldmapAreaFlag\("([^"]+)",(\d+)\)$', cmd)
+                if m_rem:
+                    ar, mask = m_rem.group(1).upper(), int(m_rem.group(2))
+                    area_flags[ar] = area_flags.get(ar, 0) & (~mask & 0xF)
+                return True
+            g["_py_exec"] = _exec_and_apply
+            g["_py_getAreaFlags"] = lambda: lua.table_from(area_flags)
+            lua.execute("""
+            EngineGlobals = { g_pBaldurChitin = { m_pObjectGame = { m_characters = { get = function(self, i) return _py_cget(i) end } } } }
+            function EEex_GameObject_Get(id) return _py_oget(id) end
+            function EEex_GameState_GetGlobalInt(name) return _py_getGlobal(name) end
+            function EEex_Sprite_GetInPortrait(idx) return _py_getPortrait(idx) end
+            function EEex_Action_ExecuteResponseStringOnAIBaseInstantly(cmd, sp) return _py_exec(cmd, sp) end
+            """)
+            lua.execute(lua_path.read_text(encoding="utf-8"))
+            ewp = g["CBMEWP"]
+            ewp["_getAreaFlagsOverride"] = lua.eval("function() return _py_getAreaFlags() end")
+            # Closing snapshots live discovered flags (BG0900=7) before clearing.
+            self.assertTrue(ewp.SyncBackTravel(False))
+            self.assertTrue(any(c == 'RemoveWorldmapAreaFlag("BG0900",15)' for c in cmds))
+            self.assertEqual(7, ewp["_savedFlags"]["BG0900"])
+            cmds.clear()
+            # Reopening restores static | saved (BG0900: 3 | 7 = 7) and never exposes BD7000 or undiscovered static==0.
+            self.assertTrue(ewp.SyncBackTravel(True))
+            self.assertIn('AddWorldmapAreaFlag("BG0900",7)', cmds)
+            self.assertFalse(any('"BD7000"' in c for c in cmds))
+            self.assertFalse(any('"BD1000"' in c for c in cmds))
+            cmds.clear()
+            # Already synced returns true without re-issuing duplicate commands.
+            self.assertTrue(ewp.SyncBackTravel(True))
+            self.assertEqual([], cmds)
+            # Area-first era priority: AR5203 (ToB) overrides stale CBM_EWP_SOD=1 marker.
+            globals_map.clear()
+            globals_map["CBM_EWP_SOD"] = 1
+            p_tob = lua.table_from({"m_id": 1, "m_pArea": lua.table_from({"m_resref": lua.table_from({"get": lambda self: "AR5203"})})})
+            p1_ref[0] = p_tob
+            ewp.ResetCache()
+            self.assertTrue(ewp.SyncBackTravel(False))
+            self.assertTrue(any(c == 'RemoveWorldmapAreaFlag("AR0700",15)' for c in cmds))
+            cmds.clear()
+            # BLOCK_TOB_TO_SOA=0 prevents closing SoA destinations while standing in ToB
+            # and restores previously closed AR0700 (saved=3).
+            ewp["RULES"]["tob_to_soa"] = 0
+            ewp.ResetCache()
+            self.assertTrue(ewp.SyncBackTravel(False))
+            self.assertFalse(any(c.startswith('RemoveWorldmapAreaFlag("AR0700"') for c in cmds))
+            self.assertIn('AddWorldmapAreaFlag("AR0700",3)', cmds)
+            self.assertTrue(any('"BG0900"' in c for c in cmds))
+            cmds.clear()
+            ewp["RULES"]["tob_to_soa"] = 1
+            # Missing p0 returns false so caller retries.
+            g["_py_getPortrait"] = lambda idx: None
+            self.assertFalse(ewp.SyncBackTravel(True))
+            # ResetCache clears key cleanly.
+            ewp.ResetCache()
+            self.assertIsNone(ewp["_lastKey"])
+            # Must NOT call CBRCHM.GetRunProfile() when _state.profile is nil.
+            get_profile_called = []
+            g["_py_grp_called"] = lambda: get_profile_called.append(True)
+            lua.execute("""
+            CBRCHM = { _state = { profile = nil }, GetRunProfile = function() _py_grp_called() return { runId = "wrong" } end }
+            """)
+            p1_ref[0] = object()
+            g["_py_getPortrait"] = lambda idx: p1_ref[0] if int(idx) == 0 else None
+            self.assertTrue(ewp.SyncBackTravel(True))
+            self.assertEqual([], get_profile_called)
+
+            # #25: Exact AREA_ERA lookup prevents AR10PB (BG1 mod area) from being classified as SoA.
+            p_ar10pb = lua.table_from({"m_id": 1, "m_pArea": lua.table_from({"m_resref": lua.table_from({"get": lambda self: "AR10PB"})})})
+            p1_ref[0] = p_ar10pb
+            g["_py_getPortrait"] = lambda idx: p_ar10pb if int(idx) == 0 else None
+            cmds.clear()
+            ewp.ResetCache()
+            self.assertTrue(ewp.SyncBackTravel(False))
+            self.assertFalse(any('"BG0900"' in c for c in cmds))
+            self.assertFalse(any('"AR0700"' in c for c in cmds))
+
+            # #26: Deferred marshal import merges bitwise with live flags captured before Player1 resolved,
+            # AND closing with narrower live flags (BD1000=2) never clobbers imported BD1000=15.
+            p1_ref[0] = p_tob
+            g["_py_getPortrait"] = lambda idx: p_tob if int(idx) == 0 else None
+            ewp.ResetSession()
+            area_flags["BD1000"] = 15
+            p1_obj = lua.table_from({"m_id": 42})
+            chars = {}
+            objs = {42: p1_obj}
+            g["_py_cget"] = lambda i: chars.get(int(i), -1)
+            g["_py_oget"] = lambda oid: objs.get(int(oid))
+            lua.execute("""
+            EngineGlobals = { g_pBaldurChitin = { m_pObjectGame = { m_characters = { get = function(self, i) return _py_cget(i) end } } } }
+            function EEex_GameObject_Get(id) return _py_oget(id) end
+            """)
+            ewp["_marshalCandidates"] = lua.table_from([
+                lua.table_from({"sprite": p1_obj, "flags": lua.table_from({"BG0900": 7, "BD1000": 15})})
+            ])
+            # Deferred marshal export before Player1 resolves must still export candidate flags!
+            marshal_cbs = {}
+            g["_py_regM"] = lambda name, exp_fn, imp_fn: marshal_cbs.update({str(name): (exp_fn, imp_fn)})
+            lua.execute("function EEex_Sprite_AddMarshalHandlers(n, e, i) _py_regM(n, e, i) end")
+            ewp["_installed"] = False
+            ewp["_marshalRegistered"] = False
+            ewp.ResetSession()
+            lua.execute(lua_path.read_text(encoding="utf-8"))
+            ewp = g["CBMEWP"]
+            ewp["_getAreaFlagsOverride"] = lua.eval("function() return _py_getAreaFlags() end")
+            ewp["_marshalCandidates"] = lua.table_from([
+                lua.table_from({"sprite": p1_obj, "flags": lua.table_from({"BG0900": 7, "BD1000": 15})})
+            ])
+            exported_pre = marshal_cbs["CBM_EWP_Flags"][0](p1_obj)
+            self.assertIn("BD1000=15", exported_pre["flags"])
+            self.assertIn("BG0900=7", exported_pre["flags"])
+            area_flags["BD1000"] = 2
+            cmds.clear()
+            # M02: Destructive close is deferred while Player1/marshal ownership is unresolved.
+            self.assertFalse(ewp.SyncBackTravel(False))
+            self.assertIsNone(ewp["_lastKey"])
+            self.assertFalse(any(c.startswith("RemoveWorldmapAreaFlag(") for c in cmds))
+            chars[0] = 42
+            self.assertTrue(ewp.SyncBackTravel(False))
+            self.assertEqual(15, ewp["_savedFlags"]["BD1000"])
+            self.assertEqual(7, ewp["_savedFlags"]["BG0900"])
+            # Closing again with narrower live BD1000=2 preserves bitwise-merged 15!
+            ewp.ResetCache()
+            area_flags["BD1000"] = 2
+            self.assertTrue(ewp.SyncBackTravel(False))
+            self.assertEqual(15, ewp["_savedFlags"]["BD1000"])
+
+            # #27: Null worldmap header pointer OR missing single native reader returns false without wiping/caching.
+            ewp.ResetSession()
+            cmds.clear()
+            ewp["_getAreaFlagsOverride"] = None
+            lua.execute("""
+            function EEex_UDToPtr(obj) return 100 end
+            function EEex_ReadPtr(addr) return 0 end
+            function EEex_ReadU32(addr) return 0 end
+            function EEex_ReadU8(addr) return 0 end
+            EngineGlobals = { g_pBaldurChitin = { m_pObjectGame = { m_cWorldMap = {}, m_characters = { get = function(self, i) return _py_cget(i) end } } } }
+            """)
+            self.assertFalse(ewp.SyncBackTravel(False))
+            self.assertEqual([], cmds)
+            self.assertIsNone(ewp["_lastKey"])
+            lua.execute("EEex_ReadU8 = nil")
+            self.assertFalse(ewp.SyncBackTravel(False))
+            self.assertEqual([], cmds)
+            self.assertIsNone(ewp["_lastKey"])
+
+            # New P2: Standalone 680 + EEex listener runs when CBRCHM is absent.
+            tick_listeners = []
+            g["_py_addTick"] = lambda fn: tick_listeners.append(fn)
+            g["_py_getPortrait"] = lambda idx: p_tob if int(idx) == 0 else None
+            g["CBRCHM"] = None
+            lua.execute("""
+            EEex_UDToPtr = nil
+            EEex_ReadPtr = nil
+            EEex_ReadU32 = nil
+            EEex_ReadU8 = nil
+            function EEex_Opcode_AddDeferredListsResolvedListener(f) _py_addTick(f) end
+            """)
+            globals_map.clear()
+            globals_map["CBR_CHM_BACKTRAVEL_OPEN"] = 0
+            lua.execute("EngineGlobals = { g_pBaldurChitin = { m_pObjectGame = { m_worldTime = { m_gameTime = 120 }, m_characters = { get = function(self, i) return _py_cget(i) end } } } }")
+            ewp["_installed"] = False
+            lua.execute(lua_path.read_text(encoding="utf-8"))
+            self.assertEqual(1, len(tick_listeners))
+            ewp = g["CBMEWP"]
+            ewp["_getAreaFlagsOverride"] = lua.eval("function() return _py_getAreaFlags() end")
+            cmds.clear()
+            tick_listeners[0]()
+            self.assertTrue(any(c == 'RemoveWorldmapAreaFlag("AR0700",15)' for c in cmds))
+
+            # Re-Review #14 P2-12: Existing ToB save in shared AR3000 with INTOB=1, ENDOFBG1=2, no CBM_EWP_TOB -> TOB.
+            globals_map.clear()
+            globals_map["INTOB"] = 1
+            globals_map["ENDOFBG1"] = 2
+            p_ar3000 = lua.table_from({"m_pArea": lua.table_from({"m_resref": lua.table_from({"get": lambda self: "AR3000"})})})
+            g["_py_getPortrait"] = lambda idx: p_ar3000 if int(idx) == 0 else None
+            ewp["RULES"]["tob_to_soa"] = 1
+            ewp["RULES"]["soa_to_bg1_sod"] = 1
+            ewp.ResetCache()
+            cmds.clear()
+            self.assertTrue(ewp.SyncBackTravel(False))
+            self.assertTrue(any(c == 'RemoveWorldmapAreaFlag("AR0700",15)' for c in cmds))
+
+            # Re-Review #14 P2-13: Close -> partial fail reopen -> immediate close still issues RemoveWorldmapAreaFlag.
+            ewp.ResetSession()
+            area_flags["BG0900"] = 7
+            globals_map.clear()
+            globals_map["CBM_EWP_SOA"] = 1
+            g["_py_getPortrait"] = lambda idx: object() if int(idx) == 0 else None
+            cmds.clear()
+            self.assertTrue(ewp.SyncBackTravel(False))
+            cmds.clear()
+            fail_once = [True]
+            def _exec_partial(cmd, sp):
+                cmds.append(cmd)
+                if fail_once[0] and '"BG0900"' in cmd:
+                    fail_once[0] = False
+                    return False
+                return True
+            g["_py_exec"] = _exec_partial
+            self.assertFalse(ewp.SyncBackTravel(True))
+            cmds.clear()
+            import re as _wmp_re
+            def _exec_and_apply(cmd, sp):
+                cmds.append(cmd)
+                m_add = _wmp_re.match(r'^AddWorldmapAreaFlag\("([^"]+)",(\d+)\)$', cmd)
+                if m_add:
+                    ar, mask = m_add.group(1).upper(), int(m_add.group(2))
+                    area_flags[ar] = (area_flags.get(ar, 0) | mask) & 0xF
+                m_rem = _wmp_re.match(r'^RemoveWorldmapAreaFlag\("([^"]+)",(\d+)\)$', cmd)
+                if m_rem:
+                    ar, mask = m_rem.group(1).upper(), int(m_rem.group(2))
+                    area_flags[ar] = area_flags.get(ar, 0) & (~mask & 0xF)
+                return True
+            g["_py_exec"] = _exec_and_apply
+            self.assertTrue(ewp.SyncBackTravel(False))
+            self.assertIn('RemoveWorldmapAreaFlag("BG0900",15)', cmds)
+
+            # Re-Review #14 P2-14: Close BG4800 in SoD (sod_to_bg1=1), transition to SoA (soa_to_bg1_sod=0) & reopen -> restored.
+            ewp.ResetSession()
+            area_flags["BG4800"] = 3
+            ewp["RULES"]["sod_to_bg1"] = 1
+            ewp["RULES"]["soa_to_bg1_sod"] = 0
+            globals_map.clear()
+            globals_map["CBM_EWP_SOD"] = 1
+            cmds.clear()
+            self.assertTrue(ewp.SyncBackTravel(False))
+            self.assertEqual(3, ewp["_savedFlags"]["BG4800"])
+            globals_map.clear()
+            globals_map["CBM_EWP_SOA"] = 1
+            cmds.clear()
+            self.assertTrue(ewp.SyncBackTravel(True))
+            self.assertIn('AddWorldmapAreaFlag("BG4800",3)', cmds)
+
+            # Re-Review #15 M02: Defer closing/clearing flags while Player1 is unresolved in m_characters.
+            ewp.ResetSession()
+            area_flags["BD1000"] = 3
+            globals_map.clear()
+            globals_map["CBM_EWP_SOA"] = 1
+            ewp["RULES"]["soa_to_bg1_sod"] = 1
+            cmds.clear()
+            env_lua = lua
+            orig_eg = env_lua.globals()["EngineGlobals"]
+            env_lua.execute("EngineGlobals.g_pBaldurChitin.m_pObjectGame.m_characters = { get = function() return -1 end }")
+            self.assertFalse(ewp.SyncBackTravel(False))
+            self.assertEqual([], cmds)
+            self.assertEqual(3, area_flags["BD1000"])
+            env_lua.execute("EngineGlobals.g_pBaldurChitin.m_pObjectGame.m_characters = { get = function(self, i) return _py_cget(i) end }")
+            self.assertTrue(ewp.SyncBackTravel(False))
+            self.assertIn('RemoveWorldmapAreaFlag("BD1000",15)', cmds)
+            self.assertEqual(3, ewp["_savedFlags"]["BD1000"])
+
+            # Re-Review #15 M04: External script restoring BD1000 flag 0 -> 7 invalidates _lastKey and re-clears.
+            cmds.clear()
+            area_flags["BD1000"] = 7
+            self.assertTrue(ewp.SyncBackTravel(False))
+            self.assertIn('RemoveWorldmapAreaFlag("BD1000",15)', cmds)
+            self.assertEqual(7, ewp["_savedFlags"]["BD1000"])
+
+            # P2-25: Older direct-SoA save in shared AR3000 with NEWGAME_SOA=1, CHAPTER=14 closes BG1/SoD.
+            ewp.ResetSession()
+            area_flags["BG0900"] = 7
+            area_flags["BD1000"] = 3
+            globals_map.clear()
+            globals_map["NEWGAME_SOA"] = 1
+            globals_map["CHAPTER"] = 14
+            g["_py_getPortrait"] = lambda idx: p_ar3000 if int(idx) == 0 else None
+            cmds.clear()
+            self.assertTrue(ewp.SyncBackTravel(False))
+            self.assertIn('RemoveWorldmapAreaFlag("BG0900",15)', cmds)
+            self.assertIn('RemoveWorldmapAreaFlag("BD1000",15)', cmds)
+            # Also BD_PLOT > 0 / CHAPTER in 8..12 classifies as SOD.
+            ewp.ResetSession()
+            globals_map.clear()
+            globals_map["BD_PLOT"] = 10
+            cmds.clear()
+            self.assertTrue(ewp.SyncBackTravel(False))
+            self.assertIn('RemoveWorldmapAreaFlag("BG0900",15)', cmds)
+            self.assertNotIn('RemoveWorldmapAreaFlag("BD1000",15)', cmds)
+            ewp.ResetSession()
+            globals_map.clear()
+            globals_map["CHAPTER"] = 9
+            cmds.clear()
+            self.assertTrue(ewp.SyncBackTravel(False))
+            self.assertIn('RemoveWorldmapAreaFlag("BG0900",15)', cmds)
+            self.assertNotIn('RemoveWorldmapAreaFlag("BD1000",15)', cmds)
+
+            # P2-26a: Partial worldmap read (missing BD1000) preserves BD1000, returns False, refuses _lastKey.
+            ewp.ResetSession()
+            globals_map.clear()
+            globals_map["CBM_EWP_SOA"] = 1
+            g["_py_getPortrait"] = lambda idx: p_tob if int(idx) == 0 else None
+            partial_flags = {k: v for k, v in area_flags.items() if k != "BD1000"}
+            g["_py_getAreaFlags"] = lambda: lua.table_from(partial_flags)
+            cmds.clear()
+            self.assertFalse(ewp.SyncBackTravel(False))
+            self.assertNotIn('RemoveWorldmapAreaFlag("BD1000",15)', cmds)
+            self.assertIsNone(ewp["_lastKey"])
+            g["_py_getAreaFlags"] = lambda: lua.table_from(area_flags)
+
+            # P2-26b: Failed verification read when _lastKey == key clears _lastKey and returns False on close.
+            cmds.clear()
+            self.assertTrue(ewp.SyncBackTravel(False))
+            self.assertIsNotNone(ewp["_lastKey"])
+            ewp["_getAreaFlagsOverride"] = lua.eval("function() error('read fault') end")
+            cmds.clear()
+            self.assertFalse(ewp.SyncBackTravel(False))
+            self.assertIsNone(ewp["_lastKey"])
+            self.assertEqual([], cmds)
+            # Re-prime cache and verify failed read on openFlag==1 clears _lastKey and falls through to re-apply.
+            ewp["_getAreaFlagsOverride"] = lua.eval("function() return _py_getAreaFlags() end")
+            self.assertTrue(ewp.SyncBackTravel(True))
+            self.assertIsNotNone(ewp["_lastKey"])
+            ewp["_getAreaFlagsOverride"] = lua.eval("function() error('read fault') end")
+            cmds.clear()
+            self.assertTrue(ewp.SyncBackTravel(True))
+            self.assertTrue(any(c.startswith("AddWorldmapAreaFlag(") for c in cmds))
+            ewp["_getAreaFlagsOverride"] = lua.eval("function() return _py_getAreaFlags() end")
+
+            # P2-26c: Non-Remix install emits BD7000_HIDDEN = false and restores discovered BD7000.
+            self.assertIs(False, ewp["BD7000_HIDDEN"])
+            ewp.ResetSession()
+            area_flags["BD7000"] = 7
+            globals_map.clear()
+            globals_map["CBM_EWP_SOA"] = 1
+            cmds.clear()
+            self.assertTrue(ewp.SyncBackTravel(False))
+            self.assertEqual(7, ewp["_savedFlags"]["BD7000"])
+            cmds.clear()
+            self.assertTrue(ewp.SyncBackTravel(True))
+            self.assertIn('AddWorldmapAreaFlag("BD7000",7)', cmds)
+            area_flags["BD7000"] = 0
+
+            # Astra #17 P1-7a: Explicit nil from EEex_ReadU32 aborts close without zeroing BD1000=15.
+            ewp.ResetSession()
+            ewp["_getAreaFlagsOverride"] = None
+            area_flags["BD1000"] = 15
+            globals_map.clear()
+            globals_map["CBM_EWP_SOA"] = 1
+            g["_py_read_u32_p17"] = lambda addr: 1 if int(addr) == 232 else None
+            g["_py_read_u8_p17"] = lambda addr: ord("B") if int(addr) == 300 else (ord("D") if int(addr) == 301 else 0)
+            lua.execute("""
+            function EEex_UDToPtr(obj) return 100 end
+            function EEex_ReadPtr(addr) return (addr == 116 and 200) or (addr == 124 and 250) or (addr == 250 and 300) or 0 end
+            function EEex_ReadU32(addr) return _py_read_u32_p17(addr) end
+            function EEex_ReadU8(addr) return _py_read_u8_p17(addr) end
+            EngineGlobals = { g_pBaldurChitin = { m_pObjectGame = { m_cWorldMap = {}, m_characters = { get = function(self, i) return _py_cget(i) end } } } }
+            """)
+            cmds.clear()
+            self.assertFalse(ewp.SyncBackTravel(False))
+            self.assertEqual([], cmds)
+            self.assertEqual(15, area_flags["BD1000"])
+            ewp["_getAreaFlagsOverride"] = lua.eval("function() return _py_getAreaFlags() end")
+            lua.execute("EngineGlobals = { g_pBaldurChitin = { m_pObjectGame = { m_characters = { get = function(self, i) return _py_cget(i) end } } } }")
+
+            # Astra #17 P1-7b: After snapshot, transient Player1 lookup failure during marshal retains BD1000=15.
+            ewp.ResetSession()
+            area_flags["BD1000"] = 15
+            globals_map.clear()
+            globals_map["CBM_EWP_SOA"] = 1
+            chars[0] = 42
+            objs[42] = p1_obj
+            self.assertTrue(ewp.SyncBackTravel(False))
+            self.assertEqual(15, ewp["_savedFlags"]["BD1000"])
+            chars[0] = -1  # transient Player1 lookup failure
+            exported_p17 = marshal_cbs["CBM_EWP_Flags"][0](p1_obj)
+            self.assertIn("BD1000=15", exported_p17["flags"])
+            chars[0] = 42
+
+            # Astra #17 P2-17: Unmapped area with ENDOFBG1=1, BD_PLOT=10, CHAPTER=13 stays SOD (does not close BD1000).
+            ewp.ResetSession()
+            area_flags["BD1000"] = 3
+            area_flags["BG0900"] = 7
+            globals_map.clear()
+            globals_map["ENDOFBG1"] = 1
+            globals_map["BD_PLOT"] = 10
+            globals_map["CHAPTER"] = 13
+            p_unmapped = lua.table_from({"m_pArea": lua.table_from({"m_resref": lua.table_from({"get": lambda self: "XX9999"})})})
+            g["_py_getPortrait"] = lambda idx: p_unmapped if int(idx) == 0 else None
+            cmds.clear()
+            self.assertTrue(ewp.SyncBackTravel(False))
+            self.assertIn('RemoveWorldmapAreaFlag("BG0900",15)', cmds)
+            self.assertNotIn('RemoveWorldmapAreaFlag("BD1000",15)', cmds)
+
+            # Astra #18 P1-7: Queued BD1000=15 exports intact both when Player1 lookup fails AND
+            # when Player1 resolves on export before OnTick consumes _marshalCandidates.
+            ewp.ResetSession()
+            area_flags["BD1000"] = 0
+            chars[0] = -1
+            marshal_cbs["CBM_EWP_Flags"][1](p1_obj, lua.table_from({"flags": "BD1000=15"}))
+            exported_q_nil = marshal_cbs["CBM_EWP_Flags"][0](p1_obj)
+            self.assertIn("BD1000=15", exported_q_nil["flags"])
+            chars[0] = 42
+            objs[42] = p1_obj
+            exported_q_res = marshal_cbs["CBM_EWP_Flags"][0](p1_obj)
+            self.assertIn("BD1000=15", exported_q_res["flags"])
+            self.assertEqual(15, ewp["_savedFlags"]["BD1000"])
+            # Also confirm single _getPlayer1() lookup during export when 1st fails and 2nd would succeed.
+            ewp.ResetSession()
+            p1_calls = [0]
+            def _cget_fail_once(i):
+                if int(i) == 0:
+                    p1_calls[0] += 1
+                    return -1 if p1_calls[0] == 1 else 42
+                return -1
+            g["_py_cget"] = _cget_fail_once
+            marshal_cbs["CBM_EWP_Flags"][1](p1_obj, lua.table_from({"flags": "BD1000=15"}))
+            p1_calls[0] = 0
+            exported_q_flip = marshal_cbs["CBM_EWP_Flags"][0](p1_obj)
+            self.assertIn("BD1000=15", exported_q_flip["flags"])
+            g["_py_cget"] = lambda i: chars.get(int(i), -1)
+
+            # Astra #18 P2-ewp-identity: Direct Player1 import remembers Player1; subsequent transient
+            # lookup failure exports {} on unrelated sprite and BD1000=15 on Player1.
+            ewp.ResetSession()
+            chars[0] = 42
+            objs[42] = p1_obj
+            p_other = lua.table_from({"m_id": 99})
+            marshal_cbs["CBM_EWP_Flags"][1](p1_obj, lua.table_from({"flags": "BD1000=15"}))
+            chars[0] = -1
+            exported_other = marshal_cbs["CBM_EWP_Flags"][0](p_other)
+            self.assertIsNone(exported_other["flags"])
+            exported_self = marshal_cbs["CBM_EWP_Flags"][0](p1_obj)
+            self.assertIn("BD1000=15", exported_self["flags"])
+            chars[0] = 42
+
+            # Astra #19 P2-13: Empty queued import on unrelated sprite 99 before Player1 (42) resolves
+            # must NOT receive Player1's verified BD1000=15 flags on export when Player1 disappears again.
+            ewp.ResetSession()
+            chars[0] = -1
+            marshal_cbs["CBM_EWP_Flags"][1](p_other, lua.table_from({"flags": ""}))
+            chars[0] = 42
+            objs[42] = p1_obj
+            marshal_cbs["CBM_EWP_Flags"][1](p1_obj, lua.table_from({"flags": "BD1000=15"}))
+            chars[0] = -1
+            exported_other_p19 = marshal_cbs["CBM_EWP_Flags"][0](p_other)
+            self.assertIsNone(exported_other_p19["flags"])
+            exported_self_p19 = marshal_cbs["CBM_EWP_Flags"][0](p1_obj)
+            self.assertIn("BD1000=15", exported_self_p19["flags"])
+
+            # Astra #19 P2-14: Multiple queued imports for the same unresolved Player1 merge ALL entries.
+            ewp.ResetSession()
+            chars[0] = -1
+            marshal_cbs["CBM_EWP_Flags"][1](p1_obj, lua.table_from({"flags": "BG0900=1"}))
+            marshal_cbs["CBM_EWP_Flags"][1](p1_obj, lua.table_from({"flags": "BD1000=15"}))
+            exported_multi_pre = marshal_cbs["CBM_EWP_Flags"][0](p1_obj)
+            self.assertIn("BG0900=1", exported_multi_pre["flags"])
+            self.assertIn("BD1000=15", exported_multi_pre["flags"])
+            chars[0] = 42
+            objs[42] = p1_obj
+            exported_multi_res = marshal_cbs["CBM_EWP_Flags"][0](p1_obj)
+            self.assertIn("BG0900=1", exported_multi_res["flags"])
+            self.assertIn("BD1000=15", exported_multi_res["flags"])
+            self.assertEqual(1, ewp["_savedFlags"]["BG0900"])
+            self.assertEqual(15, ewp["_savedFlags"]["BD1000"])
+            chars[0] = 42
+
+            # Astra #21 P2-2: Unresolved Player1 with two distinct sprites sharing invalid m_id=-1 (or 0)
+            # must never cross-match; unrelated sprite exports {}.
+            for bad_id in (-1, 0):
+                ewp.ResetSession()
+                chars[0] = -1
+                p_bad_a = lua.table_from({"m_id": bad_id})
+                p_bad_b = lua.table_from({"m_id": bad_id})
+                marshal_cbs["CBM_EWP_Flags"][1](p_bad_a, lua.table_from({"flags": "BD1000=15"}))
+                marshal_cbs["CBM_EWP_Flags"][1](p_bad_b, lua.table_from({"flags": ""}))
+                exported_bad_a = marshal_cbs["CBM_EWP_Flags"][0](p_bad_a)
+                exported_bad_b = marshal_cbs["CBM_EWP_Flags"][0](p_bad_b)
+                self.assertIn("BD1000=15", exported_bad_a["flags"])
+                self.assertIsNone(exported_bad_b["flags"])
+            chars[0] = 42
+
+            # Astra #22 P2-13: Queued sprite 42 with BD1000=15 survives Player1 resolving via a different
+            # wrapper whose m_id is temporarily missing, 0, or -1; SyncBackTravel(false) defers until m_id=42.
+            for bad_id in (None, 0, -1):
+                ewp.ResetSession()
+                area_flags["BD1000"] = 0
+                chars[0] = -1
+                p_42 = lua.table_from({"m_id": 42})
+                p_wrap_bad = lua.table_from({} if bad_id is None else {"m_id": bad_id})
+                marshal_cbs["CBM_EWP_Flags"][1](p_42, lua.table_from({"flags": "BD1000=15"}))
+                # Resolve Player1 via a different wrapper with invalid m_id
+                chars[0] = 42
+                objs[42] = p_wrap_bad
+                g["_py_getPortrait"] = lambda idx: p_tob if int(idx) == 0 else None
+                globals_map.clear()
+                globals_map["CBM_EWP_SOA"] = 1
+                cmds.clear()
+                self.assertFalse(ewp.SyncBackTravel(False))
+                self.assertEqual([], cmds)
+                self.assertEqual(1, len(ewp["_marshalCandidates"]))
+                # Unmarshal on ID-less wrapper queues instead of discarding sprite 42's candidate
+                marshal_cbs["CBM_EWP_Flags"][1](p_wrap_bad, lua.table_from({"flags": "BG0900=1"}))
+                self.assertEqual(2, len(ewp["_marshalCandidates"]))
+                exported_42 = marshal_cbs["CBM_EWP_Flags"][0](p_42)
+                self.assertIn("BD1000=15", exported_42["flags"])
+                # Recover Player1 identity m_id=42 on p_42 -> queued BD1000=15 merges, while ambiguous
+                # p_wrap_bad remains retained (Round 23 P2 #3) so SyncBackTravel(false) defers until resolved.
+                objs[42] = p_42
+                cmds.clear()
+                self.assertFalse(ewp.SyncBackTravel(False))
+                self.assertEqual(15, ewp["_savedFlags"]["BD1000"])
+                self.assertEqual(1, len(ewp["_marshalCandidates"]))
+                # Once p_wrap_bad resolves to m_id=42, queue drains and BG0900=1 merges too.
+                p_wrap_bad["m_id"] = 42
+                self.assertTrue(ewp.SyncBackTravel(False))
+                self.assertEqual(15, ewp["_savedFlags"]["BD1000"])
+                self.assertEqual(1, ewp["_savedFlags"]["BG0900"])
+                self.assertEqual(0, len(ewp["_marshalCandidates"]))
+            # Also confirm _rememberAuthoritativeP1 never overwrites a known positive ID with an ID-less wrapper.
+            ewp.ResetSession()
+            p_42_keep = lua.table_from({"m_id": 42})
+            p_wrap_nil = lua.table_from({})
+            chars[0] = 42
+            objs[42] = p_42_keep
+            marshal_cbs["CBM_EWP_Flags"][1](p_42_keep, lua.table_from({"flags": "BD1000=15"}))
+            self.assertEqual(42, ewp["_lastAuthoritativeP1"]["id"])
+            objs[42] = p_wrap_nil
+            self.assertFalse(ewp.SyncBackTravel(False))
+            self.assertEqual(42, ewp["_lastAuthoritativeP1"]["id"])
+            objs[42] = p_42_keep
+            chars[0] = 42
+
+            # Astra #23 P2-3a: Queue candidate ID 42 with BD1000=15, strip cand.sprite.m_id,
+            # resolve Player1 via a fresh wrapper (~= cand.sprite) with m_id=42 -> BD1000=15 preserved.
+            ewp.ResetSession()
+            area_flags["BD1000"] = 0
+            chars[0] = -1
+            p_42_orig = lua.table_from({"m_id": 42})
+            p_42_fresh = lua.table_from({"m_id": 42})
+            marshal_cbs["CBM_EWP_Flags"][1](p_42_orig, lua.table_from({"flags": "BD1000=15"}))
+            p_42_orig["m_id"] = None
+            chars[0] = 42
+            objs[42] = p_42_fresh
+            cmds.clear()
+            self.assertTrue(ewp.SyncBackTravel(False))
+            self.assertEqual(15, ewp["_savedFlags"]["BD1000"])
+            self.assertEqual(0, len(ewp["_marshalCandidates"]))
+            exported_fresh = marshal_cbs["CBM_EWP_Flags"][0](p_42_fresh)
+            self.assertIn("BD1000=15", exported_fresh["flags"])
+
+            # Astra #23 P2-3b: Ambiguous candidate with no m_id at Unmarshal time is retained when a
+            # different wrapper resolves as Player1; SyncBackTravel(false) defers until identity resolves.
+            ewp.ResetSession()
+            area_flags["BD1000"] = 0
+            chars[0] = -1
+            p_ambig = lua.table_from({})
+            marshal_cbs["CBM_EWP_Flags"][1](p_ambig, lua.table_from({"flags": "BD1000=15"}))
+            chars[0] = 42
+            objs[42] = p_42_fresh
+            cmds.clear()
+            self.assertFalse(ewp.SyncBackTravel(False))
+            self.assertEqual([], cmds)
+            self.assertEqual(1, len(ewp["_marshalCandidates"]))
+            # Recover p_ambig.m_id = 42 -> candidate merges cleanly.
+            p_ambig["m_id"] = 42
+            self.assertTrue(ewp.SyncBackTravel(False))
+            self.assertEqual(15, ewp["_savedFlags"]["BD1000"])
+            self.assertEqual(0, len(ewp["_marshalCandidates"]))
+
+            # Astra #23 P2-3c: m_characters:get(0) == 42 returning sprite with mismatched m_id == 99
+            # is rejected as unresolved; destructive close defers and queued candidate survives.
+            ewp.ResetSession()
+            area_flags["BD1000"] = 0
+            chars[0] = -1
+            p_42_mm = lua.table_from({"m_id": 42})
+            p_99_mm = lua.table_from({"m_id": 99})
+            marshal_cbs["CBM_EWP_Flags"][1](p_42_mm, lua.table_from({"flags": "BD1000=15"}))
+            chars[0] = 42
+            objs[42] = p_99_mm
+            cmds.clear()
+            self.assertFalse(ewp.SyncBackTravel(False))
+            self.assertEqual([], cmds)
+            self.assertEqual(1, len(ewp["_marshalCandidates"]))
+            objs[42] = p_42_mm
+            self.assertTrue(ewp.SyncBackTravel(False))
+            self.assertEqual(15, ewp["_savedFlags"]["BD1000"])
+
+            # Astra #24 P1-2: Reverse wrapper ordering — slot 0 already resolves to ID 42 (p1_auth),
+            # then Unmarshal runs with a separate ID-less wrapper carrying BD1000=15. Candidate must be
+            # queued, intervening Marshal(p1_auth) must preserve BD1000=15, SyncBackTravel(false) must
+            # defer destructive RemoveWorldmapAreaFlag, and populating importWrap.m_id = 42 merges cleanly.
+            ewp.ResetSession()
+            area_flags["BD1000"] = 0
+            p1_auth = lua.table_from({"m_id": 42})
+            import_wrap = lua.table_from({})
+            chars[0] = 42
+            objs[42] = p1_auth
+            marshal_cbs["CBM_EWP_Flags"][1](import_wrap, lua.table_from({"flags": "BD1000=15"}))
+            self.assertEqual(1, len(ewp["_marshalCandidates"]))
+            exported_intervening = marshal_cbs["CBM_EWP_Flags"][0](p1_auth)
+            self.assertIn("BD1000=15", exported_intervening["flags"])
+            self.assertEqual(1, len(ewp["_marshalCandidates"]))
+            cmds.clear()
+            self.assertFalse(ewp.SyncBackTravel(False))
+            self.assertEqual([], cmds)
+            import_wrap["m_id"] = 42
+            self.assertTrue(ewp.SyncBackTravel(False))
+            self.assertEqual(15, ewp["_savedFlags"]["BD1000"])
+            self.assertEqual(0, len(ewp["_marshalCandidates"]))
+
+            un = run_680(WEIDU, game, uninstall=True)
+            self.assertEqual(0, un.returncode, un.stdout + un.stderr)
+            self.assertEqual(before, game_files(game))
+
+    def test_eeex_emits_bd7000_hidden_true_when_sod_remix_210_installed(self) -> None:
+        assert WEIDU is not None
+        from lupa import LuaRuntime
+
+        with tempfile.TemporaryDirectory(prefix="cbm-ewp-remix-") as raw:
+            game = stage_eet_game(Path(raw), WEIDU)
+            (game / "override" / "M___EEex.lua").write_text("-- eeex marker\n", encoding="ascii")
+            (game / "weidu.log").write_text(
+                "~CHRIZ-SOD-REMIX/SETUP-CHRIZ-SOD-REMIX.TP2~ #0 #210 // Hide BD7000\n",
+                encoding="utf-8",
+            )
+            res = run_680(WEIDU, game)
+            self.assertEqual(0, res.returncode, res.stdout + res.stderr)
+            lua_path = game / "override" / "m_cbmewp.lua"
+            lua = LuaRuntime(unpack_returned_tuples=True)
+            lua.globals()["EEex_Active"] = False
+            ewp = lua.execute(lua_path.read_text(encoding="utf-8"))
+            self.assertIs(True, ewp["BD7000_HIDDEN"])
+            # Even with saved discovered flags, BD7000 remains excluded from restoration under Remix 210.
+            cmds = []
+            globals_map = {"CBM_EWP_SOA": 1}
+            area_flags = {name: flags for name, flags, _, _ in DEFAULT_AREAS}
+            area_flags["BD7000"] = 7
+            p_tob = lua.table_from({"m_id": 1, "m_pArea": lua.table_from({"m_resref": lua.table_from({"get": lambda self: "AR5203"})})})
+            g = lua.globals()
+            g["_py_getGlobal"] = lambda name: globals_map.get(name, 0)
+            g["_py_getPortrait"] = lambda idx: p_tob if int(idx) == 0 else None
+            g["_py_cget"] = lambda i: 1 if int(i) == 0 else 0
+            g["_py_oget"] = lambda oid: p_tob if int(oid) == 1 else None
+            g["_py_exec"] = lambda cmd, sp: (cmds.append(cmd), True)[1]
+            g["_py_getAreaFlags"] = lambda: lua.table_from(area_flags)
+            lua.execute("""
+            EngineGlobals = { g_pBaldurChitin = { m_pObjectGame = { m_characters = { get = function(self, i) return _py_cget(i) end } } } }
+            function EEex_GameObject_Get(id) return _py_oget(id) end
+            function EEex_GameState_GetGlobalInt(name) return _py_getGlobal(name) end
+            function EEex_Sprite_GetInPortrait(idx) return _py_getPortrait(idx) end
+            function EEex_Action_ExecuteResponseStringOnAIBaseInstantly(cmd, sp) return _py_exec(cmd, sp) end
+            """)
+            ewp["_getAreaFlagsOverride"] = lua.eval("function() return _py_getAreaFlags() end")
+            ewp["_savedFlags"] = lua.table_from({"BD7000": 7, "BG0900": 7})
+            self.assertTrue(ewp.SyncBackTravel(True))
+            self.assertIn('AddWorldmapAreaFlag("BG0900",7)', cmds)
+            self.assertFalse(any('"BD7000"' in c for c in cmds))
+
+    def test_eeex_recreates_missing_severed_cross_campaign_edges(self) -> None:
+        assert WEIDU is not None
+        severed_links = [
+            lnk for lnk in DEFAULT_LINKS
+            if (lnk[0], lnk[2]) not in {
+                ("AR0020", "BG4800"),
+                ("BG4800", "AR0020"),
+                ("BD1000", "BG0900"),
+                ("BG0900", "BD1000"),
+            }
+        ]
+        with tempfile.TemporaryDirectory(prefix="cbm-ewp-restore-") as raw:
+            game = stage_eet_game(Path(raw), WEIDU, links=severed_links)
+            (game / "override" / "M___EEex.lua").write_text("-- eeex marker\n", encoding="ascii")
+            before_edges = parse_wmp((game / "override" / "worldmap.wmp").read_bytes())[1]
+            self.assertNotIn("BG4800", [e[0] for e in before_edges[("AR0020", 0)]])
+            self.assertNotIn("AR0020", [e[0] for e in before_edges[("BG4800", 0)]])
+            self.assertNotIn("BG0900", [e[0] for e in before_edges[("BD1000", 0)]])
+            self.assertNotIn("BD1000", [e[0] for e in before_edges[("BG0900", 0)]])
+
+            res = run_680(WEIDU, game)
+            self.assertEqual(0, res.returncode, res.stdout + res.stderr)
+            _, edges = parse_wmp((game / "override" / "worldmap.wmp").read_bytes())
+            self.assertIn(("BG4800", "CDEastExit", 8, 1), edges[("AR0020", 0)])
+            self.assertIn(("AR0020", "ExitNE", 8, 1), edges[("BG4800", 0)])
+            self.assertIn(("BG0900", "Exit1400", 4, 1), edges[("BD1000", 0)])
+            self.assertIn(("BD1000", "ExitSW", 4, 1), edges[("BG0900", 0)])
+
+    def test_eeex_strips_bd4000_notravel_for_any_chapter_threshold(self) -> None:
+        assert WEIDU is not None
+        with tempfile.TemporaryDirectory(prefix="cbm-ewp-bd4k-") as raw:
+            game = stage_eet_game(Path(raw), WEIDU)
+            (game / "override" / "M___EEex.lua").write_text("-- eeex marker\n", encoding="ascii")
+            compile_bafs(WEIDU, game, {
+                "BD4000": """IF
+  Global("K#CleanAreaBG2","BD4000",0)
+  GlobalGT("Chapter","GLOBAL",14)
+THEN
+  RESPONSE #100
+    RemoveAreaFlag(NOTRAVEL)
+    SetGlobal("K#CleanAreaBG2","BD4000",1)
+    Continue()
+END
+IF
+  True()
+THEN
+  RESPONSE #100
+    SetGlobal("Chapter","GLOBAL",14)
+    RemoveAreaFlag(NOTRAVEL)
+    SetGlobal("K#UncondBlock","BD4000",1)
+    Continue()
+END
+"""
+            })
+            res = run_680(WEIDU, game)
+            self.assertEqual(0, res.returncode, res.stdout + res.stderr)
+            bd4000 = decompile_bcs(WEIDU, game, "BD4000").upper()
+            blocks = bd4000.split("IF\n")[1:]
+            self.assertTrue(any("K#CLEANAREABG2" in b and "REMOVEAREAFLAG(NOTRAVEL)" not in b for b in blocks), bd4000)
+            self.assertTrue(any("K#UNCONDBLOCK" in b and "REMOVEAREAFLAG(NOTRAVEL)" in b for b in blocks), bd4000)
+            self.assertTrue(any('GLOBAL("CBR_CHM_BACKTRAVEL_OPEN","GLOBAL",1)' in b and "REMOVEAREAFLAG(NOTRAVEL)" in b for b in blocks), bd4000)
+
 
 if __name__ == "__main__":
     unittest.main()

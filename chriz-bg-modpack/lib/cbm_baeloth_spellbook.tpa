@@ -182,6 +182,70 @@ DEFINE_PATCH_FUNCTION cbmb_normalize_cre BEGIN
   END
 END
 
+// Strip NUL/control/non-ASCII bytes, trim ASCII spaces, uppercase a..z,
+// and escape backslash and double-quote for safe Lua string literal embedding.
+DEFINE_PATCH_FUNCTION cbmb_lua_escape_res
+  INT_VAR
+    offset = 0
+    length = "-1"
+  RET
+    escaped
+    valid
+BEGIN
+  SPRINT escaped ~~
+  SET valid = 0
+  SET cbmb_end = length < 0 ? BUFFER_LENGTH : (offset + length)
+  PATCH_IF cbmb_end > BUFFER_LENGTH BEGIN
+    SET cbmb_end = BUFFER_LENGTH
+  END
+  SET cbmb_cnt = 0
+  CLEAR_ARRAY cbmb_bytes
+  FOR (cbmb_ci = offset; cbmb_ci < cbmb_end; ++cbmb_ci) BEGIN
+    READ_BYTE cbmb_ci cbmb_b
+    PATCH_IF cbmb_b = 0 BEGIN
+      SET cbmb_ci = cbmb_end
+    END ELSE PATCH_IF cbmb_b >= 32 AND cbmb_b < 127 BEGIN
+      PATCH_IF cbmb_b >= 97 AND cbmb_b <= 122 BEGIN
+        SET cbmb_b -= 32
+      END
+      SET $cbmb_bytes(~%cbmb_cnt%~) = cbmb_b
+      SET cbmb_cnt += 1
+    END
+  END
+  SET cbmb_lo = 0
+  SET cbmb_hi = cbmb_cnt - 1
+  WHILE cbmb_lo <= cbmb_hi AND $cbmb_bytes(~%cbmb_lo%~) = 32 BEGIN
+    SET cbmb_lo += 1
+  END
+  WHILE cbmb_hi >= cbmb_lo AND $cbmb_bytes(~%cbmb_hi%~) = 32 BEGIN
+    SET cbmb_hi -= 1
+  END
+  PATCH_IF cbmb_lo <= cbmb_hi BEGIN
+    INNER_PATCH_SAVE escaped ~~ BEGIN
+      SET cbmb_out = 0
+      FOR (cbmb_ci = cbmb_lo; cbmb_ci <= cbmb_hi; ++cbmb_ci) BEGIN
+        SET cbmb_b = $cbmb_bytes(~%cbmb_ci%~)
+        PATCH_IF cbmb_b = 92 BEGIN
+          INSERT_BYTES cbmb_out 2
+          WRITE_BYTE cbmb_out 92
+          WRITE_BYTE (cbmb_out + 1) 92
+          SET cbmb_out += 2
+        END ELSE PATCH_IF cbmb_b = 34 BEGIN
+          INSERT_BYTES cbmb_out 2
+          WRITE_BYTE cbmb_out 92
+          WRITE_BYTE (cbmb_out + 1) 34
+          SET cbmb_out += 2
+        END ELSE BEGIN
+          INSERT_BYTES cbmb_out 1
+          WRITE_BYTE cbmb_out cbmb_b
+          SET cbmb_out += 1
+        END
+      END
+    END
+    SET valid = 1
+  END
+END
+
 DEFINE_ACTION_FUNCTION cbm_baeloth_install BEGIN
   OUTER_SET cbmb_targets = 0
   ACTION_FOR_EACH cbmb_cre IN BAELOTH BAELOT7 BEGIN
@@ -218,12 +282,2316 @@ DEFINE_ACTION_FUNCTION cbm_baeloth_install BEGIN
     ACTION_IF cbmb_sr BEGIN
       OUTER_SPRINT $cbmb_choices(~1 5~) ~WIZARD_IDENTIFY~
     END
-    ACTION_FOR_EACH cbmb_cre IN BAELOTH BAELOT7 BEGIN
-      ACTION_IF FILE_EXISTS_IN_GAME ~%cbmb_cre%.CRE~ BEGIN
-        COPY_EXISTING ~%cbmb_cre%.CRE~ ~override~
-          LPF cbmb_normalize_cre END
-        BUT_ONLY
-        PRINT ~Baeloth: normalized %cbmb_cre%.CRE using its stored level and installed known-spell allowance; daily casting limits preserved.~
+    ACTION_IF FILE_EXISTS_IN_GAME ~M___EEex.lua~ BEGIN
+      // Runtime-switchable path for Challenge Mode: keep BAELOTH.CRE and BAELOT7.CRE
+      // untouched on disk and normalize Baeloth at spawn/join only when active.
+      OUTER_SPRINT cbmb_lua_choices ~~
+      OUTER_FOR (cbmb_l = 1; cbmb_l <= 3; ++cbmb_l) BEGIN
+        OUTER_SET cbmb_max_p = (cbmb_l = 1 ? 5 : (cbmb_l = 2 ? 3 : 2))
+        OUTER_SPRINT cbmb_row ~~
+        OUTER_FOR (cbmb_p = 1; cbmb_p <= cbmb_max_p; ++cbmb_p) BEGIN
+          OUTER_SPRINT cbmb_sym $cbmb_choices(~%cbmb_l% %cbmb_p%~)
+          LAF cbmb_resolve_choice INT_VAR spell_level = cbmb_l
+            STR_VAR symbol = EVAL ~%cbmb_sym%~ RET cbmb_res = resolved END
+          OUTER_PATCH ~~~~~%cbmb_res%~~~~~ BEGIN
+            LPF cbmb_lua_escape_res RET cbmb_res_esc = escaped cbmb_res_ok = valid END
+          END
+          ACTION_IF cbmb_res_ok BEGIN
+            OUTER_SPRINT cbmb_row ~%cbmb_row%"%cbmb_res_esc%",~
+          END
+        END
+        OUTER_SPRINT cbmb_lua_choices ~%cbmb_lua_choices%  [%cbmb_l%] = { %cbmb_row% },%LNL%~
+      END
+      OUTER_SPRINT cbmb_lua_allow ~~
+      OUTER_FOR (cbmb_lvl = 1; cbmb_lvl <= 20; ++cbmb_lvl) BEGIN
+        OUTER_SPRINT cbmb_allow_row ~~
+        OUTER_FOR (cbmb_l = 1; cbmb_l <= 3; ++cbmb_l) BEGIN
+          OUTER_PATCH ~~ BEGIN
+            LPF cbmo_number STR_VAR table = ~SPLSRCKN~ row = EVAL ~%cbmb_lvl%~ column = EVAL ~%cbmb_l%~ RET cbmb_n = number END
+            SET cbmb_n = cbmb_n < 0 ? 0 : cbmb_n
+          END
+          OUTER_SPRINT cbmb_allow_row ~%cbmb_allow_row%%cbmb_n%,~
+        END
+        OUTER_SPRINT cbmb_lua_allow ~%cbmb_lua_allow%  [%cbmb_lvl%] = { %cbmb_allow_row% },%LNL%~
+      END
+      OUTER_SPRINT cbmb_lua_templates ~~
+      OUTER_SPRINT cbmb_lua_template_levels ~~
+      ACTION_FOR_EACH cbmb_tcre IN BAELOTH BAELOT7 BEGIN
+        ACTION_IF FILE_EXISTS_IN_GAME ~%cbmb_tcre%.CRE~ BEGIN
+          OUTER_SPRINT cbmb_trows ~~
+          OUTER_SET cbmb_tlvl = 0
+          COPY_EXISTING - ~%cbmb_tcre%.CRE~ ~override~
+            LPF cbmo_cre_writable RET cbmo_writable END
+            PATCH_IF cbmo_writable BEGIN
+              READ_BYTE 0x234 cbmb_tlvl
+              READ_LONG 0x2a0 cbmb_tkoff
+              READ_LONG 0x2a4 cbmb_tkcnt
+              PATCH_IF cbmb_tkcnt >= 0 AND cbmb_tkoff >= 0x2d4 AND cbmb_tkoff <= BUFFER_LENGTH AND cbmb_tkcnt <= (BUFFER_LENGTH - cbmb_tkoff) / 12 BEGIN
+                FOR (cbmb_ti = 0; cbmb_ti < cbmb_tkcnt; ++cbmb_ti) BEGIN
+                  SET cbmb_tat = cbmb_tkoff + cbmb_ti * 12
+                  PATCH_IF SHORT_AT (cbmb_tat + 10) = 1 BEGIN
+                    SET cbmb_tsl = (SHORT_AT (cbmb_tat + 8)) + 1
+                    PATCH_IF cbmb_tsl >= 1 AND cbmb_tsl <= 9 BEGIN
+                      LPF cbmb_lua_escape_res INT_VAR offset = cbmb_tat length = 8 RET cbmb_tres_esc = escaped cbmb_tres_ok = valid END
+                      PATCH_IF cbmb_tres_ok BEGIN
+                        SPRINT cbmb_trows ~%cbmb_trows%{ %cbmb_tsl%, "%cbmb_tres_esc%" },~
+                      END
+                    END
+                  END
+                END
+              END
+            END
+          OUTER_SPRINT cbmb_lua_templates ~%cbmb_lua_templates%  %cbmb_tcre% = { %cbmb_trows% },%LNL%~
+          OUTER_SPRINT cbmb_lua_template_levels ~%cbmb_lua_template_levels%  %cbmb_tcre% = %cbmb_tlvl%,%LNL%~
+        END
+      END
+      <<<<<<<< .../cbm-baeloth-runtime.lua
+-- Component 235: live Challenge Mode Baeloth spellbook normalization (EEex).
+CBMBAE = CBMBAE or {}
+CBMBAE.CHOICES = {
+%cbmb_lua_choices%}
+CBMBAE.ALLOW = {
+%cbmb_lua_allow%}
+CBMBAE.TEMPLATES = {
+%cbmb_lua_templates%}
+CBMBAE.TEMPLATE_LEVELS = {
+%cbmb_lua_template_levels%}
+local _TEMPLATE_RES_BY_LVL = {}
+local _TEMPLATE_RES_UNKNOWN_LVL = {}
+for tplName, tplRows in pairs(CBMBAE.TEMPLATES or {}) do
+    local tl = tonumber(type(CBMBAE.TEMPLATE_LEVELS) == "table" and CBMBAE.TEMPLATE_LEVELS[tplName] or nil)
+    if tl ~= nil and tl >= 1 then
+        _TEMPLATE_RES_BY_LVL[tl] = _TEMPLATE_RES_BY_LVL[tl] or {}
+    end
+    if type(tplRows) == "table" then
+        for _, row in ipairs(tplRows) do
+            if type(row) == "table" then
+                local r = row[2]
+                if type(r) == "string" then
+                    local z = string.find(r, string.char(0), 1, true)
+                    if z then r = string.sub(r, 1, z - 1) end
+                    r = string.upper((r:gsub("^%s+", ""):gsub("%s+$", "")))
+                    if r ~= "" then
+                        if tl ~= nil and tl >= 1 then
+                            _TEMPLATE_RES_BY_LVL[tl][r] = true
+                        else
+                            _TEMPLATE_RES_UNKNOWN_LVL[r] = true
+                        end
+                    end
+                end
+            end
+        end
+    end
+end
+local function _isTemplateSpellForLevel(r, effLvl)
+    local byLvl = _TEMPLATE_RES_BY_LVL[effLvl]
+    if byLvl and byLvl[r] then return true end
+    if _TEMPLATE_RES_UNKNOWN_LVL[r] then return true end
+    return false
+end
+CBMBAE._seenIds = CBMBAE._seenIds or {}
+CBMBAE._initialPartyCheckDone = CBMBAE._initialPartyCheckDone or false
+
+local function _norm(s)
+    if type(s) ~= "string" then return "" end
+    local z = string.find(s, string.char(0), 1, true)
+    if z then s = string.sub(s, 1, z - 1) end
+    local a = 1
+    local b = #s
+    while a <= b and string.byte(s, a) <= 32 do a = a + 1 end
+    while b >= a and string.byte(s, b) <= 32 do b = b - 1 end
+    return string.upper(string.sub(s, a, b))
+end
+
+local function _isEnabled()
+    local chm = _G.CBRCHM
+    if type(chm) == "table" and type(chm.IsRuleActive) == "function" then
+        return chm.IsRuleActive("BaelothSpellbook")
+    end
+    return true
+end
+
+local function _applySpellOp(sprite, opcode, res)
+    if type(_G.EEex_GameObject_ApplyEffect) ~= "function" then return false end
+    local ok, applied = pcall(_G.EEex_GameObject_ApplyEffect, sprite, {
+        effectID = opcode,
+        targetType = 1,
+        durationType = 1,
+        m_flags = 2,
+        noSave = 1,
+        immediateResolve = 1,
+        probabilityUpper = 100,
+        probabilityLower = 0,
+        res = res,
+    })
+    return ok == true and applied ~= false
+end
+
+local function _scriptName(sprite)
+    local ok, sn = pcall(function()
+        local obj = sprite.m_scriptName
+        if obj == nil then return nil end
+        if type(obj) == "string" then return obj end
+        return obj:get()
+    end)
+    if ok and type(sn) == "string" then return _norm(sn), false end
+    return "", true
+end
+
+local _OWNED_BAELOTH_RESREFS = {
+    BAELOTH = true,
+    BAELOT7 = true,
+}
+
+local function _isSaveBakedBaelothResref(rr)
+    return type(rr) == "string" and (rr == "*AELOTH" or rr == "*AELOT7" or rr:match("^%*AELOTH") ~= nil)
+end
+
+local function _actorResref(sprite)
+    local okM, r = pcall(function() return sprite.m_resref end)
+    if not okM then return nil, true end
+    if r ~= nil then
+        local okV, val = pcall(function()
+            if type(r) == "string" then return r end
+            if r.get ~= nil then return r:get() end
+            return nil
+        end)
+        if not okV or type(val) ~= "string" then
+            return nil, true
+        end
+        local norm = _norm(val)
+        if norm == "" then return nil, true end
+        return norm, false
+    end
+    local okR2, r2 = pcall(function() return sprite.resref end)
+    if not okR2 then return nil, true end
+    if r2 ~= nil then
+        local okV2, val2 = pcall(function()
+            if type(r2) == "string" then return r2 end
+            if r2.get ~= nil then return r2:get() end
+            return nil
+        end)
+        if not okV2 or type(val2) ~= "string" then
+            return nil, true
+        end
+        local norm2 = _norm(val2)
+        if norm2 == "" then return nil, true end
+        return norm2, false
+    end
+    return nil, true
+end
+
+local function _getLocalInt(sprite, name)
+    if type(_G.EEex_Sprite_GetLocalInt) ~= "function" then return 0, false end
+    local ok, v = pcall(_G.EEex_Sprite_GetLocalInt, sprite, name)
+    local n = ok and tonumber(v) or nil
+    if n == nil then return 0, false end
+    return n, true
+end
+
+local function _hasPersistedBaelothState(sprite)
+    local keys = {
+        "CBM_BAE_INPROG", "CBM_BAE_RSET", "CBM_BAE_NORM", "CBM_BAE_OPS",
+        "CBM_BAE_REMDONE", "CBM_BAE_SNAP", "CBM_BAE_RTLVL", "CBM_BAE_REND",
+        "CBM_BAE_RCLEAN", "CBM_BAE_RN",
+    }
+    local anyErr = false
+    for _, k in ipairs(keys) do
+        local v, okV = _getLocalInt(sprite, k)
+        if not okV then
+            anyErr = true
+        elseif v ~= 0 then
+            return true, false
+        end
+    end
+    return false, anyErr
+end
+
+local function _hasBaelothDialogue(sprite)
+    local sawReadable = false
+    local anyErr = false
+    for _, field in ipairs({ "m_dialog", "m_pDialog" }) do
+        local okObj, obj = pcall(function() return sprite[field] end)
+        if not okObj then
+            anyErr = true
+        elseif obj ~= nil then
+            local okD, d = pcall(function()
+                if type(obj) == "string" then return obj end
+                if obj.get ~= nil then return obj:get() end
+                return nil
+            end)
+            if not okD or type(d) ~= "string" then
+                anyErr = true
+            else
+                local nd = _norm(d)
+                if nd == "" then
+                    anyErr = true
+                else
+                    sawReadable = true
+                    if nd:match("^BAELOTH") ~= nil or nd:match("^BDBAEL") ~= nil then
+                        return true, false
+                    end
+                end
+            end
+        end
+    end
+    if anyErr or not sawReadable then
+        return false, true
+    end
+    return false, false
+end
+
+local function _isOwnedBaelothActor(sprite)
+    if not sprite then return false, false end
+    local sn, snErr = _scriptName(sprite)
+    if sn == "" then
+        local rr, err = _actorResref(sprite)
+        if not err and (_OWNED_BAELOTH_RESREFS[rr] or _isSaveBakedBaelothResref(rr)) then
+            return false, true
+        end
+        if snErr or err then
+            return false, true
+        end
+        return false, false
+    end
+    if sn ~= "BAELOTH" then return false, false end
+    local rr, err = _actorResref(sprite)
+    if err or rr == nil then return false, true end
+    if _OWNED_BAELOTH_RESREFS[rr] then
+        return true, false
+    end
+    if _isSaveBakedBaelothResref(rr) then
+        local hasState, stateErr = _hasPersistedBaelothState(sprite)
+        if hasState then
+            return true, false
+        end
+        local hasDlg, dlgErr = _hasBaelothDialogue(sprite)
+        if hasDlg then
+            return true, false
+        end
+        if stateErr or dlgErr then
+            return false, true
+        end
+        return false, false
+    end
+    return false, false
+end
+
+local function _setLocalInt(sprite, name, val)
+    if type(_G.EEex_Sprite_SetLocalInt) ~= "function" then return false end
+    local ok, res = pcall(_G.EEex_Sprite_SetLocalInt, sprite, name, val)
+    if not ok or res == false then return false end
+    local rb, okRb = _getLocalInt(sprite, name)
+    return okRb and rb == val
+end
+
+local function _worldTime()
+    local ok, t = pcall(function() return EngineGlobals.g_pBaldurChitin.m_pObjectGame.m_worldTime.m_gameTime end)
+    if ok and tonumber(t) ~= nil then return tonumber(t) end
+    return nil
+end
+
+local function _flagReady(flags)
+    local n = tonumber(flags) or 0
+    if type(_G.EEex_BAnd) == "function" then
+        return _G.EEex_BAnd(n, 1) ~= 0
+    end
+    return (n % 2) == 1
+end
+
+local function _readEntryFlags(entry)
+    if not entry then return nil, false end
+    local ok, raw = pcall(function() return entry.m_flags end)
+    if not ok or type(raw) ~= "number" or raw < 0 or raw >= math.huge or math.floor(raw) ~= raw then
+        return nil, false
+    end
+    return raw, true
+end
+
+local function _readKnownSpells(sprite)
+    local byLevelRes = {}
+    local totals = {}
+    local okIter = pcall(function()
+        -- EEex getKnownMageSpellsIterator returns 0-based spell levels (0..8).
+        for slZero, _, rawRes in sprite:getKnownMageSpellsIterator(1, 9) do
+            local level = (tonumber(slZero) or -1) + 1
+            local r = _norm(rawRes)
+            if r ~= "" then
+                totals[r] = (totals[r] or 0) + 1
+                byLevelRes[level] = byLevelRes[level] or {}
+                byLevelRes[level][r] = (byLevelRes[level][r] or 0) + 1
+            end
+        end
+    end)
+    return byLevelRes, totals, okIter
+end
+
+local _matchesAnyDiskTemplate
+local _getMaxDiskTemplateLevel
+local _isPreviouslyRecruited
+
+local function _isSpriteInParty(sprite)
+    if not sprite then return false end
+    local skey = nil
+    local okId, sid = pcall(function() return sprite.m_id end)
+    if okId and sid ~= nil then skey = sid end
+    if type(_G.EEex_Sprite_GetInPortrait) == "function" then
+        for i = 0, 5 do
+            local okP, p = pcall(_G.EEex_Sprite_GetInPortrait, i)
+            if okP and p then
+                if p == sprite then return true end
+                if skey ~= nil then
+                    local okPid, pid = pcall(function() return p.m_id end)
+                    if okPid and pid == skey then return true end
+                end
+            end
+        end
+    end
+    local okC, inC = pcall(function()
+        local objGame = EngineGlobals and EngineGlobals.g_pBaldurChitin and EngineGlobals.g_pBaldurChitin.m_pObjectGame
+        if objGame and objGame.m_characters ~= nil and skey ~= nil then
+            for i = 0, 5 do
+                if objGame.m_characters:get(i) == skey then return true end
+            end
+        end
+        return false
+    end)
+    return okC and inC == true
+end
+
+local function _hasPartialSnapLocals(sprite)
+    for idx = 0, 2 do
+        for _, pfx in ipairs({ "CBM_BAE_SC", "CBM_BAE_SR", "CBM_BAE_HR", "CBM_BAE_MN" }) do
+            local v, okV = _getLocalInt(sprite, pfx .. idx)
+            if not okV then return false, false end
+            if v ~= 0 then return true, true end
+        end
+    end
+    for sl = 1, 3 do
+        local pool = CBMBAE.CHOICES[sl] or {}
+        for pick = 1, #pool do
+            local v, okV = _getLocalInt(sprite, "CBM_BAE_P" .. sl .. "_" .. pick)
+            if not okV then return false, false end
+            if v ~= 0 then return true, true end
+        end
+    end
+    return false, true
+end
+
+local function _clearPartialSnapLocals(sprite)
+    for idx = 0, 2 do
+        for _, pfx in ipairs({ "CBM_BAE_SC", "CBM_BAE_SR", "CBM_BAE_HR", "CBM_BAE_MN" }) do
+            local name = pfx .. idx
+            local v, okV = _getLocalInt(sprite, name)
+            if not okV then return false end
+            if v ~= 0 and not _setLocalInt(sprite, name, 0) then return false end
+        end
+    end
+    for sl = 1, 3 do
+        local pool = CBMBAE.CHOICES[sl] or {}
+        for pick = 1, #pool do
+            local name = "CBM_BAE_P" .. sl .. "_" .. pick
+            local v, okV = _getLocalInt(sprite, name)
+            if not okV then return false end
+            if v ~= 0 and not _setLocalInt(sprite, name, 0) then return false end
+        end
+    end
+    return true
+end
+
+local _spriteKey
+
+local function _hasPendingPlanOrSnap(sprite)
+    local skey = _spriteKey and _spriteKey(sprite) or nil
+    if skey and type(CBMBAE._lockedTargetLvl) == "table" and CBMBAE._lockedTargetLvl[skey] ~= nil then
+        return true, true
+    end
+    local inpV, okI = _getLocalInt(sprite, "CBM_BAE_INPROG")
+    local snapV, okS = _getLocalInt(sprite, "CBM_BAE_SNAP")
+    local tlV, okTl = _getLocalInt(sprite, "CBM_BAE_TLVL")
+    local slV, okSl = _getLocalInt(sprite, "CBM_BAE_SLVL")
+    local rsV, okRs = _getLocalInt(sprite, "CBM_BAE_RSET")
+    local rtV, okRt = _getLocalInt(sprite, "CBM_BAE_RTLVL")
+    local reV, okRe = _getLocalInt(sprite, "CBM_BAE_REND")
+    local rcV, okRc = _getLocalInt(sprite, "CBM_BAE_RCLEAN")
+    local rnV, okRn = _getLocalInt(sprite, "CBM_BAE_RN")
+    if not (okI and okS and okTl and okSl and okRs and okRt and okRe and okRc and okRn) then
+        return false, false
+    end
+    local pending = (inpV ~= 0 or snapV ~= 0 or tlV ~= 0 or slV ~= 0
+        or rsV ~= 0 or rtV ~= 0 or reV ~= 0 or rcV ~= 0 or rnV ~= 0)
+    if pending then
+        return true, true
+    end
+    return _hasPartialSnapLocals(sprite)
+end
+
+local function _checkOneSpriteCarried(p, now, inParty)
+    if not p then return false end
+    local okField, snObj = pcall(function() return p.m_scriptName end)
+    if not okField or snObj == nil then return false end
+    local okSn, sn = pcall(function()
+        return (type(snObj) == "string") and snObj or snObj:get()
+    end)
+    if not okSn or type(sn) ~= "string" then return false end
+    local nsn = _norm(sn)
+    if nsn == "" or nsn == "BAELOTH" then
+        local owned, ownerErr = _isOwnedBaelothActor(p)
+        if ownerErr then return false end
+        if not owned then return true end
+        local normV, okN = _getLocalInt(p, "CBM_BAE_NORM")
+        local joinV, okJ = _getLocalInt(p, "CBM_BAE_JOINED")
+        local pending, okPending = _hasPendingPlanOrSnap(p)
+        if not (okN and okJ and okPending) then return false end
+        if normV == 0 and joinV == 0 and not pending then
+            local okLvl, lvl = pcall(function() return tonumber(p.m_baseStats.m_level1) end)
+            if not okLvl then return false end
+            local _, _, okIter = _readKnownSpells(p)
+            if not okIter then return false end
+            local prevRec, prevErr = _isPreviouslyRecruited(p)
+            if prevErr then return false end
+            local maxTplLvl = _getMaxDiskTemplateLevel()
+            if prevRec or (inParty == true and now ~= nil and now > 30) or (lvl ~= nil and lvl > maxTplLvl) then
+                if not _setLocalInt(p, "CBM_BAE_JOINED", 1) then return false end
+            end
+        end
+    end
+    return true
+end
+
+local function _entrySpellRes(entry)
+    if not entry then return "" end
+    local sidObj = entry.m_spellId
+    if sidObj ~= nil then
+        local sid = (type(sidObj) == "string") and sidObj or sidObj:get()
+        if type(sid) == "string" then
+            local r = _norm(sid)
+            if r ~= "" then return r end
+        end
+    end
+    local rrObj = entry.m_resref
+    if rrObj ~= nil then
+        local rr = (type(rrObj) == "string") and rrObj or rrObj:get()
+        if type(rr) == "string" then
+            local r = _norm(rr)
+            if r ~= "" then return r end
+        end
+    end
+    local rp = entry.res
+    if type(rp) == "string" then
+        return _norm(rp)
+    end
+    return ""
+end
+
+local _PRIOR_RECRUIT_LOCALS = {
+    "KickedOut", "bd_joined", "bd_npc_camp",
+    "BA_BALDUR", "BA_NASHKEL", "BA_FAI", "BA_IRON_THRONE",
+    "BA_CLOAKWOOD", "BA_CANDLEKEEP", "BA_CATACOMBS",
+}
+
+local _PRIOR_RECRUIT_DIALOGS = {
+    BAELOTHJ = true,
+    BAELOTHP = true,
+    BDBAELOP = true,
+    BDBAELOJ = true,
+}
+
+local function _matchesTemplateList(byLevelRes, tplRows)
+    if type(tplRows) ~= "table" then return false end
+    local expected = {}
+    for _, row in ipairs(tplRows) do
+        local sl, res = tonumber(row[1]), _norm(row[2])
+        if sl and res ~= "" then
+            expected[sl] = expected[sl] or {}
+            expected[sl][res] = (expected[sl][res] or 0) + 1
+        end
+    end
+    for sl, resMap in pairs(expected) do
+        local actualMap = byLevelRes[sl]
+        if type(actualMap) ~= "table" then return false end
+        for res, cnt in pairs(resMap) do
+            if (actualMap[res] or 0) ~= cnt then return false end
+        end
+    end
+    for sl, actualMap in pairs(byLevelRes) do
+        local expMap = expected[sl] or {}
+        for res, cnt in pairs(actualMap) do
+            if (expMap[res] or 0) ~= cnt then return false end
+        end
+    end
+    return true
+end
+
+local function _validCreByteLen(v)
+    return type(v) == "number" and v >= 0x2d4 and v < math.huge and math.floor(v) == v
+end
+
+local function _minPosIntField(obj, curMin)
+    if obj == nil then return curMin end
+    for _, fld in ipairs({ "nSize", "m_nResSize", "size" }) do
+        local okSz, sz = pcall(function() return obj[fld] end)
+        if okSz and type(sz) == "number" and sz >= 1 and sz < math.huge and math.floor(sz) == sz then
+            if curMin == nil or sz < curMin then
+                curMin = sz
+            end
+        end
+    end
+    return curMin
+end
+
+local function _readLiveDiskTemplate(tplName)
+    local raw = nil
+    local resSize = nil
+    if type(_G.EEex_Resource_Fetch) == "function" then
+        local okF, res = pcall(_G.EEex_Resource_Fetch, tplName, "CRE")
+        if okF and res ~= nil then
+            local okD, dem = pcall(function() return res:Demand() end)
+            if okD and dem ~= nil then
+                raw = dem
+                resSize = _minPosIntField(res, nil)
+            end
+        end
+    elseif type(_G.EEex_Resource_Demand) == "function" then
+        local okD, dem = pcall(_G.EEex_Resource_Demand, tplName, "CRE")
+        if okD and dem ~= nil then raw = dem end
+    else
+        return nil, nil
+    end
+    if raw == nil then return nil, nil end
+    local n = nil
+    local readU8, readU16, readU32
+    if type(raw) == "string" then
+        n = #raw
+        if not _validCreByteLen(n) then return nil, nil end
+        readU8 = function(off)
+            if off < 0 or off >= n then return nil end
+            return string.byte(raw, off + 1)
+        end
+        readU16 = function(off)
+            if off < 0 or off + 1 >= n then return nil end
+            local b0, b1 = string.byte(raw, off + 1, off + 2)
+            return b0 + b1 * 256
+        end
+        readU32 = function(off)
+            if off < 0 or off + 3 >= n then return nil end
+            local b0, b1, b2, b3 = string.byte(raw, off + 1, off + 4)
+            return b0 + b1 * 256 + b2 * 65536 + b3 * 16777216
+        end
+    elseif type(_G.EEex_UDToPtr) == "function"
+        and type(_G.EEex_ReadU8) == "function"
+        and type(_G.EEex_ReadU16) == "function"
+        and type(_G.EEex_ReadU32) == "function" then
+        n = _minPosIntField(raw, resSize)
+        if not _validCreByteLen(n) then return nil, nil end
+        local okP, ptr = pcall(_G.EEex_UDToPtr, raw)
+        if not okP or not ptr or ptr == 0 then return nil, nil end
+        readU8 = function(off)
+            if off < 0 or off >= n then return nil end
+            local ok, v = pcall(_G.EEex_ReadU8, ptr + off)
+            return ok and tonumber(v) or nil
+        end
+        readU16 = function(off)
+            if off < 0 or off + 1 >= n then return nil end
+            local ok, v = pcall(_G.EEex_ReadU16, ptr + off)
+            return ok and tonumber(v) or nil
+        end
+        readU32 = function(off)
+            if off < 0 or off + 3 >= n then return nil end
+            local ok, v = pcall(_G.EEex_ReadU32, ptr + off)
+            return ok and tonumber(v) or nil
+        end
+    else
+        return nil, nil
+    end
+    local sigChars = {}
+    for i = 0, 7 do
+        local b = readU8(i)
+        if b == nil then return nil, nil end
+        sigChars[#sigChars + 1] = string.char(b)
+    end
+    if table.concat(sigChars) ~= "CRE V1.0" then return nil, nil end
+    local lvl = readU8(0x234)
+    local koff = readU32(0x2a0)
+    local kcnt = readU32(0x2a4)
+    if lvl == nil or koff == nil or kcnt == nil then return nil, nil end
+    if not (kcnt >= 0 and kcnt <= 2000 and math.floor(kcnt) == kcnt and koff >= 0 and math.floor(koff) == koff) then
+        return nil, nil
+    end
+    if kcnt > 0 and (koff < 0x2d4 or koff > n or (kcnt * 12) > (n - koff)) then return nil, nil end
+    local rows = {}
+    for i = 0, kcnt - 1 do
+        local at = koff + i * 12
+        local kind = readU16(at + 10)
+        local slZero = readU16(at + 8)
+        if kind == nil or slZero == nil then return nil, nil end
+        if kind == 1 then
+            local sl = slZero + 1
+            if sl >= 1 and sl <= 9 then
+                local chars = {}
+                for j = 0, 7 do
+                    local b = readU8(at + j)
+                    if b == nil then return nil, nil end
+                    if b == 0 then break end
+                    chars[#chars + 1] = string.char(b)
+                end
+                local r = _norm(table.concat(chars))
+                if r ~= "" then
+                    rows[#rows + 1] = { sl, r }
+                end
+            end
+        end
+    end
+    return rows, lvl
+end
+
+local function _getDiskTemplate(tplName)
+    local liveRows, liveLvl = _readLiveDiskTemplate(tplName)
+    if liveRows ~= nil then
+        return liveRows, liveLvl
+    end
+    local rows = type(CBMBAE.TEMPLATES) == "table" and CBMBAE.TEMPLATES[tplName] or nil
+    local lvl = type(CBMBAE.TEMPLATE_LEVELS) == "table" and tonumber(CBMBAE.TEMPLATE_LEVELS[tplName]) or nil
+    return rows, lvl
+end
+
+_getMaxDiskTemplateLevel = function()
+    local maxLvl = 7
+    local seen = {}
+    for _, name in ipairs({ "BAELOTH", "BAELOT7" }) do
+        seen[name] = true
+        local _, lvl = _getDiskTemplate(name)
+        if lvl ~= nil and lvl > maxLvl then maxLvl = lvl end
+    end
+    if type(CBMBAE.TEMPLATE_LEVELS) == "table" then
+        for name, rawLvl in pairs(CBMBAE.TEMPLATE_LEVELS) do
+            if not seen[name] then
+                local lvl = tonumber(rawLvl)
+                if lvl ~= nil and lvl > maxLvl then maxLvl = lvl end
+            end
+        end
+    end
+    return maxLvl
+end
+
+_matchesAnyDiskTemplate = function(byLevelRes)
+    local seen = {}
+    for _, tplName in ipairs({ "BAELOTH", "BAELOT7" }) do
+        seen[tplName] = true
+        local tplRows = _getDiskTemplate(tplName)
+        if type(tplRows) == "table" and _matchesTemplateList(byLevelRes, tplRows) then
+            return true
+        end
+    end
+    if type(CBMBAE.TEMPLATES) == "table" then
+        for tplName, tplRows in pairs(CBMBAE.TEMPLATES) do
+            if not seen[tplName] and _matchesTemplateList(byLevelRes, tplRows) then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+_isPreviouslyRecruited = function(sprite)
+    for _, name in ipairs(_PRIOR_RECRUIT_LOCALS) do
+        local v, okR = _getLocalInt(sprite, name)
+        if not okR then
+            return false, true
+        end
+        if v ~= 0 then
+            return true, false
+        end
+    end
+    local sawReadableDlg = false
+    for _, field in ipairs({ "m_dialog", "m_pDialog" }) do
+        local okObj, obj = pcall(function() return sprite[field] end)
+        if not okObj then
+            return false, true
+        end
+        if obj ~= nil then
+            local okDlg, dlg = pcall(function()
+                if type(obj) == "string" then return obj end
+                if obj.get ~= nil then return obj:get() end
+                return nil
+            end)
+            if not okDlg or type(dlg) ~= "string" then
+                return false, true
+            end
+            local nd = _norm(dlg)
+            if nd == "" then
+                return false, true
+            end
+            sawReadableDlg = true
+            if _PRIOR_RECRUIT_DIALOGS[nd] then
+                return true, false
+            end
+        end
+    end
+    if not sawReadableDlg then
+        return false, true
+    end
+    return false, false
+end
+
+local function _protectCarriedParty()
+    local sawAny = false
+    local anyUnresolved = false
+    local now = _worldTime()
+    local scanNow = (now ~= nil) and now or 0
+    if type(_G.EEex_Sprite_GetInPortrait) == "function" then
+        for i = 0, 5 do
+            local ok, p = pcall(_G.EEex_Sprite_GetInPortrait, i)
+            if not ok then
+                anyUnresolved = true
+            elseif p then
+                if _checkOneSpriteCarried(p, scanNow, true) then
+                    sawAny = true
+                else
+                    anyUnresolved = true
+                end
+            end
+        end
+    end
+    local okChars = pcall(function()
+        local objGame = EngineGlobals and EngineGlobals.g_pBaldurChitin and EngineGlobals.g_pBaldurChitin.m_pObjectGame
+        if objGame and objGame.m_characters ~= nil then
+            CBMBAE._sawCharactersApi = true
+            if type(_G.EEex_GameObject_Get) ~= "function" then
+                anyUnresolved = true
+                return
+            end
+            for i = 0, 5 do
+                local id = objGame.m_characters:get(i)
+                if type(id) == "number" and id > 0 then
+                    local sp = _G.EEex_GameObject_Get(id)
+                    if sp then
+                        if _checkOneSpriteCarried(sp, scanNow, true) then
+                            sawAny = true
+                        else
+                            anyUnresolved = true
+                        end
+                    else
+                        anyUnresolved = true
+                    end
+                end
+            end
+        elseif CBMBAE._sawCharactersApi == true then
+            anyUnresolved = true
+        end
+    end)
+    if not okChars then
+        anyUnresolved = true
+    end
+    local okNonParty = pcall(function()
+        local objGame = EngineGlobals and EngineGlobals.g_pBaldurChitin and EngineGlobals.g_pBaldurChitin.m_pObjectGame
+        if objGame and objGame.m_nonPartyCharacters ~= nil then
+            if type(_G.EEex_Utility_IterateCPtrList) ~= "function" then
+                anyUnresolved = true
+                return
+            end
+            _G.EEex_Utility_IterateCPtrList(objGame.m_nonPartyCharacters, function(entry)
+                if entry == nil then
+                    anyUnresolved = true
+                    return
+                end
+                if type(entry) == "number" then
+                    if entry <= 0 then return end
+                    if type(_G.EEex_GameObject_Get) ~= "function" then
+                        anyUnresolved = true
+                        return
+                    end
+                    local sp = _G.EEex_GameObject_Get(entry)
+                    if not sp or not _checkOneSpriteCarried(sp, scanNow, false) then
+                        anyUnresolved = true
+                    end
+                    return
+                end
+                local okId, oid = pcall(function() return entry.m_id end)
+                if not okId then
+                    anyUnresolved = true
+                    return
+                end
+                local okSnField, snField = pcall(function() return entry.m_scriptName end)
+                if not okSnField then
+                    anyUnresolved = true
+                    return
+                end
+                local sp = entry
+                if snField == nil and type(oid) == "number" and oid > 0 then
+                    if type(_G.EEex_GameObject_Get) ~= "function" then
+                        anyUnresolved = true
+                        return
+                    end
+                    sp = _G.EEex_GameObject_Get(oid)
+                end
+                if not sp or not _checkOneSpriteCarried(sp, scanNow, false) then
+                    anyUnresolved = true
+                end
+            end)
+        end
+    end)
+    if not okNonParty then
+        anyUnresolved = true
+    end
+    return sawAny and not anyUnresolved
+end
+
+CBMBAE._retryAfterTick = CBMBAE._retryAfterTick or {}
+CBMBAE._pendingSlotSnap = CBMBAE._pendingSlotSnap or {}
+CBMBAE._pendingToRemove = CBMBAE._pendingToRemove or {}
+CBMBAE._lockedTargetLvl = CBMBAE._lockedTargetLvl or {}
+
+_spriteKey = function(sprite)
+    if not sprite then return nil end
+    local ok, id = pcall(function() return sprite.m_id end)
+    if ok and id ~= nil then return tostring(id) end
+    return tostring(sprite)
+end
+
+local function _getRealPlayer1()
+    local hasChars = false
+    local okChar, p1 = pcall(function()
+        local objGame = EngineGlobals and EngineGlobals.g_pBaldurChitin and EngineGlobals.g_pBaldurChitin.m_pObjectGame
+        if objGame and objGame.m_characters ~= nil then
+            hasChars = true
+            CBMBAE._sawCharactersApi = true
+            if type(_G.EEex_GameObject_Get) ~= "function" then
+                return nil
+            end
+            local id = objGame.m_characters:get(0)
+            if type(id) == "number" and id > 0 then
+                return _G.EEex_GameObject_Get(id)
+            end
+            return nil
+        end
+        return nil
+    end)
+    if not okChar then return nil, false end
+    if p1 then return p1, true end
+    if hasChars or CBMBAE._sawCharactersApi == true then return nil, false end
+    if type(_G.EEex_Sprite_GetInPortrait) == "function" then
+        local okP0, p0 = pcall(_G.EEex_Sprite_GetInPortrait, 0)
+        if okP0 and p0 then
+            local owned, ownerErr = _isOwnedBaelothActor(p0)
+            if not owned and not ownerErr then
+                return p0, false
+            end
+        end
+    end
+    return nil, false
+end
+
+local function _sessionIdentity()
+    local p1Id, p1Name = "", ""
+    local p1, fromChars = _getRealPlayer1()
+    if p1 then
+        local okId, id = pcall(function() return p1.m_id end)
+        if okId and id ~= nil then p1Id = tostring(id) end
+        local okN, nm = pcall(function() return p1:getName() end)
+        if okN and type(nm) == "string" then p1Name = nm end
+    end
+    local runId = ""
+    local chm = _G.CBRCHM
+    local p = (type(chm) == "table" and type(chm._state) == "table") and chm._state.profile or nil
+    if type(p) == "table" and type(p.runId) == "string" then runId = p.runId end
+    return p1Id, p1Name, runId, fromChars == true
+end
+
+local function _checkSessionReset()
+    local now = _worldTime()
+    local p1Id, p1Name, runId, fromChars = _sessionIdentity()
+    local adoptingAuth = (fromChars and CBMBAE._p1Authoritative ~= true)
+    local compareP1 = (fromChars and CBMBAE._p1Authoritative == true)
+    local needReset = false
+    if now ~= nil and CBMBAE._lastGameTime ~= nil and now < CBMBAE._lastGameTime then
+        needReset = true
+    elseif compareP1 and p1Id ~= "" and CBMBAE._lastP1Id ~= nil and CBMBAE._lastP1Id ~= "" and p1Id ~= CBMBAE._lastP1Id then
+        needReset = true
+    elseif compareP1 and p1Name ~= "" and CBMBAE._lastP1Name ~= nil and CBMBAE._lastP1Name ~= "" and p1Name ~= CBMBAE._lastP1Name then
+        needReset = true
+    elseif runId ~= "" and CBMBAE._lastRunId ~= nil and CBMBAE._lastRunId ~= "" and runId ~= CBMBAE._lastRunId then
+        needReset = true
+    end
+    if needReset then
+        CBMBAE._initialPartyCheckDone = false
+        CBMBAE._retryAfterTick = {}
+        CBMBAE._pendingSlotSnap = {}
+        CBMBAE._pendingToRemove = {}
+        CBMBAE._lockedTargetLvl = {}
+        CBMBAE._lastP1Id = nil
+        CBMBAE._lastP1Name = nil
+        CBMBAE._lastRunId = nil
+        CBMBAE._p1Authoritative = false
+    end
+    if adoptingAuth or fromChars then
+        if p1Id ~= "" or p1Name ~= "" then
+            CBMBAE._p1Authoritative = true
+            CBMBAE._lastP1Id = (p1Id ~= "") and p1Id or CBMBAE._lastP1Id
+            CBMBAE._lastP1Name = (p1Name ~= "") and p1Name or CBMBAE._lastP1Name
+        end
+    elseif CBMBAE._p1Authoritative ~= true then
+        if p1Id ~= "" then CBMBAE._lastP1Id = p1Id end
+        if p1Name ~= "" then CBMBAE._lastP1Name = p1Name end
+    end
+    if runId ~= "" then CBMBAE._lastRunId = runId end
+    if now ~= nil then CBMBAE._lastGameTime = now end
+end
+
+local function _readLiveSlotSnapshot(sprite)
+    local counts = {}
+    local ready = {}
+    local byResMap = {}
+    local hasResMap = {}
+    local minPerSpell = {}
+    local okSnapCounts = pcall(function()
+        local lvls = sprite.m_memorizedSpellsLevelMage
+        if not lvls then
+            error("missing_level_table")
+        end
+        for idx = 0, 2 do
+            local info = lvls:get(idx)
+            if not info or tonumber(info.m_count) == nil then
+                error("missing_level_info")
+            end
+            counts[idx] = tonumber(info.m_count)
+        end
+    end)
+    local okSnapReady = pcall(function()
+        local lists = sprite.m_memorizedSpellsMage
+        if not lists then
+            error("missing_mem_table")
+        end
+        if type(_G.EEex_Utility_IterateCPtrList) ~= "function" then
+            error("missing_ptr_iterator")
+        end
+        for idx = 0, 2 do
+            local list = lists:getReference(idx)
+            if list == nil then
+                error("missing_mem_list")
+            end
+            local readyCnt = 0
+            local byRes = {}
+            local hasRes = false
+            _G.EEex_Utility_IterateCPtrList(list, function(entry)
+                if entry then
+                    local r = _entrySpellRes(entry)
+                    local isR = _flagReady(entry.m_flags)
+                    if r ~= "" then
+                        hasRes = true
+                        byRes[r] = (byRes[r] or 0) + (isR and 1 or 0)
+                    end
+                    if isR then
+                        readyCnt = readyCnt + 1
+                    end
+                end
+            end)
+            ready[idx] = readyCnt
+            byResMap[idx] = byRes
+            hasResMap[idx] = hasRes
+            local minR = nil
+            for _, cnt in pairs(byRes) do
+                if minR == nil or cnt < minR then minR = cnt end
+            end
+            minPerSpell[idx] = (minR ~= nil) and minR or (counts[idx] or 0)
+        end
+    end)
+    if not okSnapCounts or not okSnapReady then
+        return nil
+    end
+    return {
+        counts = counts,
+        ready = ready,
+        byRes = byResMap,
+        hasRes = hasResMap,
+        minPerSpell = minPerSpell,
+    }
+end
+
+local function _hasLevelBit(mask, sl)
+    if not mask or mask <= 0 or not sl or sl < 1 or sl > 9 then return false end
+    return (math.floor(mask / (2 ^ (sl - 1))) % 2) == 1
+end
+
+local function _addLevelBit(mask, sl)
+    mask = tonumber(mask) or 0
+    if not sl or sl < 1 or sl > 9 then return mask end
+    if _hasLevelBit(mask, sl) then return mask end
+    return mask + (2 ^ (sl - 1))
+end
+
+local function _mergeLevelMask(a, b)
+    local out = 0
+    for sl = 1, 9 do
+        if _hasLevelBit(a, sl) or _hasLevelBit(b, sl) then
+            out = out + (2 ^ (sl - 1))
+        end
+    end
+    return out
+end
+
+local function _readMemorizedWizardSpells(sprite)
+    local byLevelRes = {}
+    local readyByLevelRes = {}
+    local okMem = pcall(function()
+        local lists = sprite.m_memorizedSpellsMage
+        if lists == nil then
+            error("missing_mem_table")
+        end
+        if type(_G.EEex_Utility_IterateCPtrList) ~= "function" then
+            error("missing_ptr_iterator")
+        end
+        for idx = 0, 8 do
+            local okRef, list = pcall(function() return lists:getReference(idx) end)
+            if not okRef or list == nil then
+                error("unreadable_mem_list_" .. tostring(idx))
+            end
+            local sl = idx + 1
+            _G.EEex_Utility_IterateCPtrList(list, function(entry)
+                if entry then
+                    local fl, okFl = _readEntryFlags(entry)
+                    if not okFl then
+                        error("unreadable_mem_flags")
+                    end
+                    local r = _entrySpellRes(entry)
+                    if r ~= "" then
+                        byLevelRes[sl] = byLevelRes[sl] or {}
+                        byLevelRes[sl][r] = (byLevelRes[sl][r] or 0) + 1
+                        if _flagReady(fl) then
+                            readyByLevelRes[sl] = readyByLevelRes[sl] or {}
+                            readyByLevelRes[sl][r] = (readyByLevelRes[sl][r] or 0) + 1
+                        end
+                    end
+                end
+            end)
+        end
+    end)
+    return byLevelRes, readyByLevelRes, okMem
+end
+
+local function _saveSnapToLocals(sprite, counts, ready, byResMap, hasRes, minPerSpell, targetLvl, snapLvl)
+    -- Persist durable target/snapshot levels FIRST before SC0..MN2, P1..P3, and SNAP=1.
+    local tLvl = tonumber(targetLvl) or 0
+    local sLvl = tonumber(snapLvl) or tLvl
+    if not _setLocalInt(sprite, "CBM_BAE_TLVL", tLvl) then
+        -- Single-key TLVL failure must still leave a durable target level on the sprite across reloads.
+        if sLvl > 0 then _setLocalInt(sprite, "CBM_BAE_SLVL", sLvl) end
+        if tLvl > 0 then _setLocalInt(sprite, "CBM_BAE_RTLVL", tLvl) end
+        return false
+    end
+    if not _setLocalInt(sprite, "CBM_BAE_SLVL", sLvl) then return false end
+    for idx = 0, 2 do
+        if not _setLocalInt(sprite, "CBM_BAE_SC" .. idx, (counts[idx] or 0) + 1) then return false end
+        if not _setLocalInt(sprite, "CBM_BAE_SR" .. idx, (ready[idx] or 0) + 1) then return false end
+        if not _setLocalInt(sprite, "CBM_BAE_HR" .. idx, hasRes[idx] and 2 or 1) then return false end
+        if not _setLocalInt(sprite, "CBM_BAE_MN" .. idx, (minPerSpell[idx] or 0) + 1) then return false end
+    end
+    for sl = 1, 3 do
+        local idx = sl - 1
+        local byRes = byResMap[idx] or {}
+        local pool = CBMBAE.CHOICES[sl] or {}
+        for pick = 1, #pool do
+            local r = _norm(pool[pick])
+            local val = (r ~= "" and byRes[r] ~= nil) and (byRes[r] + 1) or 0
+            if not _setLocalInt(sprite, "CBM_BAE_P" .. sl .. "_" .. pick, val) then return false end
+        end
+    end
+    return _setLocalInt(sprite, "CBM_BAE_SNAP", 1)
+end
+
+local function _loadSnapFromLocals(sprite)
+    local snapV, okSnap = _getLocalInt(sprite, "CBM_BAE_SNAP")
+    if not okSnap or snapV ~= 1 then return nil end
+    local counts, ready, hasRes, minPerSpell, byResMap = {}, {}, {}, {}, {}
+    for idx = 0, 2 do
+        local sc, okSc = _getLocalInt(sprite, "CBM_BAE_SC" .. idx)
+        local sr, okSr = _getLocalInt(sprite, "CBM_BAE_SR" .. idx)
+        local hr, okHr = _getLocalInt(sprite, "CBM_BAE_HR" .. idx)
+        local mn, okMn = _getLocalInt(sprite, "CBM_BAE_MN" .. idx)
+        if not (okSc and okSr and okHr and okMn) or sc < 1 or sr < 1 or (hr ~= 1 and hr ~= 2) or mn < 1 then
+            return nil
+        end
+        counts[idx] = sc - 1
+        ready[idx] = sr - 1
+        hasRes[idx] = (hr == 2)
+        minPerSpell[idx] = mn - 1
+    end
+    for sl = 1, 3 do
+        local idx = sl - 1
+        local byRes = {}
+        local pool = CBMBAE.CHOICES[sl] or {}
+        for pick = 1, #pool do
+            local val, okVal = _getLocalInt(sprite, "CBM_BAE_P" .. sl .. "_" .. pick)
+            if not okVal or val < 0 then
+                return nil
+            end
+            local r = _norm(pool[pick])
+            if val >= 1 and r ~= "" then
+                byRes[r] = val - 1
+            end
+        end
+        byResMap[idx] = byRes
+    end
+    local slvl, okSlvl = _getLocalInt(sprite, "CBM_BAE_SLVL")
+    local tlvl, okTlvl = _getLocalInt(sprite, "CBM_BAE_TLVL")
+    if not okSlvl or not okTlvl then return nil end
+    local snapLvl = (slvl >= 1 and slvl <= 20) and slvl or ((tlvl >= 1 and tlvl <= 20) and tlvl or nil)
+    return {
+        counts = counts,
+        ready = ready,
+        byRes = byResMap,
+        hasRes = hasRes,
+        minPerSpell = minPerSpell,
+        snapLvl = snapLvl,
+    }
+end
+
+local function _packResHalf(str4)
+    local acc = 0
+    local mult = 1
+    for i = 1, 4 do
+        local b = (i <= #str4) and string.byte(str4, i) or 0
+        if b < 0 or b >= 128 then return nil end
+        acc = acc + b * mult
+        mult = mult * 128
+    end
+    return acc
+end
+
+local function _unpackResHalf(val)
+    local n = tonumber(val) or 0
+    if n < 0 or math.floor(n) ~= n then return "" end
+    local chars = {}
+    for _ = 1, 4 do
+        local b = n % 128
+        if b == 0 then break end
+        chars[#chars + 1] = string.char(b)
+        n = math.floor(n / 128)
+    end
+    return table.concat(chars)
+end
+
+local function _savePendingRemovalsToLocals(sprite, remList, targetLvl)
+    local count = #remList
+    -- Persist original target level FIRST so no partial plan marker can ever outlive a missing RTLVL.
+    if not _setLocalInt(sprite, "CBM_BAE_RTLVL", tonumber(targetLvl) or 0) then return false end
+    for i = 1, count do
+        local item = remList[i]
+        local res = _norm(item.res):sub(1, 8)
+        local lo = _packResHalf(res:sub(1, 4))
+        local hi = _packResHalf(res:sub(5, 8))
+        if lo == nil or hi == nil then return false end
+        if not _setLocalInt(sprite, "CBM_BAE_R" .. i .. "A", lo + 1) then return false end
+        if not _setLocalInt(sprite, "CBM_BAE_R" .. i .. "B", hi + 1) then return false end
+        if not _setLocalInt(sprite, "CBM_BAE_RD" .. i, item.dupWanted and 1 or 0) then return false end
+        if not _setLocalInt(sprite, "CBM_BAE_R" .. i .. "S", item.issued and 1 or 0) then return false end
+        if not _setLocalInt(sprite, "CBM_BAE_R" .. i .. "P", item.inFlight and 1 or 0) then return false end
+        if not _setLocalInt(sprite, "CBM_BAE_R" .. i .. "O", tonumber(item.orphanMask) or 0) then return false end
+        if not _setLocalInt(sprite, "CBM_BAE_R" .. i .. "X", 0) then return false end
+        item.slotIndex = i
+    end
+    if not _setLocalInt(sprite, "CBM_BAE_REND", count) then return false end
+    if not _setLocalInt(sprite, "CBM_BAE_RN", count) then return false end
+    if not _setLocalInt(sprite, "CBM_BAE_RCLEAN", 1) then return false end
+    return _setLocalInt(sprite, "CBM_BAE_RSET", 1)
+end
+
+local function _clearRemovalLocals(sprite)
+    local rendV, okRend = _getLocalInt(sprite, "CBM_BAE_REND")
+    local rnV, okRn = _getLocalInt(sprite, "CBM_BAE_RN")
+    if not (okRend and okRn) then return false end
+    local hi = (rendV > rnV) and rendV or rnV
+    for i = 1, hi do
+        if not _setLocalInt(sprite, "CBM_BAE_R" .. i .. "A", 0) then return false end
+        if not _setLocalInt(sprite, "CBM_BAE_R" .. i .. "B", 0) then return false end
+        if not _setLocalInt(sprite, "CBM_BAE_RD" .. i, 0) then return false end
+        if not _setLocalInt(sprite, "CBM_BAE_R" .. i .. "S", 0) then return false end
+        if not _setLocalInt(sprite, "CBM_BAE_R" .. i .. "P", 0) then return false end
+        if not _setLocalInt(sprite, "CBM_BAE_R" .. i .. "O", 0) then return false end
+        if not _setLocalInt(sprite, "CBM_BAE_R" .. i .. "X", 0) then return false end
+    end
+    local rtlvlV, okRtlvl = _getLocalInt(sprite, "CBM_BAE_RTLVL")
+    local rsV, okRs = _getLocalInt(sprite, "CBM_BAE_RSET")
+    local rcV, okRc = _getLocalInt(sprite, "CBM_BAE_RCLEAN")
+    if not (okRtlvl and okRs and okRc) then return false end
+    if rnV ~= 0 and not _setLocalInt(sprite, "CBM_BAE_RN", 0) then return false end
+    if rendV ~= 0 and not _setLocalInt(sprite, "CBM_BAE_REND", 0) then return false end
+    if rsV ~= 0 and not _setLocalInt(sprite, "CBM_BAE_RSET", 0) then return false end
+    if rcV ~= 0 and not _setLocalInt(sprite, "CBM_BAE_RCLEAN", 0) then return false end
+    if rtlvlV ~= 0 and not _setLocalInt(sprite, "CBM_BAE_RTLVL", 0) then return false end
+    return true
+end
+
+local function _readRemovalSlots(sprite, scanEnd)
+    local list = {}
+    for i = 1, scanEnd do
+        local xV, okX = _getLocalInt(sprite, "CBM_BAE_R" .. i .. "X")
+        if not okX then return nil, false end
+        if xV == 0 then
+            local loV, okLo = _getLocalInt(sprite, "CBM_BAE_R" .. i .. "A")
+            local hiV, okHi = _getLocalInt(sprite, "CBM_BAE_R" .. i .. "B")
+            local dupV, okDup = _getLocalInt(sprite, "CBM_BAE_RD" .. i)
+            local stV, okSt = _getLocalInt(sprite, "CBM_BAE_R" .. i .. "S")
+            local pV, okP = _getLocalInt(sprite, "CBM_BAE_R" .. i .. "P")
+            local oV, okO = _getLocalInt(sprite, "CBM_BAE_R" .. i .. "O")
+            if not (okLo and okHi and okDup and okSt and okP and okO) or loV < 1 or hiV < 1 or oV < 0 or oV > 511 then
+                return nil, false
+            end
+            local res = _norm(_unpackResHalf(loV - 1) .. _unpackResHalf(hiV - 1))
+            if res == "" then return nil, false end
+            list[#list + 1] = {
+                res = res,
+                dupWanted = (dupV ~= 0),
+                issued = (stV ~= 0),
+                inFlight = (pV ~= 0),
+                orphanMask = oV,
+                slotIndex = i,
+            }
+        end
+    end
+    return list, true
+end
+
+local function _loadPendingRemovalsFromLocals(sprite)
+    local rsetV, okRset = _getLocalInt(sprite, "CBM_BAE_RSET")
+    local rtlvlV, okRtlvl = _getLocalInt(sprite, "CBM_BAE_RTLVL")
+    local rendV, okRend = _getLocalInt(sprite, "CBM_BAE_REND")
+    local cnt, okCnt = _getLocalInt(sprite, "CBM_BAE_RN")
+    local rcV, okRc = _getLocalInt(sprite, "CBM_BAE_RCLEAN")
+    if not (okRset and okRtlvl and okRend and okCnt and okRc) then
+        return nil, false, nil, false, true, false
+    end
+    if cnt < 0 or rendV < 0 then
+        return nil, true, nil, false, true, false
+    end
+    local hasAnyMarker = (rsetV ~= 0 or rtlvlV ~= 0 or rendV ~= 0 or rcV ~= 0 or cnt ~= 0)
+    local effRtlvl = (rtlvlV >= 1 and rtlvlV <= 20) and rtlvlV or nil
+    if hasAnyMarker and effRtlvl == nil then
+        -- Recover durable target level from the snapshot written before _savePendingRemovalsToLocals.
+        local tlV, okTl = _getLocalInt(sprite, "CBM_BAE_TLVL")
+        if not okTl then
+            return nil, false, nil, hasAnyMarker, true, false
+        end
+        if tlV >= 1 and tlV <= 20 then
+            effRtlvl = tlV
+        end
+    end
+    if rsetV ~= 1 then
+        if rcV == 1 and effRtlvl ~= nil and rendV >= cnt then
+            local scanEnd = (rendV > cnt) and rendV or cnt
+            local list, okSlots = _readRemovalSlots(sprite, scanEnd)
+            if not okSlots then
+                return nil, false, effRtlvl, true, true, false
+            end
+            return list, true, effRtlvl, false, false, true
+        end
+        local hasPartial = (rtlvlV ~= 0 or rendV ~= 0 or rcV ~= 0 or cnt ~= 0)
+        return nil, false, effRtlvl, hasPartial, false, false
+    end
+    if effRtlvl == nil then
+        return nil, true, nil, true, true, false
+    end
+    local scanEnd = (rendV > cnt) and rendV or cnt
+    local list, okSlots = _readRemovalSlots(sprite, scanEnd)
+    if not okSlots then
+        return nil, true, effRtlvl, false, true, false
+    end
+    return list, true, effRtlvl, false, false, (rtlvlV <= 0)
+end
+
+function CBMBAE.NormalizeSprite(sprite)
+    if not sprite then return false end
+    local owned, ownerErr = _isOwnedBaelothActor(sprite)
+    if ownerErr or not owned then return false end
+    local now = _worldTime() or 0
+    local skey = _spriteKey(sprite)
+    local normVal, okNorm = _getLocalInt(sprite, "CBM_BAE_NORM")
+    local joinedVal, okJoined = _getLocalInt(sprite, "CBM_BAE_JOINED")
+    local inprogVal, okInprog = _getLocalInt(sprite, "CBM_BAE_INPROG")
+    local snapVal, okSnap = _getLocalInt(sprite, "CBM_BAE_SNAP")
+    local rsetFastVal, okRsetFast = _getLocalInt(sprite, "CBM_BAE_RSET")
+    local rnFastVal, okRnFast = _getLocalInt(sprite, "CBM_BAE_RN")
+    local rendFastVal, okRendFast = _getLocalInt(sprite, "CBM_BAE_REND")
+    local rcleanFastVal, okRcleanFast = _getLocalInt(sprite, "CBM_BAE_RCLEAN")
+    local rtlvlFastVal, okRtlvlFast = _getLocalInt(sprite, "CBM_BAE_RTLVL")
+    local tlvlFastVal, okTlvlFast = _getLocalInt(sprite, "CBM_BAE_TLVL")
+    local slvlFastVal, okSlvlFast = _getLocalInt(sprite, "CBM_BAE_SLVL")
+    if okNorm and okJoined and okInprog and okSnap
+        and okRsetFast and okRnFast and okRendFast and okRcleanFast and okRtlvlFast and okTlvlFast and okSlvlFast
+        and normVal ~= 0 and joinedVal ~= 0 and inprogVal == 0 and snapVal == 0
+        and rsetFastVal == 0 and rnFastVal == 0 and rendFastVal == 0 and rcleanFastVal == 0
+        and rtlvlFastVal == 0 and tlvlFastVal == 0 and slvlFastVal == 0 then
+        return false
+    end
+    local opsVal, okOps = _getLocalInt(sprite, "CBM_BAE_OPS")
+    local remdoneVal, okRemdone = _getLocalInt(sprite, "CBM_BAE_REMDONE")
+    local retryAfter = skey and CBMBAE._retryAfterTick[skey] or nil
+    if retryAfter ~= nil and now >= 0 and now < retryAfter then
+        return false
+    end
+    if not (okNorm and okJoined and okInprog and okSnap and okOps and okRemdone) then
+        if skey then CBMBAE._retryAfterTick[skey] = now + 450 end
+        return false
+    end
+    -- Resume final marker cleanup if spells were already normalized (CBM_BAE_NORM=1)
+    -- and a subsequent JOINED/INPROG/TLVL/OPS/REMDONE/RSET/RN/SNAP write failed.
+    if normVal ~= 0 then
+        local jOk = (joinedVal ~= 0) or _setLocalInt(sprite, "CBM_BAE_JOINED", 1)
+        local iOk = jOk and ((inprogVal == 0) or _setLocalInt(sprite, "CBM_BAE_INPROG", 0))
+        local tVal, okT = _getLocalInt(sprite, "CBM_BAE_TLVL")
+        local tOk = iOk and ((okT and tVal == 0) or _setLocalInt(sprite, "CBM_BAE_TLVL", 0))
+        local oOk = tOk and ((opsVal == 0) or _setLocalInt(sprite, "CBM_BAE_OPS", 0))
+        local rOk = oOk and ((remdoneVal == 0) or _setLocalInt(sprite, "CBM_BAE_REMDONE", 0))
+        local remClrOk = rOk and _clearRemovalLocals(sprite)
+        local slV, okSl = _getLocalInt(sprite, "CBM_BAE_SLVL")
+        local slOk = remClrOk and ((okSl and slV == 0) or _setLocalInt(sprite, "CBM_BAE_SLVL", 0))
+        local sOk = slOk and ((snapVal == 0) or _setLocalInt(sprite, "CBM_BAE_SNAP", 0))
+        if jOk and iOk and tOk and oOk and rOk and remClrOk and slOk and sOk then
+            if skey then
+                CBMBAE._retryAfterTick[skey] = nil
+                CBMBAE._pendingSlotSnap[skey] = nil
+                CBMBAE._pendingToRemove[skey] = nil
+                CBMBAE._lockedTargetLvl[skey] = nil
+            end
+            return true
+        end
+        if skey then CBMBAE._retryAfterTick[skey] = now + 450 end
+        return false
+    end
+    if not (okRsetFast and okRtlvlFast and okRendFast and okRcleanFast and okRnFast and okTlvlFast and okSlvlFast) then
+        if skey then CBMBAE._retryAfterTick[skey] = now + 450 end
+        return false
+    end
+    local hasPartialSnapLocals, okPartialSnap = false, true
+    if snapVal == 0 then
+        hasPartialSnapLocals, okPartialSnap = _hasPartialSnapLocals(sprite)
+        if not okPartialSnap then
+            if skey then CBMBAE._retryAfterTick[skey] = now + 450 end
+            return false
+        end
+    end
+    local memLockTl = skey and CBMBAE._lockedTargetLvl[skey] or nil
+    if type(memLockTl) ~= "number" or memLockTl < 1 or memLockTl > 20 then memLockTl = nil end
+    local hasAnyPlanMarker = (rsetFastVal ~= 0 or rtlvlFastVal ~= 0 or rendFastVal ~= 0
+        or rcleanFastVal ~= 0 or rnFastVal ~= 0 or snapVal ~= 0 or tlvlFastVal ~= 0
+        or slvlFastVal ~= 0 or hasPartialSnapLocals or memLockTl ~= nil)
+    if joinedVal ~= 0 and inprogVal == 0 and not hasAnyPlanMarker then return false end
+    local okLvl, lvl = pcall(function() return tonumber(sprite.m_baseStats.m_level1) end)
+    if not okLvl or not lvl or lvl < 1 then return false end
+    local maxTplLvl = _getMaxDiskTemplateLevel()
+    if not _isEnabled() then
+        -- Mark as already in play only when Baeloth is actually in the party while disabled
+        -- so an unrecruited high-level template stays normalizable if enabled before recruitment.
+        if lvl > maxTplLvl and inprogVal == 0 and not hasAnyPlanMarker and _isSpriteInParty(sprite) then
+            _setLocalInt(sprite, "CBM_BAE_JOINED", 1)
+        end
+        return false
+    end
+    local persistedRem, hasPersistedRem, persistedRtlvl, hasPartialPlan, remReadErr, needsPlanHeader = nil, false, nil, false, false, false
+    if remdoneVal == 0 then
+        persistedRem, hasPersistedRem, persistedRtlvl, hasPartialPlan, remReadErr, needsPlanHeader = _loadPendingRemovalsFromLocals(sprite)
+        if remReadErr then
+            if skey then CBMBAE._retryAfterTick[skey] = now + 450 end
+            return false
+        end
+    end
+    local keepOnlyAddOnPartial = false
+    local hasSnapLock = false
+    if hasPartialPlan then
+        local lockLvl = persistedRtlvl
+        if lockLvl == nil then
+            -- Neither RTLVL nor TLVL survived with partial plan markers present:
+            -- defer destructive processing instead of rebuilding removals against a leveled-up spellbook.
+            if skey then CBMBAE._retryAfterTick[skey] = now + 450 end
+            return false
+        elseif lvl > lockLvl then
+            -- Partial plan persisted (RSET=0, RCLEAN=0, zero op172 ran) and player leveled up:
+            -- never rebuild removals from the higher leveled-up spellbook.
+            keepOnlyAddOnPartial = true
+        else
+            if not _clearRemovalLocals(sprite) then
+                if skey then CBMBAE._retryAfterTick[skey] = now + 450 end
+                return false
+            end
+            hasPartialPlan = false
+        end
+    elseif not hasPersistedRem and remdoneVal == 0 and opsVal == 0
+        and (snapVal == 1 or tlvlFastVal ~= 0 or slvlFastVal ~= 0 or hasPartialSnapLocals or memLockTl ~= nil) then
+        -- Recover durable target/snapshot level if _saveSnapToLocals, initial RTLVL, or INPROG/REMDONE was interrupted.
+        local lockTl = nil
+        if tlvlFastVal >= 1 and tlvlFastVal <= 20 then
+            lockTl = tlvlFastVal
+        elseif slvlFastVal >= 1 and slvlFastVal <= 20 then
+            lockTl = slvlFastVal
+        elseif memLockTl ~= nil then
+            lockTl = memLockTl
+        end
+        if lockTl == nil then
+            if inprogVal == 0 or snapVal == 0 then
+                -- Partial snapshot write with neither valid TLVL nor SLVL (legacy partial state):
+                -- defer instead of running destructive op172 against a potentially leveled-up spellbook.
+                if skey then CBMBAE._retryAfterTick[skey] = now + 450 end
+                return false
+            end
+        elseif lvl > lockTl then
+            persistedRtlvl = lockTl
+            keepOnlyAddOnPartial = true
+            hasSnapLock = true
+        elseif snapVal == 0 and inprogVal == 0 and opsVal == 0 then
+            if not _clearPartialSnapLocals(sprite)
+                or (slvlFastVal ~= 0 and not _setLocalInt(sprite, "CBM_BAE_SLVL", 0))
+                or (tlvlFastVal ~= 0 and not _setLocalInt(sprite, "CBM_BAE_TLVL", 0)) then
+                if skey then CBMBAE._retryAfterTick[skey] = now + 450 end
+                return false
+            end
+            hasPartialSnapLocals = false
+        end
+    end
+    local byLevelRes, _, okIter = _readKnownSpells(sprite)
+    if not okIter then return false end
+    if lvl > maxTplLvl and inprogVal == 0 and not hasPersistedRem and not hasPartialPlan and not hasSnapLock then
+        _setLocalInt(sprite, "CBM_BAE_JOINED", 1)
+        return false
+    end
+    if inprogVal == 0 and not hasPersistedRem and not hasPartialPlan and not hasSnapLock then
+        local prevRec, prevReadErr = _isPreviouslyRecruited(sprite)
+        if prevReadErr then
+            if skey then CBMBAE._retryAfterTick[skey] = now + 450 end
+            return false
+        end
+        if prevRec then
+            _setLocalInt(sprite, "CBM_BAE_JOINED", 1)
+            return false
+        end
+    end
+    local memByLevelRes, _, okMemRead = _readMemorizedWizardSpells(sprite)
+    if not okMemRead then
+        if skey then CBMBAE._retryAfterTick[skey] = now + 450 end
+        return false
+    end
+    local effLvl = (lvl <= 20) and lvl or 20
+    if (hasPersistedRem or hasPartialPlan or hasSnapLock) and persistedRtlvl ~= nil and persistedRtlvl >= 1 and persistedRtlvl <= 20 then
+        effLvl = persistedRtlvl
+    end
+    if inprogVal ~= 0 then
+        local savedTl, okTl = _getLocalInt(sprite, "CBM_BAE_TLVL")
+        if not okTl then
+            if skey then CBMBAE._retryAfterTick[skey] = now + 450 end
+            return false
+        end
+        if savedTl >= 1 and savedTl <= 20 then
+            effLvl = savedTl
+        elseif (hasPersistedRem or hasPartialPlan) and persistedRtlvl ~= nil and persistedRtlvl >= 1 and persistedRtlvl <= 20 then
+            effLvl = persistedRtlvl
+        elseif opsVal ~= 0 then
+            if skey then CBMBAE._retryAfterTick[skey] = now + 450 end
+            return false
+        elseif effLvl > maxTplLvl then
+            effLvl = maxTplLvl
+        end
+    end
+    local allow = CBMBAE.ALLOW[effLvl] or CBMBAE.ALLOW[7] or CBMBAE.ALLOW[20]
+    if not allow then return false end
+
+    local wanted = {}
+    local ordered = {}
+    local seenOrdered = {}
+    for sl = 1, 3 do
+        local pool = CBMBAE.CHOICES[sl] or {}
+        local cap = allow[sl] or 0
+        local count = cap < #pool and cap or #pool
+        wanted[sl] = {}
+        for i = 1, count do
+            local r = _norm(pool[i])
+            if r ~= "" then
+                wanted[sl][r] = true
+                if not seenOrdered[r] then
+                    seenOrdered[r] = true
+                    ordered[#ordered + 1] = { level = sl, res = r }
+                end
+            end
+        end
+    end
+
+    local remList = {}
+    local toRemoveSet = {}
+    local orphanMaskByRes = {}
+    local orphanEntryByRes = {}
+    local seenCount = {}
+    for level, resMap in pairs(byLevelRes) do
+        for r, cnt in pairs(resMap) do
+            if wanted[level] and wanted[level][r] then
+                seenCount[r] = (seenCount[r] or 0) + cnt
+            end
+        end
+    end
+    if inprogVal ~= 0 and remdoneVal ~= 0 then
+        -- All initially computed removals already succeeded; keep every newly learned non-wanted spell.
+        remList = {}
+    elseif keepOnlyAddOnPartial then
+        remList = {}
+    elseif persistedRem ~= nil then
+        local seenPersisted = {}
+        for _, entry in ipairs(persistedRem) do
+            if not seenPersisted[entry.res] then
+                seenPersisted[entry.res] = true
+                local oMask = tonumber(entry.orphanMask) or 0
+                if oMask == 0 then
+                    toRemoveSet[entry.res] = true
+                else
+                    orphanMaskByRes[entry.res] = _mergeLevelMask(orphanMaskByRes[entry.res] or 0, oMask)
+                end
+                remList[#remList + 1] = {
+                    res = entry.res,
+                    dupWanted = (entry.dupWanted == true),
+                    issued = (entry.issued == true),
+                    inFlight = (entry.inFlight == true),
+                    orphanMask = oMask,
+                    slotIndex = entry.slotIndex,
+                }
+            end
+        end
+    elseif inprogVal ~= 0 and lvl > effLvl then
+        if opsVal == 0 then
+            -- No op172/op171 ran yet and player leveled up past locked effLvl: preserve all live spells.
+            remList = {}
+        else
+            -- Legacy mid-retry upgrade without persisted removal list: consult session cache only,
+            -- never guess removals from sorted live resrefs (protects newly learned spells after cold reload).
+            local cachedMap = skey and CBMBAE._pendingToRemove[skey] or nil
+            if cachedMap == nil then
+                if skey then CBMBAE._retryAfterTick[skey] = now + 450 end
+                return false
+            end
+            local cKeys = {}
+            for r, flag in pairs(cachedMap) do
+                if flag then cKeys[#cKeys + 1] = r end
+            end
+            table.sort(cKeys)
+            for _, r in ipairs(cKeys) do
+                toRemoveSet[r] = true
+                remList[#remList + 1] = { res = r, dupWanted = (seenCount[r] or 0) > 1, issued = false, inFlight = false, orphanMask = 0 }
+            end
+        end
+    else
+        for level, resMap in pairs(byLevelRes) do
+            for r, _ in pairs(resMap) do
+                if not (wanted[level] and wanted[level][r]) and not toRemoveSet[r] then
+                    toRemoveSet[r] = true
+                    remList[#remList + 1] = { res = r, dupWanted = false, issued = false, inFlight = false, orphanMask = 0 }
+                end
+            end
+        end
+        for level, resMap in pairs(memByLevelRes) do
+            for r, _ in pairs(resMap) do
+                if not (wanted[level] and wanted[level][r]) and not toRemoveSet[r] then
+                    local existing = orphanEntryByRes[r]
+                    if existing then
+                        existing.orphanMask = _addLevelBit(existing.orphanMask, level)
+                        orphanMaskByRes[r] = existing.orphanMask
+                    else
+                        local mask = _addLevelBit(0, level)
+                        local entry = { res = r, dupWanted = false, issued = false, inFlight = false, orphanMask = mask }
+                        orphanEntryByRes[r] = entry
+                        orphanMaskByRes[r] = mask
+                        remList[#remList + 1] = entry
+                    end
+                end
+            end
+        end
+        for r, cnt in pairs(seenCount) do
+            if cnt > 1 and not toRemoveSet[r] then
+                if orphanEntryByRes[r] then
+                    orphanEntryByRes[r].orphanMask = 0
+                    orphanEntryByRes[r].dupWanted = true
+                    orphanMaskByRes[r] = nil
+                    toRemoveSet[r] = true
+                else
+                    toRemoveSet[r] = true
+                    remList[#remList + 1] = { res = r, dupWanted = true, issued = false, inFlight = false, orphanMask = 0 }
+                end
+            end
+        end
+        table.sort(remList, function(a, b) return a.res < b.res end)
+    end
+    local toRemove = {}
+    for _, entry in ipairs(remList) do
+        if (entry.orphanMask or 0) == 0 then
+            toRemove[#toRemove + 1] = entry.res
+        end
+    end
+
+    -- Snapshot remaining Sorcerer daily casts for levels 1..3 (0-based indices 0..2)
+    -- plus per-spell ready memorized counts (m_flags bit 0) so spent casts stay spent
+    -- without redistributing readiness between spells. Reuse any pre-normalization snapshot
+    -- on retry after a transient clamp failure so refilled slots are never re-snapshotted.
+    local savedCounts, savedReady, savedReadyByRes, savedHasRes, savedMinPerSpell, savedSnapLvl
+    local priorSnap = nil
+    if inprogVal ~= 0 and opsVal ~= 0 then
+        priorSnap = skey and CBMBAE._pendingSlotSnap[skey] or nil
+        if priorSnap == nil then
+            priorSnap = _loadSnapFromLocals(sprite)
+            if priorSnap == nil then
+                if skey then CBMBAE._retryAfterTick[skey] = now + 450 end
+                return false
+            end
+            if skey then CBMBAE._pendingSlotSnap[skey] = priorSnap end
+        end
+        local liveSnap = _readLiveSlotSnapshot(sprite)
+        if liveSnap == nil then
+            if skey then CBMBAE._retryAfterTick[skey] = now + 450 end
+            return false
+        end
+        local tightened = false
+        for idx = 0, 2 do
+            if liveSnap.counts[idx] ~= nil and (priorSnap.counts[idx] == nil or liveSnap.counts[idx] < priorSnap.counts[idx]) then
+                priorSnap.counts[idx] = liveSnap.counts[idx]
+                tightened = true
+            end
+            if liveSnap.ready[idx] ~= nil and (priorSnap.ready[idx] == nil or liveSnap.ready[idx] < priorSnap.ready[idx]) then
+                priorSnap.ready[idx] = liveSnap.ready[idx]
+                tightened = true
+            end
+            if liveSnap.hasRes[idx] then
+                priorSnap.byRes[idx] = priorSnap.byRes[idx] or {}
+                for r, lcnt in pairs(liveSnap.byRes[idx] or {}) do
+                    local pcnt = priorSnap.byRes[idx][r]
+                    if pcnt ~= nil then
+                        if lcnt < pcnt then
+                            priorSnap.byRes[idx][r] = lcnt
+                            tightened = true
+                        end
+                    elseif priorSnap.hasRes[idx] and lcnt < (priorSnap.minPerSpell[idx] or 0) then
+                        priorSnap.byRes[idx][r] = lcnt
+                        tightened = true
+                    end
+                end
+                if liveSnap.minPerSpell[idx] ~= nil and (priorSnap.minPerSpell[idx] == nil or liveSnap.minPerSpell[idx] < priorSnap.minPerSpell[idx]) then
+                    priorSnap.minPerSpell[idx] = liveSnap.minPerSpell[idx]
+                    tightened = true
+                end
+            end
+        end
+        if tightened then
+            if not _saveSnapToLocals(sprite, priorSnap.counts, priorSnap.ready, priorSnap.byRes, priorSnap.hasRes, priorSnap.minPerSpell, effLvl, priorSnap.snapLvl or effLvl) then
+                if skey then CBMBAE._retryAfterTick[skey] = now + 450 end
+                return false
+            end
+        end
+    elseif skey then
+        CBMBAE._pendingSlotSnap[skey] = nil
+    end
+    if type(priorSnap) == "table" then
+        savedCounts = priorSnap.counts
+        savedReady = priorSnap.ready
+        savedReadyByRes = priorSnap.byRes
+        savedHasRes = priorSnap.hasRes
+        savedMinPerSpell = priorSnap.minPerSpell
+        savedSnapLvl = priorSnap.snapLvl or effLvl
+    else
+        local liveSnap = _readLiveSlotSnapshot(sprite)
+        if liveSnap == nil then
+            if skey then CBMBAE._retryAfterTick[skey] = now + 450 end
+            return false
+        end
+        savedCounts = liveSnap.counts
+        savedReady = liveSnap.ready
+        savedReadyByRes = liveSnap.byRes
+        savedHasRes = liveSnap.hasRes
+        savedMinPerSpell = liveSnap.minPerSpell
+        savedSnapLvl = lvl
+        if skey and not CBMBAE._lockedTargetLvl[skey] then
+            CBMBAE._lockedTargetLvl[skey] = effLvl
+        end
+        if not _saveSnapToLocals(sprite, savedCounts, savedReady, savedReadyByRes, savedHasRes, savedMinPerSpell, effLvl, savedSnapLvl) then
+            if skey then CBMBAE._retryAfterTick[skey] = now + 450 end
+            return false
+        end
+    end
+
+    -- Persist exact initial removal plan (even when empty: RTLVL, RN=0, REND=0, RCLEAN=1, RSET=1) BEFORE
+    -- setting INPROG=1 so a crash, level-up, or cold reload never re-scans live spells.
+    if remdoneVal == 0 and not hasPersistedRem then
+        if not _savePendingRemovalsToLocals(sprite, remList, effLvl) then
+            if skey then CBMBAE._retryAfterTick[skey] = now + 450 end
+            return false
+        end
+        hasPersistedRem = true
+    elseif remdoneVal == 0 and hasPersistedRem and needsPlanHeader then
+        -- Complete plan promoted from RCLEAN=1 / recovered TLVL: finalize RTLVL and RSET=1 before op172.
+        if effLvl >= 1 and effLvl <= 20 and not _setLocalInt(sprite, "CBM_BAE_RTLVL", effLvl) then
+            if skey then CBMBAE._retryAfterTick[skey] = now + 450 end
+            return false
+        end
+        if not _setLocalInt(sprite, "CBM_BAE_RSET", 1) then
+            if skey then CBMBAE._retryAfterTick[skey] = now + 450 end
+            return false
+        end
+    end
+    -- Mark normalization in progress so a portrait swap or retry cannot mistake
+    -- a partially normalized Baeloth for an untouched legacy carried companion.
+    -- Keep the persisted removal plan (RSET=1, RTLVL) intact even if INPROG=1 fails;
+    -- only clear SNAP/TLVL/SLVL when INPROG=0 is verified so a spent-cast change before
+    -- OPS=1 is freshly re-snapshotted while newly learned spells stay protected.
+    if inprogVal == 0 then
+        if not _setLocalInt(sprite, "CBM_BAE_INPROG", 1) then
+            local clearedInprog = _setLocalInt(sprite, "CBM_BAE_INPROG", 0)
+            if clearedInprog and not keepOnlyAddOnPartial then
+                if _setLocalInt(sprite, "CBM_BAE_SNAP", 0) and _clearPartialSnapLocals(sprite) then
+                    _setLocalInt(sprite, "CBM_BAE_SLVL", 0)
+                    _setLocalInt(sprite, "CBM_BAE_TLVL", 0)
+                end
+            end
+            if skey then
+                CBMBAE._pendingSlotSnap[skey] = nil
+                CBMBAE._retryAfterTick[skey] = now + 450
+            end
+            return false
+        end
+    end
+
+    local activeRemoveSet = {}
+    local removedUnwantedSet = {}
+    local curKnownForOrphan = byLevelRes
+
+    local function _clearOrphanMemorized(knownByLvl)
+        local kMap = knownByLvl or curKnownForOrphan
+        local okM = pcall(function()
+            local lists = sprite.m_memorizedSpellsMage
+            if not lists or type(_G.EEex_Utility_IterateCPtrList) ~= "function" then
+                error("missing_mem_table_orphan")
+            end
+            for idx = 0, 8 do
+                local okRef, list = pcall(function() return lists:getReference(idx) end)
+                if not okRef or list == nil then
+                    error("unreadable_mem_list_orphan_" .. tostring(idx))
+                end
+                local sl = idx + 1
+                _G.EEex_Utility_IterateCPtrList(list, function(entry)
+                    if entry then
+                        local fl, okFl = _readEntryFlags(entry)
+                        if not okFl then
+                            error("unreadable_mem_flags_orphan")
+                        end
+                        if _flagReady(fl) then
+                            local r = _entrySpellRes(entry)
+                            if r ~= "" and not (wanted[sl] and wanted[sl][r]) then
+                                local knownAtLvl = (kMap[sl] and kMap[sl][r] or 0) > 0
+                                if activeRemoveSet[r] or (not knownAtLvl) then
+                                    if type(_G.EEex_BAnd) == "function" then
+                                        entry.m_flags = _G.EEex_BAnd(fl, 0xfffffffe)
+                                    else
+                                        entry.m_flags = fl - (fl % 2)
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end)
+            end
+        end)
+        return okM
+    end
+
+    local function _clampSlots()
+        local okOrph = _clearOrphanMemorized()
+        if savedSnapLvl ~= nil and lvl > savedSnapLvl then
+            -- Never strip legitimate new slot capacity gained from leveling up between retries.
+            return okOrph
+        end
+        local okC1 = pcall(function()
+            local lvls = sprite.m_memorizedSpellsLevelMage
+            if next(savedCounts) ~= nil then
+                if not lvls then error("missing_level_table_clamp") end
+                for idx = 0, 2 do
+                    local saved = savedCounts[idx]
+                    if saved ~= nil then
+                        local info = lvls:get(idx)
+                        if not info or tonumber(info.m_count) == nil then
+                            error("missing_level_info_clamp")
+                        end
+                        local cur = tonumber(info.m_count)
+                        if cur > saved then
+                            info.m_count = saved
+                        end
+                    end
+                end
+            end
+        end)
+        local okC2 = pcall(function()
+            local lists = sprite.m_memorizedSpellsMage
+            if next(savedReady) ~= nil then
+                if not lists or type(_G.EEex_Utility_IterateCPtrList) ~= "function" then
+                    error("missing_mem_table_clamp")
+                end
+                for idx = 0, 2 do
+                    local maxReady = savedReady[idx]
+                    if maxReady ~= nil then
+                        local list = lists:getReference(idx)
+                        if list == nil then
+                            error("missing_mem_list_clamp")
+                        end
+                        if savedHasRes[idx] then
+                            local byRes = savedReadyByRes[idx] or {}
+                            local minCap = savedMinPerSpell[idx] or 0
+                            local keptByRes = {}
+                            _G.EEex_Utility_IterateCPtrList(list, function(entry)
+                                if entry and _flagReady(entry.m_flags) then
+                                    local r = _entrySpellRes(entry)
+                                    local cap = (r ~= "" and byRes[r] ~= nil) and byRes[r] or minCap
+                                    keptByRes[r] = (keptByRes[r] or 0) + 1
+                                    if keptByRes[r] > cap then
+                                        local fl = tonumber(entry.m_flags) or 0
+                                        entry.m_flags = fl - 1
+                                    end
+                                end
+                            end)
+                        else
+                            local keptReady = 0
+                            _G.EEex_Utility_IterateCPtrList(list, function(entry)
+                                if entry and _flagReady(entry.m_flags) then
+                                    keptReady = keptReady + 1
+                                    if keptReady > maxReady then
+                                        local fl = tonumber(entry.m_flags) or 0
+                                        entry.m_flags = fl - 1
+                                    end
+                                end
+                            end)
+                        end
+                    end
+                end
+            end
+        end)
+        return okOrph and okC1 and okC2
+    end
+
+    -- Record CBM_BAE_OPS=1 right before any op172/op171 runs so retries while OPS=0
+    -- safely refresh the live slot snapshot instead of stranding.
+    local needsSpellOps = (#toRemove > 0)
+    if not needsSpellOps then
+        for _, item in ipairs(ordered) do
+            if (seenCount[item.res] or 0) == 0 then
+                needsSpellOps = true
+                break
+            end
+        end
+    end
+    if needsSpellOps and opsVal == 0 then
+        if not _setLocalInt(sprite, "CBM_BAE_OPS", 1) then
+            _setLocalInt(sprite, "CBM_BAE_OPS", 0)
+            if skey then
+                CBMBAE._pendingSlotSnap[skey] = nil
+                CBMBAE._retryAfterTick[skey] = now + 450
+            end
+            return false
+        end
+    end
+    if skey then
+        CBMBAE._pendingSlotSnap[skey] = {
+            counts = savedCounts,
+            ready = savedReady,
+            byRes = savedReadyByRes,
+            hasRes = savedHasRes,
+            minPerSpell = savedMinPerSpell,
+            snapLvl = savedSnapLvl,
+        }
+        local remCache = {}
+        for _, entry in ipairs(remList) do
+            if (entry.orphanMask or 0) == 0 then
+                remCache[entry.res] = true
+            end
+        end
+        CBMBAE._pendingToRemove[skey] = remCache
+    end
+
+    -- Execute pending op172 removals FIRST with an in-flight marker R<slot>P=1
+    -- and immediate post-call verification so:
+    --   (a) a no-op op172 returning nil clears R<slot>P and retries instead of retiring,
+    --   (b) an interrupted op172 whose verification failed keeps R<slot>P=1 so a post-level-up
+    --       retry never re-issues op172 and deletes a newly learned pick,
+    --   (c) memorized-only orphan entries (orphanMask > 0) never emit op172 against known spells, and
+    --   (d) retired slots stay permanently tombstoned via monotonic R<slot>X=1.
+    local activeRemList = {}
+    local orphanOnlyList = {}
+    local retiredByLevelUp = {}
+    for _, entry in ipairs(remList) do
+        if (entry.orphanMask or 0) > 0 then
+            orphanOnlyList[#orphanOnlyList + 1] = entry
+        elseif (entry.issued or entry.inFlight) and lvl > effLvl then
+            retiredByLevelUp[#retiredByLevelUp + 1] = entry
+        else
+            activeRemList[#activeRemList + 1] = entry
+            activeRemoveSet[entry.res] = true
+        end
+    end
+    local curTotals = {}
+    for _, resMap in pairs(byLevelRes) do
+        for r, cnt in pairs(resMap) do
+            curTotals[r] = (curTotals[r] or 0) + cnt
+        end
+    end
+    local postRemByLevel, postRemTotals, okPostRem = byLevelRes, curTotals, true
+    local removeOk = true
+    for _, entry in ipairs(activeRemList) do
+        local preCnt = curTotals[entry.res] or 0
+        local pOk = true
+        if entry.slotIndex then
+            pOk = _setLocalInt(sprite, "CBM_BAE_R" .. entry.slotIndex .. "P", 1)
+        end
+        if not pOk then
+            removeOk = false
+        else
+            entry.inFlight = true
+            local opRes = _applySpellOp(sprite, 172, entry.res)
+            if opRes == false then
+                if entry.slotIndex then
+                    _setLocalInt(sprite, "CBM_BAE_R" .. entry.slotIndex .. "P", 0)
+                end
+                entry.inFlight = false
+                removeOk = false
+            else
+                local immByLvl, immTotals, okImm = _readKnownSpells(sprite)
+                if not okImm then
+                    -- Keep R<slot>P=1 persisted so a post-level-up retry will not re-remove a relearned spell.
+                    okPostRem = false
+                    removeOk = false
+                else
+                    postRemByLevel, postRemTotals, curTotals = immByLvl, immTotals, immTotals
+                    local afterCnt = immTotals[entry.res] or 0
+                    if afterCnt < preCnt then
+                        entry.issued = true
+                        if entry.slotIndex and not _setLocalInt(sprite, "CBM_BAE_R" .. entry.slotIndex .. "S", 1) then
+                            removeOk = false
+                        end
+                        if afterCnt > 0 then
+                            removeOk = false
+                        end
+                    elseif preCnt > 0 then
+                        -- Confirmed no-op op172 (e.g. returned nil without removing known spell): clear P and retry.
+                        if entry.slotIndex then
+                            _setLocalInt(sprite, "CBM_BAE_R" .. entry.slotIndex .. "P", 0)
+                        end
+                        entry.inFlight = false
+                        removeOk = false
+                    else
+                        -- Known spell already absent (e.g. memorized orphan only); clear P after clearing orphan.
+                        entry.issued = true
+                        if entry.slotIndex then
+                            _setLocalInt(sprite, "CBM_BAE_R" .. entry.slotIndex .. "S", 1)
+                            _setLocalInt(sprite, "CBM_BAE_R" .. entry.slotIndex .. "P", 0)
+                        end
+                        entry.inFlight = false
+                    end
+                end
+            end
+        end
+    end
+    if not okPostRem then
+        removeOk = false
+    else
+        curKnownForOrphan = postRemByLevel
+        local retiredAny = false
+        local remaining = {}
+        local retiredDups = {}
+        local nextActiveSet = {}
+        for _, entry in ipairs(activeRemList) do
+            if (postRemTotals[entry.res] or 0) > 0 then
+                remaining[#remaining + 1] = entry
+                nextActiveSet[entry.res] = true
+                removeOk = false
+            else
+                removedUnwantedSet[entry.res] = true
+                if entry.slotIndex then
+                    if not _setLocalInt(sprite, "CBM_BAE_R" .. entry.slotIndex .. "X", 1) then
+                        removeOk = false
+                        remaining[#remaining + 1] = entry
+                        nextActiveSet[entry.res] = true
+                    else
+                        retiredAny = true
+                    end
+                else
+                    retiredAny = true
+                end
+                if entry.dupWanted then
+                    retiredDups[#retiredDups + 1] = entry.res
+                end
+            end
+        end
+        activeRemoveSet = nextActiveSet
+        if #orphanOnlyList > 0 then
+            local okOrphClr = _clearOrphanMemorized(postRemByLevel)
+            local oReadyByLvl, okORead = nil, false
+            if okOrphClr then
+                _, oReadyByLvl, okORead = _readMemorizedWizardSpells(sprite)
+            end
+            for _, entry in ipairs(orphanOnlyList) do
+                local orphanCleared = okOrphClr and okORead
+                if orphanCleared then
+                    for sl = 1, 9 do
+                        if _hasLevelBit(entry.orphanMask, sl) then
+                            local knownAtLvl = (postRemByLevel[sl] and postRemByLevel[sl][entry.res] or 0) > 0
+                            local readyAtLvl = oReadyByLvl[sl] and (oReadyByLvl[sl][entry.res] or 0) or 0
+                            if not knownAtLvl and readyAtLvl > 0 then
+                                orphanCleared = false
+                                break
+                            end
+                        end
+                    end
+                end
+                if not orphanCleared then
+                    remaining[#remaining + 1] = entry
+                    removeOk = false
+                elseif entry.slotIndex then
+                    if not _setLocalInt(sprite, "CBM_BAE_R" .. entry.slotIndex .. "X", 1) then
+                        removeOk = false
+                        remaining[#remaining + 1] = entry
+                    else
+                        retiredAny = true
+                    end
+                else
+                    retiredAny = true
+                end
+            end
+        end
+        for _, entry in ipairs(retiredByLevelUp) do
+            if entry.slotIndex then
+                if not _setLocalInt(sprite, "CBM_BAE_R" .. entry.slotIndex .. "X", 1) then
+                    removeOk = false
+                    remaining[#remaining + 1] = entry
+                else
+                    retiredAny = true
+                end
+            else
+                retiredAny = true
+            end
+        end
+        if retiredAny then
+            if hasPersistedRem and not _setLocalInt(sprite, "CBM_BAE_RN", #remaining) then
+                removeOk = false
+            elseif skey then
+                local rc = {}
+                for _, entry in ipairs(remaining) do
+                    if (entry.orphanMask or 0) == 0 then
+                        rc[entry.res] = true
+                    end
+                end
+                CBMBAE._pendingToRemove[skey] = rc
+            end
+        end
+        if not removeOk then
+            for _, dr in ipairs(retiredDups) do
+                if (postRemTotals[dr] or 0) == 0 then
+                    _applySpellOp(sprite, 171, dr)
+                end
+            end
+        end
+        remList = remaining
+    end
+    if not removeOk then
+        _clampSlots()
+        if skey then CBMBAE._retryAfterTick[skey] = now + 450 end
+        return false
+    end
+    if remdoneVal == 0 then
+        if not _setLocalInt(sprite, "CBM_BAE_REMDONE", 1) then
+            _clampSlots()
+            if skey then CBMBAE._retryAfterTick[skey] = now + 450 end
+            return false
+        end
+        remdoneVal = 1
+        if skey then CBMBAE._pendingToRemove[skey] = {} end
+        if not _clearRemovalLocals(sprite) then
+            _clampSlots()
+            if skey then CBMBAE._retryAfterTick[skey] = now + 450 end
+            return false
+        end
+    end
+
+    local allOk = true
+    for _, item in ipairs(ordered) do
+        local remLvlMap = postRemByLevel[item.level]
+        if not remLvlMap or (remLvlMap[item.res] or 0) < 1 then
+            local canAdd = true
+            if (postRemTotals[item.res] or 0) > 0 then
+                -- Remove wrong-level copies left by a prior failed op171 before re-adding.
+                if _applySpellOp(sprite, 172, item.res) == false then
+                    allOk = false
+                    canAdd = false
+                else
+                    local cleanByLvl, cleanTotals, okClean = _readKnownSpells(sprite)
+                    if not okClean or (cleanTotals[item.res] or 0) > 0 then
+                        allOk = false
+                        canAdd = false
+                    else
+                        postRemByLevel, postRemTotals = cleanByLvl, cleanTotals
+                    end
+                end
+            end
+            if canAdd and _applySpellOp(sprite, 171, item.res) == false then
+                allOk = false
+            end
+        end
+    end
+    local postAddByLevel, postAddTotals, okPostAdd = _readKnownSpells(sprite)
+    if not okPostAdd then
+        allOk = false
+    else
+        curKnownForOrphan = postAddByLevel
+        for _, item in ipairs(ordered) do
+            local lvlMap = postAddByLevel[item.level]
+            if not lvlMap or (lvlMap[item.res] or 0) ~= 1 or (postAddTotals[item.res] or 0) ~= 1 then
+                allOk = false
+            end
+        end
+    end
+    if not _clampSlots() then
+        allOk = false
+    end
+    local postMemByLvl, postMemReadyByLvl, okPostMem = _readMemorizedWizardSpells(sprite)
+    if not okPostMem then
+        allOk = false
+    else
+        for sl, resMap in pairs(postMemByLvl) do
+            local readyMap = postMemReadyByLvl[sl]
+            for r, _ in pairs(resMap) do
+                local readyAtLvl = readyMap and (readyMap[r] or 0) or 0
+                if readyAtLvl > 0 and not (wanted[sl] and wanted[sl][r]) then
+                    local knownAtLvl = okPostAdd and ((postAddByLevel[sl] and postAddByLevel[sl][r] or 0) > 0)
+                    if (not okPostAdd) or (not knownAtLvl) then
+                        allOk = false
+                    end
+                end
+            end
+        end
+    end
+    if allOk then
+        local joinedOk = _setLocalInt(sprite, "CBM_BAE_JOINED", 1)
+        local normOk = joinedOk and _setLocalInt(sprite, "CBM_BAE_NORM", 1)
+        local inprogOk = normOk and _setLocalInt(sprite, "CBM_BAE_INPROG", 0)
+        local tlvlOk = inprogOk and _setLocalInt(sprite, "CBM_BAE_TLVL", 0)
+        local slvlOk = tlvlOk and _setLocalInt(sprite, "CBM_BAE_SLVL", 0)
+        local opsOk = slvlOk and _setLocalInt(sprite, "CBM_BAE_OPS", 0)
+        local remdoneOk = opsOk and _setLocalInt(sprite, "CBM_BAE_REMDONE", 0)
+        local remClrOk = remdoneOk and _clearRemovalLocals(sprite)
+        local snapOk = remClrOk and _setLocalInt(sprite, "CBM_BAE_SNAP", 0)
+        if joinedOk and normOk and inprogOk and tlvlOk and slvlOk and opsOk and remdoneOk and remClrOk and snapOk then
+            if skey then
+                CBMBAE._retryAfterTick[skey] = nil
+                CBMBAE._pendingSlotSnap[skey] = nil
+                CBMBAE._pendingToRemove[skey] = nil
+                CBMBAE._lockedTargetLvl[skey] = nil
+            end
+        else
+            allOk = false
+            if skey then CBMBAE._retryAfterTick[skey] = now + 450 end
+        end
+    elseif skey then
+        CBMBAE._retryAfterTick[skey] = now + 450
+    end
+    return allOk
+end
+
+function CBMBAE.ScanParty()
+    if type(_G.EEex_Sprite_GetInPortrait) ~= "function" then return end
+    _checkSessionReset()
+    if not CBMBAE._initialPartyCheckDone then
+        if _protectCarriedParty() then
+            CBMBAE._initialPartyCheckDone = true
+        end
+    end
+    if not CBMBAE._initialPartyCheckDone then return end
+    for i = 0, 5 do
+        local ok, p = pcall(_G.EEex_Sprite_GetInPortrait, i)
+        if ok and p and _isOwnedBaelothActor(p) then
+            if _isEnabled() then
+                local okNorm, resNorm = pcall(CBMBAE.NormalizeSprite, p)
+                if okNorm and resNorm == true then
+                    _setLocalInt(p, "CBM_BAE_JOINED", 1)
+                end
+            else
+                local pending, okPending = _hasPendingPlanOrSnap(p)
+                if okPending and not pending then
+                    _setLocalInt(p, "CBM_BAE_JOINED", 1)
+                end
+            end
+        end
+    end
+end
+
+if _G.EEex_Active and not CBMBAE._installed then
+    CBMBAE._installed = true
+    if type(_G.EEex_GameState_AddInitializedListener) == "function" then
+        _G.EEex_GameState_AddInitializedListener(function()
+            CBMBAE._seenIds = {}
+            CBMBAE._retryAfterTick = {}
+            CBMBAE._pendingSlotSnap = {}
+            CBMBAE._pendingToRemove = {}
+            CBMBAE._lockedTargetLvl = {}
+            local p1Id, p1Name, runId, fromChars = _sessionIdentity()
+            CBMBAE._p1Authoritative = (fromChars == true and (p1Id ~= "" or p1Name ~= ""))
+            CBMBAE._lastP1Id = (p1Id ~= "") and p1Id or nil
+            CBMBAE._lastP1Name = (p1Name ~= "") and p1Name or nil
+            CBMBAE._lastRunId = (runId ~= "") and runId or nil
+            local initTime = _worldTime()
+            CBMBAE._lastGameTime = initTime
+            CBMBAE._initWorldTime = initTime
+            -- Mark currently visible sprites best-effort, but leave completion to ScanParty().
+            _protectCarriedParty()
+            CBMBAE._initialPartyCheckDone = false
+        end)
+    end
+    if type(_G.EEex_GameState_AddDestroyedListener) == "function" then
+        _G.EEex_GameState_AddDestroyedListener(function()
+            CBMBAE._seenIds = {}
+            CBMBAE._retryAfterTick = {}
+            CBMBAE._pendingSlotSnap = {}
+            CBMBAE._pendingToRemove = {}
+            CBMBAE._lockedTargetLvl = {}
+            CBMBAE._lastP1Id = nil
+            CBMBAE._lastP1Name = nil
+            CBMBAE._lastRunId = nil
+            CBMBAE._p1Authoritative = false
+            CBMBAE._lastGameTime = nil
+            CBMBAE._initWorldTime = nil
+            CBMBAE._initialPartyCheckDone = false
+        end)
+    end
+    if type(_G.EEex_Sprite_AddQuickListsCheckedListener) == "function" then
+        _G.EEex_Sprite_AddQuickListsCheckedListener(function(sprite)
+            _checkSessionReset()
+            -- Never mark initial carried-party scan complete from QuickListsChecked;
+            -- wait until ScanParty() confirms all m_characters slots resolved after init tick.
+            if not CBMBAE._initialPartyCheckDone then return end
+            if CBMBAE._initWorldTime ~= nil and (_worldTime() or 0) <= CBMBAE._initWorldTime then return end
+            if sprite and _isEnabled() then
+                pcall(CBMBAE.NormalizeSprite, sprite)
+            end
+        end)
+    end
+    local addTick = _G.EEex_Opcode_AddDeferredListsResolvedListener or _G.EEex_Opcode_AddListsResolvedListener
+    if type(addTick) == "function" then
+        local _lastCheck = -1
+        addTick(function()
+            local now = _worldTime()
+            if now == nil then return end
+            if now == _lastCheck or (now - _lastCheck >= 0 and now - _lastCheck < 15) then return end
+            _lastCheck = now
+            CBMBAE.ScanParty()
+        end)
+    end
+end
+return CBMBAE
+>>>>>>>>
+      COPY ~.../cbm-baeloth-runtime.lua~ ~override/M_CBMBAE.lua~ EVALUATE_BUFFER
+      PRINT ~Baeloth: installed runtime Challenge Mode normalization (M_CBMBAE.lua); BAELOTH.CRE and BAELOT7.CRE stay vanilla until active.~
+    END ELSE BEGIN
+      ACTION_FOR_EACH cbmb_cre IN BAELOTH BAELOT7 BEGIN
+        ACTION_IF FILE_EXISTS_IN_GAME ~%cbmb_cre%.CRE~ BEGIN
+          COPY_EXISTING ~%cbmb_cre%.CRE~ ~override~
+            LPF cbmb_normalize_cre END
+          BUT_ONLY
+          PRINT ~Baeloth: normalized %cbmb_cre%.CRE using its stored level and installed known-spell allowance; daily casting limits preserved.~
+        END
       END
     END
   END
