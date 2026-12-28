@@ -89,9 +89,17 @@ normalizer, rest hook or rejoin reset. The fresh level-seven template's authored
 choices do not override choices made by a player leveling a carried level-six
 Baeloth.
 
-This edits **recruitment resources only**. Existing actors/saves are not repaired.
-No running installation or save is part of this work. Use normal WeiDU uninstall
-to restore the original resource bytes.
+This component supports two installation modes:
+
+- **With EEex (`M___EEex.lua` present):** leaves `BAELOTH.CRE` and `BAELOT7.CRE`
+  untouched on disk and installs `override/M_CBMBAE.lua`, which normalizes fresh
+  Baeloth recruitment instances at runtime while Challenge Mode's
+  `BaelothSpellbook` rule is active. Pending removals are persisted per actor so
+  partial failures, level-ups, and cold reloads never remove newly learned spells.
+  Carried/previously recruited actors are preserved.
+- **Without EEex (static path):** edits **recruitment resources only**. Existing
+  actors/saves are not repaired. Use normal WeiDU uninstall to restore the
+  original resource bytes.
 
 ## Collection integration and validation
 

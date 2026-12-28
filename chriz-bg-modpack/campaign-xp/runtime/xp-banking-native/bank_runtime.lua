@@ -1094,6 +1094,9 @@ function R.IsCapActive()
         local ok,active=pcall(chm.IsRuleActive,"ChapterXpCaps")
         if ok then return active==true end
     end
+    if R._standaloneCapOverride~=nil then
+        return R._standaloneCapOverride
+    end
     if type(_G.Infinity_GetINIValue)=="function" then
         local ok,raw=pcall(_G.Infinity_GetINIValue,"Challenge Mode","ChapterXpCaps",1)
         if ok and raw~=nil and raw~="" then
@@ -1104,8 +1107,25 @@ function R.IsCapActive()
     end
     return true
 end
+function R.SyncCapsPausedGlobal(active)
+    local chm=_G.CBRCHM
+    if type(chm)=="table" and type(chm.IsRuleActive)=="function" then return end
+    local setG=_G.EEex_GameState_SetGlobalInt or _G.EEex_GameState_SetGlobal
+    if type(setG)=="function" then
+        pcall(setG,"CBR_CHM_CAPS_PAUSED",active and 0 or 1)
+    end
+end
 function R.OnCapToggleChanged(active)
-    _G.CBMBank_ChallengeCapActive=(active==true)
+    local isOn=(active==true)
+    local chm=_G.CBRCHM
+    if not (type(chm)=="table" and type(chm.IsRuleActive)=="function") then
+        R._standaloneCapOverride=isOn
+        if type(_G.Infinity_SetINIValue)=="function" then
+            pcall(_G.Infinity_SetINIValue,"Challenge Mode","ChapterXpCaps",isOn and 1 or 0)
+        end
+    end
+    _G.CBMBank_ChallengeCapActive=isOn
+    R.SyncCapsPausedGlobal(isOn)
     if type(_G.EEex_Sprite_GetInPortrait)~="function" then return end
     for i=0,5 do
         local okP,sprite=pcall(_G.EEex_Sprite_GetInPortrait,i)
@@ -1131,9 +1151,19 @@ function R.Register()
     assert(EEex_Sprite_Private_MarshalHandlers[R.key]==nil,"Bank marshal handler already owned")
     EEex_Sprite_AddMarshalHandlers(R.key,R.Export,R.Import)
     EEex_Sprite_AddLoadedListener(function(sprite)
+        local active=R.IsCapActive()
+        _G.CBMBank_ChallengeCapActive=active
+        R.SyncCapsPausedGlobal(active)
         local ok,why=pcall(R.OnLoaded,sprite)
         if not ok then R.Report(why) end
     end)
+    if type(_G.EEex_GameState_AddInitializedListener)=="function" then
+        _G.EEex_GameState_AddInitializedListener(function()
+            local active=R.IsCapActive()
+            _G.CBMBank_ChallengeCapActive=active
+            R.SyncCapsPausedGlobal(active)
+        end)
+    end
     if _G.CBMBank_ChallengeCapActive==nil then
         _G.CBMBank_ChallengeCapActive=R.IsCapActive()
     end

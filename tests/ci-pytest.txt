@@ -22,6 +22,7 @@ tests/test_campaign_xp_relay_forms.py
 tests/test_campaign_xp_retired_picker.py
 tests/test_campaign_xp_retired_rows.py
 tests/test_campaign_xp_thread_audit.py
+tests/test_chapter_xp_caps_652.py
 tests/test_ci_pytest_selection.py
 tests/test_combat_quickloot.py
 tests/test_combat_targeting_qol.py

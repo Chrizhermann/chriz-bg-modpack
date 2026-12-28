@@ -25,12 +25,20 @@ instead applies chapter-by-chapter XP caps across BG1, SoD, SoA, and ToB:
 - **ToB:** Ch. 8 (EET 20): 5,000,000 | Ch. 9 (EET 21): 8,000,000 | Ch. 10 (EET 22): 8,900,000
 
 Component **652** also gates Baeloth's Larswood entrance scene (`BAINVI.BCS`) to
-Chapter 5+ (`GlobalGT("Chapter","GLOBAL",4)`) when `BAINVI.BCS` is present, so
-his 40,000 starting XP fits under Chapter 5's 64,000 XP cap without altering
-`BAELOTH.CRE`. The gate patches the blocks that start his entrance (they name
-`BA_START_SCENE` or `CUTBA01`). When those blocks are absent, the authored
-entrance block is added. A missing or unreadable script is logged individually;
-the cap policy still installs. Banking retains Baeloth's starting XP.
+Chapter 5+ (`OR(2) Global("CBR_CHM_CAPS_PAUSED","GLOBAL",1) GlobalGT("Chapter","GLOBAL",4)`)
+when `BAINVI.BCS` is present, so his 40,000 starting XP fits under Chapter 5's
+64,000 XP cap without altering `BAELOTH.CRE`. The gate patches canonical
+entrance blocks (actions calling `SetGlobal("BA_START_SCENE","MYAREA",1)` or
+`StartCutScene("CUTBA01")`), replacing any existing standalone or `OR(N)`
+`"Chapter","GLOBAL"` trigger with the canonical Chapter 5+ gate. Unrelated
+`StartCutScene(...)` blocks (including replacement cutscenes) are left
+untouched; when no canonical Baeloth entrance block exists, the authored
+entrance block (`chriz-bg-modpack/baf/cbm_baeloth_chapter_gate.baf`) is
+prepended (inserted ahead of existing blocks). A missing or unreadable
+script (including an internally damaged compiled script) is logged individually
+while the cap policy still installs. With Challenge Mode (`370`) or standalone
+`650+652` toggling caps off, `CBR_CHM_CAPS_PAUSED` is synchronized to `1` so
+Baeloth's gate opens automatically. Banking retains Baeloth's starting XP.
 
 To reach the 8,900,000 cap in ToB Finale (Ch. 10 / EET Ch. 22), use an XP cap remover such as Tweaks Anthology (`cdtweaks`) component 2090;
 other installed total caps and level tables still apply.

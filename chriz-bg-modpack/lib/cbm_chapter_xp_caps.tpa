@@ -26,16 +26,112 @@ BEGIN
     END ELSE BEGIN
       SET cbmg_length = cbmg_end + 3 - cbmg_start
       READ_ASCII cbmg_start cbmg_block (cbmg_length)
-      SET cbmg_modified = 0
-      INNER_PATCH_SAVE cbmg_block ~%cbmg_block%~ BEGIN
-        PATCH_IF (INDEX_BUFFER (CASE_INSENSITIVE ~"BA_START_SCENE"~) >= 0)
-            OR (INDEX_BUFFER (CASE_INSENSITIVE ~StartCutScene(~) >= 0) BEGIN
-          SET matched += 1
-          PATCH_IF (INDEX_BUFFER (CASE_INSENSITIVE ~GlobalGT("Chapter","GLOBAL",4)~) < 0) BEGIN
-            REPLACE_TEXTUALLY ~^IF~ ~IF%LNL%  GlobalGT("Chapter","GLOBAL",4)~
-            SET cbmg_modified = 1
+      SPRINT cbmg_orig ~%cbmg_block%~
+      SET cbmg_hit = 0
+      SET cbmg_then = INDEX_BUFFER (~^THEN~ cbmg_start)
+      PATCH_IF cbmg_then > cbmg_start AND cbmg_then < cbmg_end BEGIN
+        READ_ASCII cbmg_start cbmg_trig (cbmg_then - cbmg_start)
+        READ_ASCII cbmg_then cbmg_act (cbmg_end + 3 - cbmg_then)
+        // Match ONLY Baeloth's entrance blocks by their owned actions in THEN..END,
+        // never unrelated blocks that merely read BA_START_SCENE in triggers.
+        SET cbmg_is_baeloth = 0
+        INNER_PATCH ~%cbmg_act%~ BEGIN
+          PATCH_IF (INDEX_BUFFER (CASE_INSENSITIVE ~SetGlobal("BA_START_SCENE","MYAREA",1)~) >= 0)
+              OR (INDEX_BUFFER (CASE_INSENSITIVE ~StartCutScene("CUTBA01")~) >= 0) BEGIN
+            SET cbmg_is_baeloth = 1
           END
         END
+        PATCH_IF cbmg_is_baeloth BEGIN
+          SET matched += 1
+          SET cbmg_hit = 1
+          // Normalize any previously emitted canonical OR(2) pair back to a single chapter line
+          // before performing an OR(N)-aware in-place rewrite over cbmg_trig.
+          INNER_PATCH_SAVE cbmg_trig_norm ~%cbmg_trig%~ BEGIN
+            REPLACE_TEXTUALLY CASE_INSENSITIVE ~^[ %TAB%]*OR(2)[ %TAB%]*%MNL%?%LNL%[ %TAB%]*[!]?Global("CBR_CHM_CAPS_PAUSED","GLOBAL",[01])[ %TAB%]*%MNL%?%LNL%[ %TAB%]*GlobalGT("Chapter","GLOBAL",\([0-9]+\))[ %TAB%]*%MNL%?%LNL%~ ~  GlobalGT("Chapter","GLOBAL",4)%LNL%~
+            REPLACE_TEXTUALLY CASE_INSENSITIVE ~^[ %TAB%]*OR(2)[ %TAB%]*%MNL%?%LNL%[ %TAB%]*GlobalGT("Chapter","GLOBAL",\([0-9]+\))[ %TAB%]*%MNL%?%LNL%[ %TAB%]*[!]?Global("CBR_CHM_CAPS_PAUSED","GLOBAL",[01])[ %TAB%]*%MNL%?%LNL%~ ~  GlobalGT("Chapter","GLOBAL",4)%LNL%~
+          END
+          SET cbmg_nlines = 0
+          INNER_PATCH ~%cbmg_trig_norm%~ BEGIN
+            REPLACE_EVALUATE ~[^%MNL%%LNL%]+~ BEGIN
+              SPRINT $cbmg_lines(~%cbmg_nlines%~) ~%MATCH0%~
+              SET cbmg_nlines += 1
+            END ~%MATCH0%~
+          END
+          SPRINT cbmg_new_trig ~IF%LNL%~
+          SPRINT cbmg_body ~~
+          SET cbmg_found_ch = 0
+          SET cbmg_i = 0
+          WHILE cbmg_i < cbmg_nlines BEGIN
+            SPRINT cbmg_ln $cbmg_lines(~%cbmg_i%~)
+            SET cbmg_is_if = 0
+            SET cbmg_or_n = 0
+            SET cbmg_is_pause = 0
+            SET cbmg_is_ch = 0
+            INNER_PATCH ~%cbmg_ln%~ BEGIN
+              PATCH_IF INDEX_BUFFER (CASE_INSENSITIVE ~^[ %TAB%]*IF[ %TAB%]*$~) >= 0 BEGIN SET cbmg_is_if = 1 END
+              PATCH_IF INDEX_BUFFER (CASE_INSENSITIVE ~^[ %TAB%]*OR([0-9]+)[ %TAB%]*$~) >= 0 BEGIN
+                REPLACE_EVALUATE ~OR(\([0-9]+\))~ BEGIN SET cbmg_or_n = MATCH1 END ~%MATCH0%~
+              END
+              PATCH_IF INDEX_BUFFER (CASE_INSENSITIVE ~"CBR_CHM_CAPS_PAUSED","GLOBAL"~) >= 0 BEGIN SET cbmg_is_pause = 1 END
+              PATCH_IF INDEX_BUFFER (CASE_INSENSITIVE ~"Chapter","GLOBAL"~) >= 0 BEGIN SET cbmg_is_ch = 1 END
+            END
+            PATCH_IF cbmg_is_if BEGIN
+              SET cbmg_i += 1
+            END ELSE PATCH_IF cbmg_or_n > 0 BEGIN
+              SET cbmg_or_has_ch = 0
+              SET cbmg_child_cnt = 0
+              SPRINT cbmg_children ~~
+              FOR (cbmg_k = 1; cbmg_k <= cbmg_or_n AND (cbmg_i + cbmg_k) < cbmg_nlines; ++cbmg_k) BEGIN
+                SET cbmg_ci = cbmg_i + cbmg_k
+                SPRINT cbmg_cln $cbmg_lines(~%cbmg_ci%~)
+                SET cbmg_cp = 0
+                SET cbmg_cc = 0
+                INNER_PATCH ~%cbmg_cln%~ BEGIN
+                  PATCH_IF INDEX_BUFFER (CASE_INSENSITIVE ~"CBR_CHM_CAPS_PAUSED","GLOBAL"~) >= 0 BEGIN SET cbmg_cp = 1 END
+                  PATCH_IF INDEX_BUFFER (CASE_INSENSITIVE ~"Chapter","GLOBAL"~) >= 0 BEGIN SET cbmg_cc = 1 END
+                END
+                PATCH_IF cbmg_cc BEGIN
+                  SET cbmg_or_has_ch = 1
+                END ELSE PATCH_IF cbmg_cp BEGIN
+                  // drop stale CAPS_PAUSED inside OR group
+                END ELSE BEGIN
+                  SPRINT cbmg_children ~%cbmg_children%%cbmg_cln%%LNL%~
+                  SET cbmg_child_cnt += 1
+                END
+              END
+              PATCH_IF cbmg_or_has_ch BEGIN
+                PATCH_IF cbmg_found_ch = 0 BEGIN
+                  SPRINT cbmg_body ~%cbmg_body%  OR(2)%LNL%    Global("CBR_CHM_CAPS_PAUSED","GLOBAL",1)%LNL%    GlobalGT("Chapter","GLOBAL",4)%LNL%~
+                  SET cbmg_found_ch = 1
+                END
+              END ELSE PATCH_IF cbmg_child_cnt > 1 BEGIN
+                SPRINT cbmg_body ~%cbmg_body%  OR(%cbmg_child_cnt%)%LNL%%cbmg_children%~
+              END ELSE PATCH_IF cbmg_child_cnt = 1 BEGIN
+                SPRINT cbmg_body ~%cbmg_body%%cbmg_children%~
+              END
+              SET cbmg_i += (1 + cbmg_or_n)
+            END ELSE PATCH_IF cbmg_is_pause BEGIN
+              SET cbmg_i += 1
+            END ELSE PATCH_IF cbmg_is_ch BEGIN
+              PATCH_IF cbmg_found_ch = 0 BEGIN
+                SPRINT cbmg_body ~%cbmg_body%  OR(2)%LNL%    Global("CBR_CHM_CAPS_PAUSED","GLOBAL",1)%LNL%    GlobalGT("Chapter","GLOBAL",4)%LNL%~
+                SET cbmg_found_ch = 1
+              END
+              SET cbmg_i += 1
+            END ELSE BEGIN
+              SPRINT cbmg_body ~%cbmg_body%%cbmg_ln%%LNL%~
+              SET cbmg_i += 1
+            END
+          END
+          PATCH_IF cbmg_found_ch = 0 BEGIN
+            SPRINT cbmg_new_trig ~%cbmg_new_trig%  OR(2)%LNL%    Global("CBR_CHM_CAPS_PAUSED","GLOBAL",1)%LNL%    GlobalGT("Chapter","GLOBAL",4)%LNL%~
+          END
+          SPRINT cbmg_block ~%cbmg_new_trig%%cbmg_body%%cbmg_act%~
+        END
+      END
+      SET cbmg_modified = 0
+      PATCH_IF cbmg_hit AND NOT (~%cbmg_orig%~ STRING_EQUAL ~%cbmg_block%~) BEGIN
+        SET cbmg_modified = 1
       END
       PATCH_IF cbmg_modified BEGIN
         SET gated += 1
@@ -69,11 +165,21 @@ ACTION_IF FILE_EXISTS_IN_GAME ~BAINVI.BCS~ BEGIN
     END
     PATCH_IF cbm_cxc_status = 0 BEGIN
       READ_ASCII 0 cbm_cxc_bcs (BUFFER_LENGTH)
-      INNER_PATCH ~%cbm_cxc_bcs%~ BEGIN
-        DECOMPILE_BCS_TO_BAF
-        LPF cbm_chapter_baeloth_gate
-          RET cbm_cxc_status = status cbm_cxc_matched = matched cbm_cxc_gated = gated
+      SPRINT cbm_cxc_patched ~~
+      PATCH_TRY
+        INNER_PATCH_SAVE cbm_cxc_patched ~%cbm_cxc_bcs%~ BEGIN
+          DECOMPILE_BCS_TO_BAF
+          LPF cbm_chapter_baeloth_gate
+            RET cbm_cxc_status = status cbm_cxc_matched = matched cbm_cxc_gated = gated
+          END
+          PATCH_IF (cbm_cxc_status = 0) AND (cbm_cxc_gated > 0) BEGIN
+            COMPILE_BAF_TO_BCS
+          END
         END
+      WITH
+        DEFAULT
+          SET cbm_cxc_status = 2
+          TEXT_SPRINT cbm_cxc_reason ~decompile or compile failed~
       END
       PATCH_IF cbm_cxc_status = 1 BEGIN
         SET cbm_cxc_status = 2
@@ -81,9 +187,10 @@ ACTION_IF FILE_EXISTS_IN_GAME ~BAINVI.BCS~ BEGIN
       END
     END
     PATCH_IF (cbm_cxc_status = 0) AND (cbm_cxc_gated > 0) BEGIN
-      DECOMPILE_AND_PATCH BEGIN
-        LPF cbm_chapter_baeloth_gate RET cbm_cxc_gated = gated END
-      END
+      DELETE_BYTES 0 BUFFER_LENGTH
+      SET cbm_cxc_len = STRING_LENGTH ~%cbm_cxc_patched%~
+      INSERT_BYTES 0 cbm_cxc_len
+      WRITE_ASCIIE 0 ~%cbm_cxc_patched%~ (cbm_cxc_len)
     END
   BUT_ONLY_IF_IT_CHANGES
 

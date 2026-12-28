@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.2.0-alpha.38 - 2026-12-28
+
+Alpha.38 makes the remaining three Modpack Challenge Mode rules dormant-safe and live-toggleable under EEex (`CBRCHM`) so a single standard installation supports *Chriz Challenge (Gold)*, *Adventurer's Run (Silver)*, and *Custom Run*:
+
+- **235 — Baeloth Spellbook (`cbm_baeloth_spellbook.tpa`):** When `override/M___EEex.lua` is present, leaves `BAELOTH.CRE` and `BAELOT7.CRE` untouched on disk and emits `override/M_CBMBAE.lua`, normalizing Baeloth on spawn/join only while `CBRCHM.IsRuleActive("BaelothSpellbook")` is active (using baked `SPLSRCKN` allowances and `op172`/`op171`); without EEex, keeps standalone static normalization intact.
+- **652 — Chapter XP Caps Baeloth Gate (`cbm_chapter_xp_caps.tpa`, `cbm_baeloth_chapter_gate.baf`):** Gates Baeloth's `BAINVI.BCS` entrance on `OR(2) Global("CBR_CHM_CAPS_PAUSED","GLOBAL",1) GlobalGT("Chapter","GLOBAL",4)` so pausing Chapter XP caps restores vanilla Baeloth timing immediately.
+- **680 — EET World Progression (`cbm_eet_world_progression.tpa`):** Under EEex, preserves all four `LINK_SEVER` worldmap edges (`AR0020 <-> BG4800`, `BD1000 <-> BG0900`) and restores missing direction-0 cross-campaign edges, moves prior-era worldmap flag toggling into `override/M_CBMEWP.lua` (`CBMEWP.SyncBackTravel(isOpen)` with standalone 30-tick fallback when `CBRCHM` is absent), and gates `BD4000` `RemoveAreaFlag(NOTRAVEL)` on `Global("CBR_CHM_BACKTRAVEL_OPEN","GLOBAL",1)`.
+
 ## v0.2.0-alpha.37 - 2026-12-28
 
 Alpha.37 wires live Challenge Mode (`CBRCHM`) synchronization across the four Modpack Challenge Mode companion modules so all 15 rules can be toggled live from *Options -> EEex Options -> Challenge Mode* (with purity confirmation when disabling a Core Purity rule on a pure save):
