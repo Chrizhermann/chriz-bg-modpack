@@ -340,3 +340,283 @@ def test_missing_capability_does_not_register_or_change_menu(ui):
         assert(EEex_Menu_GetItemFunction(menu.reference_onOpen)==originalOpen)
         assert(EEex_Menu_GetItemVariant(target.text.text)==originalText and #logs==1)
     ''')
+
+
+def test_install_after_ui_menu_already_loaded_hooks_character_immediately(ui):
+    """Real EEex startup fires GameState_Initialized AFTER uiLoadMenu().
+
+    Without firing AfterMainFileLoadedListeners after Install(), CHARACTER must
+    still be hooked and show Banked XP on both Information and Class tabs.
+    """
+    ui.execute('''
+        authored[11].proficiencies={
+            details=authored[11].classlevel.first.details..'\\n \\nProficiencies\\nBase THAC0: 18'
+        }
+        helpTextString=''
+        local prevOpen=originalOpen
+        originalOpen=function(token)
+            local res=prevOpen(token)
+            helpTextString=characters[currentID].proficiencies.details
+            return res
+        end
+        EEex_Menu_SetItemFunction(menu.reference_onOpen,originalOpen)
+        summaryOriginal=function()return helpTextString end
+        summaryTarget=makeText(summaryOriginal)
+        target.next=summaryTarget
+        -- Real startup order: UI.MENU already loaded; Install runs later with NO
+        -- subsequent AfterMainFileLoaded event.
+        assert(N.Install{runtime=R,reset=reset})
+        assert(EEex_Menu_GetItemFunction(menu.reference_onOpen)('opened')=='opened')
+        local classText=render()
+        local infoText=EEex_Menu_GetItemVariant(summaryTarget.text.text)()
+        assert(classText:find('Banked XP: 439,000',1,true))
+        assert(infoText:find(authored[11].classlevel.first.details..'\\nBanked XP: 439,000 (BG1 Cap: 161,000)\\n \\nProficiencies',1,true))
+        assert(#logs==0)
+    ''')
+
+
+@pytest.mark.parametrize("kind,sep", [
+    ("single", ""),
+    ("multi", "\n \n"),
+    ("multi", "\n"),
+    ("dual", "\n\n"),
+    ("triple", "\n \n"),
+])
+def test_information_tab_compact_line_placement_switching_and_tab_isolation(ui, kind, sep):
+    ui.globals().kind = kind
+    ui.globals().sep = sep
+    ui.execute('''
+        actors[11]={bank=4200,cap=16000,phase='CH2',policy='chapter_caps'}
+        actors[22]={bank=0,cap=20000,phase='CH3',policy='chapter_caps'}
+        local l11=authored[11].classlevel
+        l11.first={details='Avenger: Level 5\\nExperience: 16000\\nNext Level: 20000'}
+        local parts={l11.first.details}
+        if kind~='single' then
+            l11.second={details='Mage: Level 4\\nExperience: 10000\\nNext Level: 20000'}
+            parts[#parts+1]=l11.second.details
+        end
+        if kind=='triple' then
+            l11.third={details='Thief: Level 5\\nExperience: 10000\\nNext Level: 20000'}
+            parts[#parts+1]=l11.third.details
+        end
+        local header=kind=='single' and '' or 'Multi-Class\\n'
+        authored[11].proficiencies={details=header..table.concat(parts,sep)..'\\n \\nProficiencies\\nBase THAC0: 18'}
+        authored[22].proficiencies={details=authored[22].classlevel.first.details..'\\n \\nProficiencies\\nBase THAC0: 17'}
+        helpTextString=''
+        local prevOpen=originalOpen
+        originalOpen=function(token)
+            local res=prevOpen(token)
+            helpTextString=characters[currentID].proficiencies.details
+            return res
+        end
+        EEex_Menu_SetItemFunction(menu.reference_onOpen,originalOpen)
+        summaryOriginal=function()return helpTextString end
+        summaryTarget=makeText(summaryOriginal)
+        target.next=summaryTarget
+
+        assert(N.Install{runtime=R,reset=reset})
+        EEex_Menu_GetItemFunction(menu.reference_onOpen)()
+        local renderInfo=function()return EEex_Menu_GetItemVariant(summaryTarget.text.text)()end
+
+        local shown11=renderInfo()
+        assert(shown11:find(parts[#parts]..'\\nBanked XP: 4,200 (Chapter 2 Cap: 16,000)\\n \\nProficiencies',1,true))
+        assert(select(2,shown11:gsub('Banked XP:',''))==1)
+
+        -- Switching to another tab (Biography / Skills / Attribute help) must stay untouched.
+        helpTextString='Biography text for protagonist.'
+        assert(renderInfo()=='Biography text for protagonist.')
+
+        -- Switching party member while on Information tab refreshes immediately, including 0 bank.
+        currentID=22
+        helpTextString=characters[22].proficiencies.details
+        local shown22=renderInfo()
+        assert(shown22:find('Banked XP: 0 (Chapter 3 Cap: 20,000)\\n \\nProficiencies',1,true))
+
+        -- Challenge Mode cap toggle off shows paused notice on both tabs.
+        CBMBank_ChallengeCapActive=false
+        assert(renderInfo():find('Chapter XP Cap: Paused (Challenge Mode off)',1,true))
+        currentID=11
+        helpTextString=characters[11].proficiencies.details
+        assert(renderInfo():find('Banked XP: 4,200 (Chapter XP Cap: Paused)',1,true))
+        assert(render():find('Chapter XP Cap: Paused (Challenge Mode toggle off).',1,true))
+        CBMBank_ChallengeCapActive=nil
+
+        N.Remove()
+        assert(EEex_Menu_GetItemVariant(summaryTarget.text.text)==summaryOriginal)
+        assert(EEex_Menu_GetItemVariant(target.text.text)==originalText)
+        assert(#logs==0)
+    ''')
+
+
+def test_nil_scrollbar_bam_is_not_treated_as_scrollable(ui):
+    """EEex v1.3.1 returns nil (not '') from scrollbar.bam:get() when unset."""
+    ui.execute('''
+        local unscrollable=makeText(originalText)
+        unscrollable.scrollbar.bam.get=function()return nil end
+        unscrollable.next=menu.items
+        menu.items=unscrollable
+        assert(N.Install{runtime=R,reset=reset})
+        EEex_Menu_GetItemFunction(menu.reference_onOpen)()
+        assert(EEex_Menu_GetItemVariant(unscrollable.text.text)==originalText)
+        assert(render():find('Banked XP: 439,000',1,true))
+        assert(#logs==0)
+    ''')
+
+
+@pytest.mark.parametrize("phase,policy,cap,bank,expected", [
+    ("CH2", "chapter_caps", 16000, 4200, "Banked XP: 4,200 (Chapter 2 Cap: 16,000)"),
+    ("CH14", "chapter_caps", 1000000, 0, "Banked XP: 0 (Chapter 14 Cap: 1,000,000)"),
+    ("BG1", "bg1_sod", 161000, 12500, "Banked XP: 12,500 (BG1 Cap: 161,000)"),
+    ("SOD", "bg1_sod", 500000, 17, "Banked XP: 17 (SoD Cap: 500,000)"),
+    ("SOA", "bg1_sod_soa", 2950000, 50000, "Banked XP: 50,000 (SoA Cap: 2,950,000)"),
+    ("SOA", "bg1_sod", 8000000, 0, "Banked XP: 0 (No campaign cap)"),
+    ("TOB", "bg1_sod_soa", 8000000, 0, "Banked XP: 0 (No campaign cap)"),
+])
+def test_compact_summary_formats_all_policies(ui, phase, policy, cap, bank, expected):
+    actor = ui.globals().actors[11]
+    actor.phase, actor.policy, actor.cap, actor.bank = phase, policy, cap, bank
+    ui.globals().expectedSummary = expected
+    ui.execute('''
+        authored[11].proficiencies={details=authored[11].classlevel.first.details..'\\n \\nProficiencies'}
+        helpTextString=''
+        local prevOpen=originalOpen
+        originalOpen=function(token)
+            local res=prevOpen(token)
+            helpTextString=characters[currentID].proficiencies.details
+            return res
+        end
+        EEex_Menu_SetItemFunction(menu.reference_onOpen,originalOpen)
+        summaryTarget=makeText(function()return helpTextString end)
+        target.next=summaryTarget
+        assert(N.Install{runtime=R,reset=reset})
+        EEex_Menu_GetItemFunction(menu.reference_onOpen)()
+        local shown=EEex_Menu_GetItemVariant(summaryTarget.text.text)()
+        assert(shown:find(expectedSummary,1,true))
+        assert(#logs==0)
+    ''')
+
+
+def test_leui_inserts_compact_banked_xp_into_recordInfos_without_duplicating_class_rows(ui):
+    ui.execute('''
+        authored[11].classlevel.second={details='Mage: level 5; XP: 12500'}
+        local classCalls=0
+        recordInfos={}
+        getClassString=function()
+            classCalls=classCalls+1
+            table.insert(recordInfos,{1,characters[currentID].classlevel.first.details})
+            if characters[currentID].classlevel.second then
+                table.insert(recordInfos,{1,''})
+                table.insert(recordInfos,{1,characters[currentID].classlevel.second.details})
+            end
+        end
+        local origUpdate=function()
+            recordInfos={}
+            getClassString()
+            table.insert(recordInfos,{1,''})
+            table.insert(recordInfos,{1,'Proficiencies'})
+        end
+        updateAttrTable=origUpdate
+        menu={items=nil,reference_onOpen={value=EEex_AddToLuaRegistry(function()
+            characters=authored;currentID=requestedID;updateAttrTable()
+        end)}}
+        assert(N.Install{runtime=R,reset=reset})
+        EEex_Menu_GetItemFunction(menu.reference_onOpen)()
+        -- Side-effecting LeUI getClassString() must NOT be called a second time.
+        assert(classCalls==1)
+        assert(recordInfos[1][2]==authored[11].classlevel.first.details)
+        assert(recordInfos[3][2]==authored[11].classlevel.second.details)
+        assert(recordInfos[4][1]==1 and recordInfos[4][2]=='Banked XP: 439,000 (BG1 Cap: 161,000)')
+        assert(recordInfos[6][2]=='Proficiencies')
+        -- Switching portrait refreshes recordInfos cleanly without duplication.
+        currentID=22
+        updateAttrTable()
+        assert(classCalls==2)
+        assert(recordInfos[1][2]==authored[22].classlevel.first.details)
+        assert(recordInfos[2][1]==1 and recordInfos[2][2]=='Banked XP: 17 (SoD Cap: 500,000)')
+        assert(recordInfos[4][2]=='Proficiencies')
+        N.Remove()
+        assert(updateAttrTable==origUpdate and #logs==0)
+    ''')
+
+
+def test_infinity_ui_decorates_information_and_class_tabs_only(ui):
+    ui.execute('''
+        RgUISkin=0
+        currentTab=1
+        listItems={}
+        local origUpdate=function()
+            listItems={}
+            if currentTab==1 then
+                table.insert(listItems,{'rgempty','0','^DSkills:'})
+                table.insert(listItems,{'rgempty','0','Lore: 15'})
+            elseif currentTab==2 then
+                table.insert(listItems,{'rgempty','0','^DBiography:'})
+                table.insert(listItems,{'rgempty','0','Story text'})
+            elseif currentTab==3 then
+                table.insert(listItems,{'rgempty','0','^DClass:'})
+                table.insert(listItems,{'rgempty','0',characters[currentID].classlevel.first.details..'\\n'})
+                table.insert(listItems,{'rgempty','0',characters[currentID].kitDesc})
+            end
+        end
+        updateAttrTable=origUpdate
+        menu={items=nil,reference_onOpen={value=EEex_AddToLuaRegistry(function()
+            characters=authored;currentID=requestedID;updateAttrTable()
+        end)}}
+        assert(N.Install{runtime=R,reset=reset})
+        EEex_Menu_GetItemFunction(menu.reference_onOpen)()
+        -- Tab 1 (Information) gets compact summary at top.
+        assert(listItems[1][1]=='rgempty' and listItems[1][3]=='Banked XP: 439,000 (BG1 Cap: 161,000)')
+        assert(listItems[2][3]=='')
+        assert(listItems[3][3]=='^DSkills:')
+        -- Tab 2 (Biography) stays untouched.
+        currentTab=2;updateAttrTable()
+        assert(#listItems==2 and listItems[1][3]=='^DBiography:')
+        -- Tab 3 (Class) gets full Banked XP block right after class details and before kitDesc.
+        currentTab=3;updateAttrTable()
+        assert(listItems[2][3]:find(authored[11].classlevel.first.details,1,true))
+        assert(listItems[3][3]:find('Banked XP: 439,000\\nBG1 usable XP limit: 161,000.',1,true))
+        assert(listItems[4][3]==authored[11].kitDesc)
+        N.Remove()
+        assert(updateAttrTable==origUpdate and #logs==0)
+    ''')
+
+
+def test_dragonspear_ui_decorates_overview_list_and_class_tab(ui):
+    ui.execute('''
+        showOverview=true
+        listItems={}
+        local origUpdate=function()
+            listItems={}
+            table.insert(listItems,{nil,'^DSkills:^B'})
+            table.insert(listItems,{nil,'Lore: 15'})
+        end
+        local origUpdateX=function()
+            listItems={}
+            table.insert(listItems,{nil,'^DSkills:^B'})
+        end
+        updateAttrTable=origUpdate
+        updateAttrTablex=origUpdateX
+        local prevOpen=originalOpen
+        originalOpen=function(token)
+            local res=prevOpen(token)
+            updateAttrTable()
+            return res
+        end
+        EEex_Menu_SetItemFunction(menu.reference_onOpen,originalOpen)
+        assert(N.Install{runtime=R,reset=reset})
+        EEex_Menu_GetItemFunction(menu.reference_onOpen)()
+        -- Overview listItems has compact summary at top; Class tab has full block.
+        assert(listItems[1][1]==nil and listItems[1][2]=='Banked XP: 439,000 (BG1 Cap: 161,000)')
+        assert(listItems[2][2]=='')
+        assert(listItems[3][2]=='^DSkills:^B')
+        assert(render():find('Banked XP: 439,000\\nBG1 usable XP limit: 161,000.',1,true))
+        -- Clicking Overview button (updateAttrTablex) keeps it decorated.
+        updateAttrTablex()
+        assert(listItems[1][2]=='Banked XP: 439,000 (BG1 Cap: 161,000)')
+        -- Leaving Overview hides overview injection cleanly.
+        showOverview=false
+        updateAttrTable()
+        assert(listItems[1][2]=='^DSkills:^B')
+        N.Remove()
+        assert(updateAttrTable==origUpdate and updateAttrTablex==origUpdateX and #logs==0)
+    ''')

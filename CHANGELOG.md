@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.2.0-alpha.39 - 2026-12-29
+
+Alpha.39 fixes Character Record Banked XP presentation in **650 / 652 (`bank_record.lua`)** so banked experience and the active chapter/campaign cap actually appear on game launch across both default and alternative UIs:
+
+- **Fix startup hook ordering & `nil` scrollbar guard (`bank_record.lua`):** `M_CBMBNK.lua` initializes inside `EEex_GameState_AddInitializedListener`, after `dimmInit()->uiLoadMenu()` has already fired `AfterMainFileLoaded`; `bank_record.Install()` now hooks an already-loaded `CHARACTER` menu immediately (while keeping reload listeners for `F5` and campaign UI switches) and safely guards `item.scrollbar.bam:get()` returning `nil` on EEex `v1.3.1`.
+- **Default UI & EET SoD GUI:** Displays a compact `Banked XP: N (<Phase> Cap: M)` line directly below `Next Level` (above `Proficiencies`) on the default **Information** tab, alongside the full cap/release explanation on the **Class** tab — including `0` banked XP, single/multi/dual classes, live Challenge Mode pause notices, and strict isolation from Biography/Skills/Combat Stats/Attribute help text.
+- **Alternative UI skins:** Adds clean adapters (zero `UI.MENU` edits) for **LeUI** (BG1/BG2/SoD `recordInfos`), **Infinity UI++** (Information Tab 1 + Class Tab 3), and **Dragonspear UI++** (Overview + Class tab).
+
 ## v0.2.0-alpha.38 - 2026-12-28
 
 Alpha.38 makes the remaining three Modpack Challenge Mode rules dormant-safe and live-toggleable under EEex (`CBRCHM`) so a single standard installation supports *Chriz Challenge (Gold)*, *Adventurer's Run (Silver)*, and *Custom Run*:
