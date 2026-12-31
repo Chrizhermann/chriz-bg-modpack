@@ -305,7 +305,7 @@
     },
     "runtime/xp-banking-native/dual_reward_receipts.lua": {
       "source": "research/xp-banking-native/dual_reward_receipts.lua",
-      "sha256": "be363f3beb6d4e32c32292fa6410d1097bbdfafe5fc0577ba380d8c7bf33b9f2"
+      "sha256": "43a860066128f74e2acd18c0e71bbd176da321d26561da7dfd7019410f5c4f71"
     },
     "runtime/xp-banking-native/dual_rules_bridge.lua": {
       "source": "research/xp-banking-native/dual_rules_bridge.lua",

@@ -104,7 +104,8 @@ def runtime(request):
             for _,field in ipairs({'m_mageSpecUpperWord','m_mageSpecialization','m_level3','m_maxHitPointsBase',
                 'm_hideInShadowsBase','m_detectIllusionBase','m_setTrapsBase','m_lockPickingBase',
                 'm_moveSilentlyBase','m_trapsBase','m_pickPocketBase'}) do a.m_baseStats[field]=0 end
-            a.m_baseStats.m_proficiencies={}; for i=0,14 do a.m_baseStats.m_proficiencies[i]=0 end
+            local profVals={}; for i=0,14 do profVals[i]=0 end
+            a.m_baseStats.m_proficiencies={get=function(_,i) return profVals[i] end,set=function(_,i,v) profVals[i]=v end}
             return a
         end
         R.Configure(policy,account,wire,'bg1_sod',receipts)
@@ -219,7 +220,7 @@ def test_zero_bank_dual_discards_progress_and_round_trips(runtime, threshold):
         levels.FIGHTER['7']=threshold -- installed progression, including a modded table
         local a=actor(80000,2,0,7); R.Adopt(a)
         a.aux.CBMBank.extension={unrelated='keep'}
-        a.m_baseStats.m_maxHitPointsBase=83;a.m_baseStats.m_proficiencies[0]=3
+        a.m_baseStats.m_maxHitPointsBase=83;a.m_baseStats.m_proficiencies:set(0,3)
         local tail={pointer=2,data={m_effectId=17,foreign='hp'}}
         local head={pointer=1,data={m_effectId=142,foreign='icon'},pNext=tail}
         if threshold==60000 then head.pNext=nil;tail.pNext=head;head,tail=tail,head end
@@ -245,7 +246,7 @@ def test_zero_bank_dual_discards_progress_and_round_trips(runtime, threshold):
         assert(view.total==threshold+100000 and view.total+(80000-threshold)==180000)
         a.m_derivedStats.m_nXP=100000;cap.BeforeNativeClamp(a,8000000)
         assert(a.m_derivedStats.m_nXP==usable and a.m_derivedStats.unrelated==123)
-        assert(a.m_baseStats.m_maxHitPointsBase==83 and a.m_baseStats.m_proficiencies[0]==3)
+        assert(a.m_baseStats.m_maxHitPointsBase==83 and a.m_baseStats.m_proficiencies:get(0)==3)
         assert(a.m_baseStats.m_level1==7 and a.m_baseStats.m_level2==1)
         assert(a.m_timedEffectList.m_pNodeHead==head and head.pNext==tail)
         assert(head.data.foreign==(threshold==60000 and 'hp' or 'icon'))
@@ -1044,18 +1045,18 @@ def test_dual_baseline_precedes_new_class_preview_choices(runtime):
     runtime.execute('''
         phase='SOD';ending=1
         local a=actor(500000,2,0,10);R.Adopt(a);a.m_baseStats.m_xp=550000
-        a.m_baseStats.m_proficiencies[0]=2;a.m_baseStats.m_maxHitPointsBase=80
+        a.m_baseStats.m_proficiencies:set(0,2);a.m_baseStats.m_maxHitPointsBase=80
         assert(R.CaptureDualPreview(a))
         -- The native choice UI changes real actor proficiencies before reset.
         -- These new-class choices are not retroactively assigned to Fighter.
-        a.m_baseStats.m_proficiencies[0]=1
+        a.m_baseStats.m_proficiencies:set(0,1)
         assert(R.PrepareDual(a,4))
         local after=a.aux.CBMBank.pendingDual.after
         assert(after.old.rewardReceipt.before.legacyProficiencies[1]==2)
         assert(after.old.rewardReceipt.before.maxHPBase==80)
         assert(after.old.rewardReceipt.newClass==4 and after.dualPreview==nil)
         assert(after.old.rewardReceipt.ownership=='unpartitioned_native_baseline')
-        assert(a.m_baseStats.m_proficiencies[0]==1 and a.m_baseStats.m_xp==550000)
+        assert(a.m_baseStats.m_proficiencies:get(0)==1 and a.m_baseStats.m_xp==550000)
     ''')
 
 
@@ -1079,21 +1080,21 @@ def test_reopened_dual_keeps_earliest_old_receipt_through_cancelled_inactive_cho
     runtime.execute('''
         phase='SOD';ending=1
         local a=actor(500000,2,0,10);R.Adopt(a);a.m_baseStats.m_xp=550000
-        a.m_baseStats.m_maxHitPointsBase=80;a.m_baseStats.m_proficiencies[0]=2
+        a.m_baseStats.m_maxHitPointsBase=80;a.m_baseStats.m_proficiencies:set(0,2)
         a.m_derivedStats.GetAtOffset=function(_,stat) return stat==89 and 2 or 0 end
         assert(R.CaptureDualPreview(a))
         -- A cancelled new-class choice has no authority over the old receipt.
         -- Its inactive bits/legacy representation can differ without making
         -- the unchanged active old allocation ambiguous.
         a.m_derivedStats.GetAtOffset=function(_,stat) return stat==89 and 26 or 0 end
-        a.m_baseStats.m_proficiencies[0]=26
+        a.m_baseStats.m_proficiencies:set(0,26)
         local e=award(a,1);assert(R.BeforeAward(a,e)==1);assert(finishAward(a,e))
         assert(R.CaptureDualPreview(a))
         local p=a.aux.CBMBank.dualPreview
         assert(p.before.proficiencies[1].active==2 and p.before.proficiencies[1].inactive==0)
         assert(p.before.legacyProficiencies[1]==2 and p.before.baseXP==550001)
         assert(p.ledgerRevision==a.aux.CBMBank.revision)
-        assert(a.m_baseStats.m_proficiencies[0]==26)
+        assert(a.m_baseStats.m_proficiencies:get(0)==26)
         assert(R.PrepareDual(a,4))
     ''')
 
@@ -1616,4 +1617,23 @@ def test_legacy_prologue_chr_save_without_transfer_heals_on_load_and_manual_owne
         R.Import(activeNoReceipt,{schema=2,policy='chapter_caps',phase='CH1',revision=0,floor=0,overflow=0,kind='single',ownerKey=string.rep('8',32)})
         local ok,why=pcall(R.ReconcileCHR,activeNoReceipt)
         assert(not ok and tostring(why):find('native export entitlement receipt'))
+    ''')
+
+
+def test_capture_dual_preview_reads_eeex_fixed_array_proficiencies_via_get(runtime):
+    runtime.execute('''
+        phase='SOD'; ending=1
+        local a=actor(89000,2,0,7); R.Adopt(a)
+        local raw={}; for i=0,14 do raw[i]=(i==0 and 2 or (i==14 and -1 or 0)) end
+        -- Strict EEex Array<char,15> userdata model: [i] returns nil, only :get(i) reads slots.
+        a.m_baseStats.m_proficiencies=setmetatable({},{
+            __index=function(_,k)
+                if k=='get' then return function(_,i) return raw[i] end end
+                return nil
+            end,
+        })
+        assert(a.m_baseStats.m_proficiencies[0]==nil)
+        assert(R.CaptureDualPreview(a))
+        local preview=a.aux.CBMBank.dualPreview
+        assert(preview and preview.before.legacyProficiencies[1]==2 and preview.before.legacyProficiencies[15]==255)
     ''')

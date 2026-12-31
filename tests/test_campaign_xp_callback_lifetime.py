@@ -2332,6 +2332,7 @@ def test_the_engine_methods_the_callbacks_call_are_on_engine_values():
     # The resource reference of an effect, three calls below the dual-class
     # preview, comes from the actor native code passes (resref's parameter).
     assert ("xp-banking-native/dual_reward_receipts.lua", "v:get") in calls
+    assert ("xp-banking-native/dual_reward_receipts.lua", "legacyProf:get") in calls
     assert (BANK, "xpLevels:getAtLabels") in calls and (BANK, "game.m_sCurrentCampaign.m_pchData:get") in calls
 
 
