@@ -32,10 +32,14 @@ end
 function list(values)
  local head;for i=#values,1,-1 do head=ptr{data=values[i],pNext=head} end;return {m_pNodeHead=head}
 end
+local function legacyProfArray(init)
+ local vals={};for i=0,14 do vals[i]=init and init(i) or 0 end
+ return {get=function(_,i) return vals[i] end,set=function(_,i,v) vals[i]=v end}
+end
 function fixture()
  local b={m_xp=550000,m_flags=1,m_mageSpecUpperWord=32768,m_mageSpecialization=65535,
- m_level1=10,m_level2=0,m_level3=0,m_maxHitPointsBase=77,m_proficiencies={}}
- for i=0,14 do b.m_proficiencies[i]=i-7 end
+ m_level1=10,m_level2=0,m_level3=0,m_maxHitPointsBase=77,
+ m_proficiencies=legacyProfArray(function(i) return i-7 end)}
  for _,k in ipairs({"m_hideInShadowsBase","m_detectIllusionBase","m_setTrapsBase","m_lockPickingBase",
  "m_moveSilentlyBase","m_trapsBase","m_pickPocketBase"}) do b[k]=45 end
  local function stats(raw) return {GetAtOffset=function(_,id) return raw+id-89 end} end
@@ -140,7 +144,7 @@ function run()
   function(s,c) c.revision=-1 end,function(s,c) c.revision=1.1 end,function(s,c) c.revision=9007199254740992 end,
   function(s,c) c.newClass=c.oldClass end,function(s,c) c.oldClass=1 end,
   function(s) s.m_baseStats.m_level1=0 end,function(s) s.m_baseStats.m_maxHitPointsBase=65536 end,
-  function(s) s.m_baseStats.m_mageSpecUpperWord=-1 end,function(s) s.m_baseStats.m_proficiencies[7]=1.1 end,
+  function(s) s.m_baseStats.m_mageSpecUpperWord=-1 end,function(s) s.m_baseStats.m_proficiencies:set(7,1.1) end,
   function(s) s.m_derivedStats.GetAtOffset=function() return 2147483648 end end,
   function(s) local h=s.m_timedEffectList.m_pNodeHead;h.pNext.pNext.pNext=h end,
   function(s) s.m_equipedEffectList.m_pNodeHead.data.m_sourceRes=rr("TOO_LONG_RES") end,

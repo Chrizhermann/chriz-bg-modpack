@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.2.0-alpha.40 - 2026-12-31
+
+Alpha.40 fixes dual-classing under **650 / 652 (`dual_reward_receipts.lua`)** on live EEex builds:
+
+- **Fix dual-class confirmation no-op (`dual_reward_receipts.lua`):** `m_baseStats.m_proficiencies` is an EEex fixed-size array `userdata` (`0..14`), not a plain Lua table; indexing it with `[i]` returned `nil` and caused `CBMBank_CaptureDualPreview` (`CBMR_StartEditing`) to abort before opening the dual-class screen (the confirmation modal closed and nothing happened). `CaptureState` now reads `base.m_proficiencies:get(i)`, restoring normal dual-class entry and commit across BG1, SoD, SoA, and ToB on both active and paused Challenge Mode runs. Offline tests now model `m_proficiencies` as a `:get(i)`-only array so bracket indexing cannot regress.
+
 ## v0.2.0-alpha.39 - 2026-12-29
 
 Alpha.39 fixes Character Record Banked XP presentation in **650 / 652 (`bank_record.lua`)** so banked experience and the active chapter/campaign cap actually appear on game launch across both default and alternative UIs:

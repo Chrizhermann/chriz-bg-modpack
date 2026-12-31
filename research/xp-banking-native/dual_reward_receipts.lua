@@ -96,8 +96,9 @@ function R.CaptureState(sprite)
         maxHPBase=integer(base.m_maxHitPointsBase,0,65535,"base maximum HP"),
         legacyProficiencies={},proficiencies={},skills={},
         effects={timed=effectEvidence(sprite.m_timedEffectList),equipped=effectEvidence(sprite.m_equipedEffectList)}}
+    local legacyProf=base.m_proficiencies
     for i=0,14 do
-        local n=integer(base.m_proficiencies[i],-128,255,"legacy proficiency")
+        local n=integer(legacyProf:get(i),-128,255,"legacy proficiency")
         state.legacyProficiencies[i+1]=n%256
     end
     for stat=89,134 do

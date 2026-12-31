@@ -190,7 +190,8 @@ def runtime_fixture(lua):
             for _,field in ipairs({'m_mageSpecUpperWord','m_mageSpecialization','m_level3','m_maxHitPointsBase',
                 'm_hideInShadowsBase','m_detectIllusionBase','m_setTrapsBase','m_lockPickingBase',
                 'm_moveSilentlyBase','m_trapsBase','m_pickPocketBase'}) do a.m_baseStats[field]=0 end
-            a.m_baseStats.m_proficiencies={}; for i=0,14 do a.m_baseStats.m_proficiencies[i]=0 end
+            local profVals={}; for i=0,14 do profVals[i]=0 end
+            a.m_baseStats.m_proficiencies={get=function(_,i) return profVals[i] end,set=function(_,i,v) profVals[i]=v end}
             return a
         end
         R.Configure(policy,account,storeModule,'bg1_sod',receipts)
