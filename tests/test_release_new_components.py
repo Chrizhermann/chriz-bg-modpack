@@ -610,11 +610,12 @@ class NewComponentReleaseAcceptanceTests(unittest.TestCase):
         shipped = (
             Path(__file__).resolve().parents[1] / "chriz-bg-modpack/bg1-early-party-xp/m_czxpbg.lua"
         ).read_bytes()
-        for eeex, prior in ((True, None), (True, b"-- prior early xp\r\n\xff"), (False, None)):
-            with self.subTest(eeex=eeex, prior=prior is not None), tempfile.TemporaryDirectory(
+        for mode, eeex, prior in (("eet", True, None), ("eet", True, b"-- prior early xp\r\n\xff"),
+                                  ("eet", False, None), ("bg2ee", True, None), ("bgee", True, None)):
+            with self.subTest(mode=mode, eeex=eeex, prior=prior is not None), tempfile.TemporaryDirectory(
                 prefix="cbm-release-early-xp-"
             ) as raw:
-                game = utility.SyntheticGame(Path(raw) / "game", game="eet", eeex=eeex)
+                game = utility.SyntheticGame(Path(raw) / "game", game=mode, eeex=eeex)
                 if prior is not None:
                     (game.override / "m_czxpbg.lua").write_bytes(prior)
                 before = self.extract_release(game)
@@ -628,7 +629,7 @@ class NewComponentReleaseAcceptanceTests(unittest.TestCase):
                     expected["OVERRIDE/M_CZXPBG.LUA"] = shipped
                 else:
                     self.assertIn(
-                        "[CBM BG1 early-party XP] Inactive: EEex (override/M___EEex.lua) was not found.",
+                        "[CBM early-party XP] EEex (override/M___EEex.lua) was not found.",
                         transcript,
                     )
                 self.assertEqual(expected, after)

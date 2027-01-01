@@ -1,43 +1,83 @@
-# BG1 Early-Party XP Boost (`cbm_bg1_early_party_xp`)
+# Early-party XP in BG1 and Shadows of Amn
 
-Component **695** (`cbm_bg1_early_party_xp`) encourages recruiting a full party right from the start of **Baldur's Gate 1** instead of solo-farming early quests before picking up companions.
+Component **695** rewards recruiting companions early. It applies to shared XP
+in BG1 and Shadows of Amn on Windows with EEex (BG:EE, BG2:EE and EET).
+Solo play, Siege of Dragonspear, Throne of Bhaal, Black Pits and the tutorial
+keep their normal awards. The SoA extension ships in v0.2.0-alpha.43.
 
----
+## What each character earns
 
-## How It Works
+Each additional living member adds the percentage below to the original party
+reward. The game divides the resulting pool among living members. Each member
+uses their own XP tier, so two characters can earn different shares of one kill.
 
-For every party-shared XP award routed through `CInfGame::AddPartyXP` (monster kills, `AddexperienceParty`, `AddexperiencePartyGlobal`, `AddXP2DA`, locks, traps, and spell scribing) while in the **BG1** campaign:
+| Campaign | Total XP of this character | Added per extra living member | Share of a 6,000 XP award with six alive |
+| --- | ---: | ---: | ---: |
+| BG1 | Below 16,000 | 70% | 4,500 |
+| SoA | Below 500,000 | 70% | 4,500 |
+| SoA | 500,000 to 1,249,999 | 35% | 2,750 |
+| Either | At or above the last threshold | 0% | 1,000 |
 
-1. **Living party size `N`:** Counts living party members (`STATE_DEAD = 0x800` clear). Solo play (`N = 1`) and dead companions receive no bonus.
-2. **+70% pool bonus per additional living companion (`boostedPool = round(rawXP * (3 + 7 * N) / 10)`):** Computed on the raw party XP *before* integer division so even small early-game awards (5 XP rats, 7 XP kobolds/gibberlings, 10 XP locks/traps) scale cleanly without rounding to zero:
-   - **1 (Solo):** `100.0%` per member (`1.0×` pool — unchanged vanilla)
-   - **2:** `85.0%` per member (`1.7×` pool)
-   - **3:** `80.0%` per member (`2.4×` pool)
-   - **4:** `77.5%` per member (`3.1×` pool)
-   - **5:** `76.0%` per member (`3.8×` pool)
-   - **6:** `75.0%` per member (`4.5×` pool)
-3. **Individual `16,000` total-XP cap:** Evaluated separately per living character:
-   - `totalXP = activeXP + retiredDualXP`, counting **both** active XP (`m_baseStats.m_xp`) and the retired class's `XPLEVEL` threshold (or `CBMBank` `old.total` if higher) for **any dual-classed protagonist or companion**.
-   - Each character receives `max(baseShare, min(boostedShare, 16000 - totalXP))`:
-     - Characters at or above `16,000` XP receive only their normal `1/N` share (`0` bonus).
-     - Characters crossing `16,000` have only the bonus clipped at `16,000` while teammates still below `16,000` continue receiving their boosted share.
-     - Single-character XP (`AddXPObject`, `ChangeStat(XP)`, `BD_JOINXP` recruitment ladders) is never altered.
+These examples assume the award stays in one tier. A character with 497,750
+XP in SoA uses half of that award to reach 500,000 (+2,250). The second half
+earns 1,375 at the reduced rate. The character receives 3,625 XP in total.
+At the final threshold, only the bonus can be clipped. A character at
+1,249,999 XP still receives the entire 1,000 XP regular share.
 
----
+- Each pool is rounded before division. Remaining points go to living portraits
+  in order. The party message shows the sum of the actual shares.
+- Total XP includes banked XP and the retired class of dual-class characters.
+  Multiclass XP counts once. Switching classes never restarts the bonus.
+- The SoA rate depends on current XP, regardless of whether the party played
+  or skipped SoD or started directly in SoA. Chapter caps still govern usable
+  XP. Any excess stays subject to normal banking.
+- The boost applies only to awards through `CInfGame::AddPartyXP`, including
+  shared kill and quest XP. Direct awards and one-time recruitment XP stay
+  unchanged. Other party members never surrender XP to pay for the bonus.
 
-## Campaign Scope & Compatibility
+## Existing installations
 
-- **Supported games:** Windows x64 **BG:EE** (`2.7.3.0`) and **EET** (`2.7.3.0`, plus `2.6.6.0` fallback bytes) with **EEex v1.2.0 or v1.3.1**.
-- **BG1-only gating:**
-  - **EET:** Active only when `m_sCurrentCampaign == "BG1"`, `ENDOFBG1 == 0`, `INTOB == 0`, and `0 <= CHAPTER <= 7`.
-  - **Standalone BG:EE:** Active only when `m_sCurrentCampaign` is `""` or `"BG1"`, `ENDOFBG1 == 0`, `INTOB == 0`, `0 <= CHAPTER <= 7`, and the visible area is not Siege of Dragonspear (`BD*`), Black Pits (`OH93*`), or Tutorial (`TU00*`).
-  - **IWD:EE / plain BG2:EE:** Rejected at install time (`GAME_IS ~bgee eet~`) and at runtime PE/campaign checks.
-- **Coexistence with Challenge Mode (`650`–`652`):** Works standalone without `650`/`652`, and coexists seamlessly with `650`/`652` (aligning naturally with `652`'s Chapter 1–2 `16,000` XP cap without pushing artificial bonus XP above `16,000` into the bank).
-- **Installer behavior (`We Overwrite`):** If `override/M___EEex.lua` exists, installs `override/M_CZXPBG.lua`, overwriting any prior copy. Without EEex, logs one notice and leaves the game untouched.
+The original WeiDU label `cbm_bg1_early_party_xp` and file name stay the same.
+For a game with 695 already installed, close the game and launcher, back up
+your saves and `override/M_CZXPBG.lua`, then replace that file with the updated
+runtime and restart with EEex. The next shared award uses the new rules, even
+on an existing save. There is no retroactive XP or change to recruitment.
+Restoring the old file restores the old rules for future awards. Load the
+pre-update save to undo XP already earned. Install 695 through WeiDU if it
+was never installed.
 
----
+## Technical notes
 
-## Verification
+- EET uses campaign `BG1` in chapters 0 through 7 and `SOA` in chapters 13
+  through 19 with `ENDOFBG1=2` or a direct SoA start. Standalone BG2:EE can
+  use an unnamed campaign in chapters 1 through 7. The presence of EET's
+  `BGSTARTA.2DA` rules out that standalone path, including in mod areas.
+- For duals, the retired class contributes the greater of its level threshold
+  and the recorded old-class total. The runtime reads the installed XP table
+  and includes stock fallback thresholds through the last bonus tier.
+- The installer writes `override/M_CZXPBG.lua` when EEex is present. Without
+  EEex it prints a notice and leaves the game files alone.
+
+## SoA lab checks (2027-01-02)
+
+The labs used separate existing BG2:EE and EET saves on 2.7.3.0 with EEex
+1.3.1. XP and chapter values were controlled to exercise the thresholds.
+
+- Standalone BG2:EE in chapter 1 reported an empty campaign name. Three
+  living members gained 4,800, 3,400 and 2,000 from a 6,000 XP award.
+  A second case checked crossing both thresholds and retaining base XP.
+- In EET the same 6,000 XP gave four members 1,500 each before the update.
+  After the update the protagonist and Edwin gained 4,650 each. Imoen gained
+  3,075 with 460,000 active XP and 40,000 from her retired class. Cernd
+  gained 1,500 with 1,250,000 total XP including banked XP. The same split
+  held in chapters 13, 14 and 15 as the usable XP cap changed.
+- Both games preserved direct awards and the new split after saving, exiting
+  and reloading. Restoring the old Lua file in EET kept earned XP and
+  restored the original split on the next award.
+
+These checks cover XP mechanics. Campaign pacing still needs playtesting.
+
+## Previous BG1 verification (alpha.19)
 
 - Covered offline in `tests/test_bg1_early_party_xp.py` and `tests/test_release_new_components.py`:
   - Lua 5.1 / Lua 5.2 / LuaJIT 2.1 math, rounding, remainder distribution, portrait-slot mapping with dead intermediate slots, per-character `16,000` clipping, dual-class (`old + new`) total XP for both protagonist and companions, `CBMBank.old.total` integration, and campaign/area gating.

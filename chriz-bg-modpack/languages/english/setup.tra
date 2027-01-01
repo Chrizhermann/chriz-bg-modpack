@@ -160,10 +160,10 @@ I refused to hand the Helm of Balduran over to Degrodel. Rather than let us leav
 @690 = ~Fast Traps: Find Traps checks about once per second (BG:EE, SoD, BG2:EE, EET, IWD:EE; Windows EEex)~
 @6901 = ~[CBM fast traps] Inactive: EEex (override/M___EEex.lua) was not found. Install EEex, then reinstall component 690.~
 @6902 = ~[CBM fast traps] Installed override/M_CZFT.lua (15-tick active Find Traps cadence on Windows x64 EE 2.7.3.0 + EEex).~
-@695 = ~BG1 early-party XP boost: +70% party XP pool per extra companion up to 16,000 XP (BG:EE and EET; Windows EEex)~
-@6950 = ~BG1 early-party XP boost supports BG:EE and EET.~
-@6951 = ~[CBM BG1 early-party XP] Inactive: EEex (override/M___EEex.lua) was not found. Install EEex, then reinstall component 695.~
-@6952 = ~[CBM BG1 early-party XP] Installed override/M_CZXPBG.lua (+70% BG1 party XP pool per extra companion up to 16,000 XP on Windows x64 + EEex).~
+@695 = ~Early-party XP boost (Windows EEex) - BG1 to 16,000 XP and Shadows of Amn to 500,000 XP, then half bonus to 1,250,000 XP~
+@6950 = ~Early-party XP boost supports BG:EE, BG2:EE and EET.~
+@6951 = ~[CBM early-party XP] EEex (override/M___EEex.lua) was not found. Install EEex, then reinstall component 695.~
+@6952 = ~[CBM early-party XP] Installed override/M_CZXPBG.lua. Each extra living member adds 70% to the party pool up to 16,000 XP in BG1 or 500,000 XP in SoA, then 35% up to 1,250,000 XP in SoA. Limits apply per character.~
 @696 = ~Challenge Mode: disable Quick Loot during combat (BG:EE, SoD, BG2:EE, EET, IWD:EE; EEex)~
 @6961 = ~[CBM combat quick loot] Inactive: EEex (override/M___EEex.lua) was not found. Install EEex, then reinstall component 696.~
 @6962 = ~[CBM combat quick loot] Installed override/M_CZQL.lua (disables Quick Loot during combat; ground piles remain usable).~

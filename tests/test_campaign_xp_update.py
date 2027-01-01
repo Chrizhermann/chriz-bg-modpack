@@ -5,10 +5,25 @@ from tempfile import TemporaryDirectory
 import unittest
 from zipfile import ZipFile
 
-from tools.build_xp_update import MANIFEST, ROOT, build_update
+from tools.build_xp_update import MANIFEST, PARTY_SOURCE, ROOT, build_update
 
 
 class CampaignUpdateTests(unittest.TestCase):
+    def test_party_update_contains_only_the_installed_695_runtime(self):
+        repo = Path(__file__).resolve().parents[1]
+        with TemporaryDirectory() as folder:
+            full = Path(folder) / "full.zip"
+            with ZipFile(full, "w") as archive:
+                for name in ("VERSION", PARTY_SOURCE, MANIFEST):
+                    archive.write(repo / name, name)
+            update = build_update(full, party=True)
+            version = (repo / "VERSION").read_text().strip()
+            self.assertEqual(update.name, f"party-xp-update-{version}.zip")
+            with ZipFile(update) as archive:
+                self.assertEqual(archive.namelist(), ["override/M_CZXPBG.lua"])
+                self.assertEqual(archive.read("override/M_CZXPBG.lua"), (repo / PARTY_SOURCE).read_bytes())
+            self.assertEqual(update.read_bytes(), build_update(full, party=True).read_bytes())
+
     def test_only_packaged_runtime_and_dlls_are_installed(self):
         repo = Path(__file__).resolve().parents[1]
         files = {p.relative_to(repo).as_posix(): p.read_bytes()

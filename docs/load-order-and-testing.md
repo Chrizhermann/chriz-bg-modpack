@@ -43,7 +43,7 @@ This reference preserves the detailed component-ordering rules, collection selec
 - Install **660** after mods that change Degrodel's dialog (see [Degrodel guide](degrodel-fight.md)).
 - Install **670** after mods that change `MAREK.CRE` / `MAREK1.CRE` (such as SCS) and before mods that read creature items (such as Item Randomiser; see [Marek guide](marek-boomerang-dagger.md)).
 - Install **680** after `EET_end` and any worldmap, quest, or SoD mods (`NTotSC`, `Blackhearts`, `Aura`, `chriz-sod-remix`, `SCS`; see [EET world progression guide](eet-world-progression.md)).
-- Install **695** after EEex and `EET_end` (or anytime after EEex on standalone **BG:EE**); standalone without Challenge Mode (`650`–`652`) or alongside it, never for IWD:EE or plain BG2:EE (see [BG1 early-party XP guide](bg1-early-party-xp.md)).
+- Install **695** after EEex and `EET_end` or after EEex on standalone BG:EE and BG2:EE. The [early-party XP boost](bg1-early-party-xp.md) also works without Challenge Mode.
 - Install at most one of **699** (`cbm_unpaused_inventory_always`) or **700** (`cbm_unpaused_inventory_combat`) after EEex (and after `EET_end` on **EET**); supports **BG:EE, SoD, BG2:EE, EET, and IWD:EE** (see [Unpaused Inventory guide](unpaused-inventory.md)).
 - Install **701** (`cbm_store_vigilance_and_fence`) after EEex and store/item mods (and after `EET_end` on **EET**); supports **BG:EE, SoD, BG2:EE, EET, and IWD:EE** (see [Store Vigilance & Fence guide](store-vigilance.md)).
 - Install **702** (`cbm_grouped_proficiencies`) last after all item, spell, kit, and companion mods (and after `EET_end` on **EET**); pure WeiDU, supports **BG:EE, SoD, BG2:EE, EET, and IWD:EE** (see [Grouped Proficiencies guide](grouped-proficiencies.md)).

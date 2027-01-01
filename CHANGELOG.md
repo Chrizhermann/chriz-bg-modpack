@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.2.0-alpha.43 - 2027-01-02
+
+- Component 695 now helps early parties in Shadows of Amn. Each extra living member adds 70% to shared XP below 500,000 XP and 35% up to 1,250,000 XP. Rates apply individually and include banked XP and the retired class.
+- BG1 keeps its 16,000 XP cutoff. Siege of Dragonspear and Throne of Bhaal get no party bonus. Solo XP, direct awards, recruitment and chapter caps are unchanged.
+- Existing games with component 695 can use the [one-file update](https://github.com/Chrizhermann/chriz-bg-modpack/releases/download/v0.2.0-alpha.43/party-xp-update-v0.2.0-alpha.43.zip) and continue the same save.
+
 ## v0.2.0-alpha.42 - 2027-01-02
 
 - Component 630 shows a plain base picture by item kind. Armour, robes, weapons and shields have distinct shapes. Cursed items use the same picture as their peers until identification.
