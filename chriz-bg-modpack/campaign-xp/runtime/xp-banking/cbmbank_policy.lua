@@ -82,8 +82,9 @@ function M.ChapterPhase(current, endBG1, inToB, chapter, savedPhase, standalone)
     local canonical
     if campaignPhase == "BG1" then
         if chapter == 0 then
-            if savedPhase then return savedPhase end
-            return nil, "Waiting for chapter initialization."
+            -- Candlekeep is playable at CHAPTER 0. Use the opening allowance
+            -- without writing a story global or regressing an imported party.
+            return savedPhase or "CH1"
         end
         if chapter < 1 or chapter > 7 then return nil, "Invalid chapter for campaign." end
         canonical = chapter

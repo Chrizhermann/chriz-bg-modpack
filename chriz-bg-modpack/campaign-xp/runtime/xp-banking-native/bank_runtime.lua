@@ -1022,7 +1022,16 @@ function R.ManualOwnership(sprite)
     assert(not state.pendingDual and not state.pendingAward and not state.pendingWrite
         and not state.pendingManualProgression,"An earlier owned progression transaction needs reconciliation")
     assert(not (state.old and state.old.pendingHLADelivery),"Old HLA delivery needs reconciliation")
-    return "owned"
+    -- A dual with no bank at the switch can never earn another retired
+    -- level. Keep its XP account and caps, but let the engine level the
+    -- active class alone. Inspect the frozen amount, never today's balance.
+    local activeOnly=state.kind=="dual" and state.old.preBank==0
+    if activeOnly then
+        local info=R.ClassInfo(sprite)
+        assert(info.kind=="dual" and state.old.class==info.oldClass and state.old.newClass==info.newClass,
+            "Retired class identity changed")
+    end
+    return "owned",activeOnly
 end
 
 -- HLA selection and effect delivery have separate lifetimes. The queue owns

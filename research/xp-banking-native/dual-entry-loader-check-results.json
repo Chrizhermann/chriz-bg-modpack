@@ -1,5 +1,5 @@
 {
-  "scenarios": 48,
+  "scenarios": 52,
   "runtimes": [
     "Lua5.1",
     "LuaJIT2.1"

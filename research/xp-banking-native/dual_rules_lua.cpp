@@ -14,10 +14,10 @@ namespace {
  void number(void* L,uint64_t n){char s[24];auto end=std::to_chars(s,s+23,n).ptr;*end=0;
   reinterpret_cast<void(*)(void*,const char*)>(pushstring)(L,s);}
 }
-struct CBMDP_LuaConfig {uint32_t abi;uintptr_t image;size_t size;uintptr_t to_string,push_string;};
+struct CBMDP_LuaConfig {uint32_t abi;uintptr_t image;size_t size;uintptr_t to_string,push_string,kit_site;};
 CBMDP_API int CBMDP_ConfigureLua(const CBMDP_LuaConfig* c){
- if(binding||!c||c->abi!=1||!c->image||!c->size||!c->to_string||!c->push_string)return 0;
- CBMDP_Binding* b=nullptr;if(CBMDP_Bind(reinterpret_cast<const void*>(c->image),c->size,&b)!=CBMDP_OK)return 0;
+ if(binding||!c||c->abi!=2||!c->image||!c->size||!c->to_string||!c->push_string)return 0;
+ CBMDP_Binding* b=nullptr;if(CBMDP_BindWithKitSite(reinterpret_cast<const void*>(c->image),c->size,c->kit_site,&b)!=CBMDP_OK)return 0;
  tolstring=c->to_string;pushstring=c->push_string;binding=b;return 1;
 }
 CBMDP_API int CBMDP_LuaOldTarget(void* L){

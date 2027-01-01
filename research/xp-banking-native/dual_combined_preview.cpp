@@ -10,6 +10,10 @@ struct Plan{void* actor{};uint64_t session{},incarnation{};uint8_t active{},old{
  std::vector<CBMDL_ProfChoice> choices;uint64_t transaction{};bool choices_bound{},merged{},skills_bound{},skills_applied{};
  uint32_t old_xp{},old_kit{},unused_skills{};CBMDP_SkillChoices skills{};}plan;
 bool thread(){return CBMDS_IsEngineThread()!=0;}
+// ResetLevelUpPanel enumerates every installed WEAPPROF row, including the
+// legacy BG1 ids 0..7 stored as bytes on the sprite. Only ids 89..134 use
+// the packed active/retired allocation handled by our transaction.
+bool packedProficiency(uint32_t stat){return stat>=89&&stat<=134;}
 bool inScope(const void* type){
  if(!ready||!thread()||!plan.actor||type!=static_cast<unsigned char*>(plan.actor)+0x4b68)return false;
  CBMDS_View v{};return CBMDS_Query(plan.actor,&v)&&v.phase==CBMDS_PREPARING
@@ -33,7 +37,7 @@ int CBMDL_Configure(const CBMDL_Config* c){
 int32_t CBMDL_GetActive(void* actor,uint32_t stat){
  if(!ready||!thread()||!config.get_active)throw std::runtime_error("Unconfigured class allocation read");
  CBMDS_View v{};
- if(!choicesScope(actor,v))return reinterpret_cast<int32_t(*)(void*,uint32_t)>(config.get_active)(actor,stat);
+ if(!packedProficiency(stat)||!choicesScope(actor,v))return reinterpret_cast<int32_t(*)(void*,uint32_t)>(config.get_active)(actor,stat);
  uint32_t value=0;
  if(!config.prof_read_active||reinterpret_cast<int(*)(const void*,uint32_t,uint32_t*)>(config.prof_read_active)(actor,stat,&value)!=1)
   throw std::runtime_error("Owned active allocation could not be read");
@@ -54,7 +58,7 @@ int CBMDL_IsDormant(const void* actor,uint8_t old){
 int32_t CBMDL_GetInactive(void* actor,uint32_t stat){
  if(!ready||!thread()||!config.get_inactive)throw std::runtime_error("Unconfigured old allocation read");
  CBMDS_View v{};
- if(!choicesScope(actor,v))return reinterpret_cast<int32_t(*)(void*,uint32_t)>(config.get_inactive)(actor,stat);
+ if(!packedProficiency(stat)||!choicesScope(actor,v))return reinterpret_cast<int32_t(*)(void*,uint32_t)>(config.get_inactive)(actor,stat);
  // Materialized merge has already put the old allocation into active bits.
  // Its inert carrier is retained only for Cancel/Commit, never counted twice.
  if(plan.merged)return 0;
@@ -68,7 +72,7 @@ int32_t CBMDL_GetInactive(void* actor,uint32_t stat){
 void CBMDL_SetActive(void* actor,uint32_t stat,int32_t pips,int immediate){
  if(!ready||!thread()||!config.set_active)throw std::runtime_error("Unconfigured class allocation choice");
  CBMDS_View v{};
- if(!choicesScope(actor,v)){reinterpret_cast<void(*)(void*,uint32_t,int32_t,int)>(config.set_active)(actor,stat,pips,immediate);return;}
+ if(!packedProficiency(stat)||!choicesScope(actor,v)){reinterpret_cast<void(*)(void*,uint32_t,int32_t,int)>(config.set_active)(actor,stat,pips,immediate);return;}
  using Set=int(*)(void*,uint64_t,uint64_t,const char*,uint32_t,uint32_t);
  if(v.phase!=CBMDS_PREVIEW||!plan.transaction||immediate!=1||pips<0||pips>7||!config.prof_set_active||!config.process_effects
   ||reinterpret_cast<Set>(config.prof_set_active)(actor,plan.session,plan.incarnation,v.owner,stat,static_cast<uint32_t>(pips))!=1)
@@ -81,7 +85,7 @@ void CBMDL_SetActive(void* actor,uint32_t stat,int32_t pips,int immediate){
 void CBMDL_SetInactive(void* actor,uint32_t stat,int32_t pips,int immediate){
  if(!ready||!thread()||!config.set_inactive)throw std::runtime_error("Unconfigured old allocation choice");
  CBMDS_View v{};
- if(choicesScope(actor,v))throw std::runtime_error("Retired choices belong to the detached first page");
+ if(packedProficiency(stat)&&choicesScope(actor,v))throw std::runtime_error("Retired choices belong to the detached first page");
  reinterpret_cast<void(*)(void*,uint32_t,int32_t,int)>(config.set_inactive)(actor,stat,pips,immediate);
 }
 int CBMDL_Select(void* actor,uint64_t session,uint64_t incarnation,uint8_t active,uint8_t old,
@@ -108,7 +112,7 @@ int CBMDL_SelectProficiencies(void* actor,uint64_t session,uint64_t incarnation,
   ||(!rows&&count)||count>46||plan.choices_bound||!config.combine_all||!config.prof_apply||!config.prof_restore||!config.prof_complete||!config.prof_persist_dormant
   ||!inScope(static_cast<unsigned char*>(actor)+0x4b68))return 0;
  bool used[46]{};
- for(uint32_t i=0;i<count;++i){if(rows[i].stat<89||rows[i].stat>134||!rows[i].delta||rows[i].delta>7||used[rows[i].stat-89])return 0;
+ for(uint32_t i=0;i<count;++i){if(!packedProficiency(rows[i].stat)||!rows[i].delta||rows[i].delta>7||used[rows[i].stat-89])return 0;
   used[rows[i].stat-89]=true;}
  if(count)plan.choices.assign(rows,rows+count);plan.choices_bound=true;return 1;
 }

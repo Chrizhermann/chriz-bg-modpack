@@ -9,6 +9,7 @@ static constexpr Build builds[]={
 {0x11d9b0,0x270,0x72e9a5ddf772f052ULL}, // CAIObjectType::GetActiveInactiveClasses
 {0x502d40,0x2c,0x4e9253ad55604c8fULL}, // atoi
 {0x2492b0,0x1a0,0x59565d7a4ac94936ULL}, // CRuleTables::GetThiefSkillPercentage
+{0x3fcd70,0x90,0x4dcf99f67b4962b1ULL}, // CString::CString@chars
 }},
 {0x3532000,0x5a2b5c,{ // 2.7.3.0
 {0x23dcb0,0x650,0xeada9d8a206f898eULL}, // CRuleTables::GetClassString
@@ -19,5 +20,6 @@ static constexpr Build builds[]={
 {0x11d9d0,0x270,0xf7d3d9735a6022f3ULL}, // CAIObjectType::GetActiveInactiveClasses
 {0x503d20,0x2c,0x4e9253ad55604c8fULL}, // atoi
 {0x249510,0x1a0,0xbbcbbb1c32d15a7bULL}, // CRuleTables::GetThiefSkillPercentage
+{0x3fd6b0,0x90,0x089bb40a7571d24eULL}, // CString::CString@chars
 }},
 };

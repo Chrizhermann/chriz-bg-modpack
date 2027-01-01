@@ -128,6 +128,13 @@
         "size": 48,
         "fnv64": 16355069578817555960,
         "sha256": "44145fb498a0023a35182afba0fcba00a1c7bd021619e4b0293ceac7b14c96ac"
+      },
+      {
+        "name": "CString::CString@chars",
+        "rva": 4181360,
+        "size": 144,
+        "fnv64": 5606869345008968369,
+        "sha256": "126101f87cdf8e1833e74af861cb5ebe6608c40369540391ad8c45d68c12b513"
       }
     ]
   },
@@ -260,6 +267,13 @@
         "size": 48,
         "fnv64": 16355069578817555960,
         "sha256": "44145fb498a0023a35182afba0fcba00a1c7bd021619e4b0293ceac7b14c96ac"
+      },
+      {
+        "name": "CString::CString@chars",
+        "rva": 4183728,
+        "size": 144,
+        "fnv64": 620287330706641486,
+        "sha256": "2501a2b17ed19b4168529a9e92c899eabefc6f9bb5f218e82ef683225b7306f1"
       }
     ]
   }

@@ -11,7 +11,7 @@ CASE=r'''
 local count=0
 local function check(f)f();count=count+1 end
 local function copy(x)local v,e=Store.WireSnapshot(x);assert(v,e);return v end
-local function setup()
+local function setup(loaded)
  local sprite={};local owner=string.rep('a',32)
  local a={ownerKey=owner,incarnation='8',revision=9,oldClass=2,activeClass=1,oldKit=16384,oldLevel=10,
   oldUsableXP=550000,activeUsableXP=200000,hasCleanReceipt=true}
@@ -22,7 +22,7 @@ local function setup()
  local ownership='owned';local queries=0
  EEex_GetUDAux=function(s)assert(s==sprite);return aux end
  EEex_UDToPtr=function(s)assert(s==sprite);return 111 end
- local runtime={ManualOwnership=function()if ownership=='error'then error('damaged owned carrier')end;return ownership end,
+ local runtime={ManualOwnership=function()if ownership=='error'then error('damaged owned carrier')end;return ownership,aux.CBMBank.old.preBank==0 end,
   PrepareOldHLAs=function()assert(v.phase=='committing'and aux.CBMBank.pendingManualProgression.stage=='committing');return true end,
   CommitOldHLAs=function()assert(v.phase=='committing'and aux.CBMBank.pendingManualProgression.stage=='committing');return true end,
   OldProgression=function(s)queries=queries+1;assert(s==sprite);if aux.CBMBank.pendingManualProgression then return nil,'journal' end;return copy(a)end}
@@ -68,9 +68,11 @@ local function setup()
  local loads=0;EEex_Menu_LoadFile=function(n)assert(n=='CBMDOLD');loads=loads+1 end
  local other=function()end;EEex_Menu_AfterMainFileLoadedListeners={other}
  EEex_Menu_AddAfterMainFileLoadedListener=function(f)table.insert(EEex_Menu_AfterMainFileLoadedListeners,f)end
+ EEex_Menu_Find=function(n)return loaded and n=='CHARACTER' end
  flow.InstallUI('CBMDOLD')
- assert(loads==0 and #EEex_Menu_AfterMainFileLoadedListeners==2)
- EEex_Menu_AfterMainFileLoadedListeners[2]();assert(loads==1)
+ local initial=loaded and 1 or 0
+ assert(loads==initial and #EEex_Menu_AfterMainFileLoadedListeners==2)
+ EEex_Menu_AfterMainFileLoadedListeners[2]();assert(loads==initial+1)
  local function open()assert(flow.Route(sprite)==1);assert(CBMDOldPickerAdjust('proficiencies',1));assert(flow.Continue())end
  return {flow=flow,s=sprite,a=a,aux=aux,v=v,open=open,rolls=function()return rolls end,selected=function()return selected end,
   target=function(n)target=n end,fail=function()failRoll=true end,constitution=function(n)constitution=n end,
@@ -128,6 +130,14 @@ check(function()
  local c=setup();c.ownership('passthrough')
  assert(c.flow.Eligible(c.s)==0 and c.flow.Route(c.s)==0 and c.flow.Begin(c.s)==2)
  assert(c.queries()==0 and c.selected()==0 and c.rolls()==0 and not c.aux.CBMBank.pendingManualProgression)
+end)
+check(function()
+ local c=setup(true);assert(c.loads()==2)
+ c.aux.CBMBank.old.preBank=0
+ assert(c.flow.Eligible(c.s)==0 and c.flow.Route(c.s)==0 and c.flow.Begin(c.s)==2)
+ assert(c.queries()==0 and c.selected()==0 and c.rolls()==0 and not c.aux.CBMBank.pendingManualProgression)
+ c.aux.CBMBank.old.preBank=1
+ assert(c.flow.Eligible(c.s)==1 and c.queries()>0)
 end)
 check(function()
  local c=setup();c.ownership('error')

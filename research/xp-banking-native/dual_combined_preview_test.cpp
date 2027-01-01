@@ -124,5 +124,21 @@ int main(){
  assert(CBMDL_GetInactive(actor,89)==3);phase=CBMDS_PREVIEW;
  CBMDL_SetActive(actor,89,5,1);assert(ownedWrites==2&&refreshes==2);
  phase=CBMDS_COMMITTING;assert(CBMDL_AfterCommit(actor)&&completes==4&&dormant==2);
+ // Both an unchanged old level and an actual old increase use the native
+ // ResetLevelUpPanel loop starting at WEAPPROF index zero.
+ for(bool gained:{false,true}){
+  phase=CBMDS_PREPARING;set(actor+0x1120,7,2,gained?8:11);
+  assert(CBMDL_Select(actor,session,5,1,2,gained?8:11,11,gained?&old:&none));
+  assert(CBMDL_SelectProficiencies(actor,session,5,&row,1));
+  const int reads=stockReads,writes=stockWrites;
+  for(uint32_t stat:{0u,1u,2u,3u,4u,5u,6u,7u,88u,135u,UINT32_MAX}){
+   assert(CBMDL_GetActive(actor,stat)==7&&CBMDL_GetInactive(actor,stat)==0);
+  }
+  assert(CBMDL_GetActive(actor,89)==5&&CBMDL_GetInactive(actor,89)==3&&stockReads==reads+22);
+  assert(CBMDL_AfterReset(actor));phase=CBMDS_PREVIEW;
+  CBMDL_SetActive(actor,0,1,1);CBMDL_SetInactive(actor,7,1,1);
+  assert(stockWrites==writes+2&&ownedWrites==2);
+  phase=CBMDS_CANCELING;assert(CBMDL_AfterCancel(actor));
+ }
  std::cout<<"Combined old-first projection protocol checks passed; native originals simulated\n";
 }

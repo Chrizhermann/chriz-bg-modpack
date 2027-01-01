@@ -391,6 +391,9 @@ def test_chapter_caps_policy_returns_exact_chapter_limits(model, phase, expected
 
 @pytest.mark.parametrize("current,ending,tob,chapter,saved,standalone,expected", [
     # EET chapters 1..22
+    ("BG1", 0, 0, 0, None, False, "CH1"),
+    ("BG1", 0, 0, 0, None, True, "CH1"),
+    ("BG1", 0, 0, 0, "CH3", False, "CH3"),
     ("BG1", 0, 0, 1, None, False, "CH1"),
     ("BG1", 0, 0, 2, "CH1", False, "CH2"),
     ("BG1", 0, 0, 7, "CH6", False, "CH7"),
@@ -433,7 +436,6 @@ def test_chapter_phase_resolves_eet_and_standalone_without_collision(
 
 
 @pytest.mark.parametrize("current,ending,tob,chapter,saved,standalone", [
-    ("BG1", 0, 0, 0, None, False),
     ("SOD", 1, 0, 1, None, False),
     ("SOA", 2, 0, 1, None, False),
     ("TOB", 2, 1, 13, None, False),

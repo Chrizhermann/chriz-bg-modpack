@@ -3,6 +3,7 @@ Checks concrete export names, inert loading, dependency order and rollback.
 No JIT execution, menu rendering or game installation is claimed.
 """
 from pathlib import Path
+import argparse
 import json
 import pefile
 from lupa.lua51 import LuaRuntime as Lua51
@@ -10,6 +11,17 @@ from lupa.luajit21 import LuaRuntime as LuaJIT
 from dual_manual_loader_check import HARNESS
 ROOT=Path(__file__).parent
 MORE=r'''
+local providerLabel=EEex_TryLabel
+function EEex_TryLabel(name)
+ if name=="CBR-KitProficiencyColumn" then return kitSite end
+ return providerLabel(name)
+end
+local config={}
+function EEex_Write64(at,value)config[at]=value end
+function verifyRulesConfig()
+ assert(config[cursor]==2 and config[cursor+8]==EEex_GetImageBase())
+ assert(config[cursor+40]==(kitSite or 0))
+end
 CBMDManualQueryNative=function()end
 function setup(profile)
  P=profile;local base=0x140000000
@@ -65,9 +77,12 @@ function rulesCheck(loader)
 end
 '''
 def main():
+ parser=argparse.ArgumentParser()
+ parser.add_argument('--build-dir',type=Path,default=ROOT.parents[1]/'chriz-bg-modpack/campaign-xp/native')
+ build=parser.parse_args().build_dir
  exports={}
  for name in ('dual_hp_observer.dll','dual_native_proficiency.dll'):
-  dll=pefile.PE('C:/tmp/campaign-xp-banking-20261009/native-dual/'+name)
+  dll=pefile.PE(str(build/name))
   exports.update({e.name.decode():True for e in dll.DIRECTORY_ENTRY_EXPORT.symbols if e.name})
  total=0
  for runtime in (Lua51,LuaJIT):
@@ -88,8 +103,9 @@ def main():
     elif isinstance(fail,int):lua.eval('restored')()
     else:assert lua.globals().patches==0 and lua.globals().loads==0
     total+=1
-   for failure in (None,'reject','exception'):
+   for failure,site in ((None,None),(None,0x140245741),('reject',None),('exception',None)):
     lua=runtime(unpack_returned_tuples=True);lua.globals().exports=lua.table_from(exports)
+    lua.globals().kitSite=site
     lua.execute(HARNESS+MORE);profiles=lua.execute((ROOT/'dual_entry_profiles.lua').read_text());lua.eval('setup')(profiles[v])
     bridge=lua.execute((ROOT/'dual_rules_bridge.lua').read_text());assert lua.globals().loads==0
     if failure:
@@ -98,6 +114,7 @@ def main():
     try:bridge.Install(lua.table_from({'researchOnly':True,'dllPath':'private-test-dll'}));ok=True
     except Exception:ok=False
     assert ok==(failure is None)
+    lua.eval('verifyRulesConfig')()
     if ok:lua.eval('rulesCheck')(bridge)
     lua.execute('local count=0;for _ in pairs(freed)do count=count+1 end;assert(count==1 and CBMDOldRulesConfigure==nil)')
     assert lua.globals().patches==0 and lua.globals().configs==1;total+=1

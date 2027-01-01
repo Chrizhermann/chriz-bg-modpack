@@ -49,6 +49,8 @@ struct CBMDP_HPRolls {
 };
 CBMDP_API int CBMDP_Bind(const void *loaded_image, size_t image_size,
                        CBMDP_Binding **output);
+CBMDP_API int CBMDP_BindWithKitSite(const void *loaded_image, size_t image_size,
+                       uintptr_t kit_site, CBMDP_Binding **output);
 CBMDP_API int CBMDP_Destroy(CBMDP_Binding *binding);
 CBMDP_API int CBMDP_IsEngineThread();
 CBMDP_API int CBMDP_GetSlots(CBMDP_Binding *binding, void *rules,

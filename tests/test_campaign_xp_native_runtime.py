@@ -194,6 +194,8 @@ def test_immediate_dual_keeps_old_and_new_awards_separate(runtime):
         view=R.Snapshot(a,8000000)
         assert(view.total==750000 and view.oldBank==0 and view.activeBank==0)
         assert(view.retiredDebit==550000 and view.activeUsable==200000)
+        local stored,activeOnly=R.ManualOwnership(a)
+        assert(stored=='owned' and activeOnly==false) -- released XP can still owe an old level
         assert(a.m_baseStats.m_level1==10 and a.m_baseStats.m_level2==1)
         assert(a.m_baseStats.m_xp==200000 and a.aux.CBMBank.pendingDual==nil)
     ''')
@@ -432,6 +434,42 @@ def test_existing_dual_only_adopts_native_recoverable_history(runtime):
         a.m_baseStats.m_xp=200000
         local view=R.Snapshot(a,8000000)
         assert(view.activeUsable==97000 and view.activeBank==103000 and view.total==264000)
+    ''')
+
+
+@pytest.mark.parametrize("chapter", [0, 1, 2])
+def test_dual_level_up_uses_native_screen_without_losing_the_shared_cap(runtime, chapter):
+    runtime.globals().chapter = chapter
+    runtime.execute('''
+        function EEex_GameState_GetGlobalInt(key)
+            if key=='CHAPTER' then return chapter end
+            if key=='ENDOFBG1' or key=='INTOB' then return 0 end
+            error(key)
+        end
+        R.choice='chapter_caps'
+        for _,pair in ipairs({{7,2,1},{8,2,3},{9,2,4},{13,1,4},{14,3,1},{15,3,4},{16,2,11},{18,3,12}}) do
+            local flag={[1]=16,[2]=8,[3]=32,[4]=64,[11]=128,[12]=256}
+            for index=1,2 do
+                local old,new=pair[index+1],pair[4-index]
+                local a=actor(0,pair[1],flag[old])
+                a.m_baseStats['m_level'..index]=2
+                R.OnLoaded(a)
+                local threshold=tonumber(stockLevels[({[1]='MAGE',[2]='FIGHTER',[3]='CLERIC',
+                    [4]='THIEF',[11]='DRUID',[12]='RANGER'})[old]]['2'])
+                local account=a.aux.CBMBank
+                assert(account.old.newClass==new and account.old.class==old)
+                local ownership,activeOnly=R.ManualOwnership(a)
+                assert(ownership=='owned' and activeOnly==true)
+                local e=award(a,20000);assert(R.BeforeAward(a,e)==1);assert(finishAward(a,e))
+                local view=R.Snapshot(a,8000000)
+                assert(view.retiredDebit==threshold and view.activeUsable==16000-threshold)
+                assert(view.activeBank==4000+threshold and view.oldBank==0)
+                local _,stillNative=R.ManualOwnership(a)
+                assert(stillNative and a.m_baseStats.m_xp==20000)
+                a.aux.CBMBank.pendingManualProgression={stage='uncertain'}
+                assert(not pcall(R.ManualOwnership,a))
+            end
+        end
     ''')
 
 
@@ -1275,12 +1313,13 @@ def test_chapter_caps_runtime_advances_stages_notices_and_supports_cdtweaks_ceil
     ''')
 
 
-def test_chapter_caps_awards_and_setters_during_chapter_initialization(runtime):
-    # With chapter caps, a party member adopted before CHAPTER is initialized (EET's BG1
-    # prologue runs at CHAPTER 0) must still receive XP awards and setters. The pending
-    # adoption is validated against the policy's first phase (CH1), not the BG1 campaign.
+@pytest.mark.parametrize("start_chapter", [-1, 0])
+def test_chapter_caps_awards_and_setters_during_chapter_initialization(runtime, start_chapter):
+    runtime.globals().startChapter = start_chapter
+    # Cover both an unresolved campaign and the playable Candlekeep prologue.
     runtime.execute('''
-        chapter=0
+        chapter=startChapter
+        local waiting=chapter<0
         function EEex_GameState_GetGlobalInt(key)
             if key=='ENDOFBG1' then return ending end
             if key=='INTOB' then return intoB end
@@ -1289,14 +1328,14 @@ def test_chapter_caps_awards_and_setters_during_chapter_initialization(runtime):
         end
         R.choice='chapter_caps'
         local a=actor(0); R.OnLoaded(a)
-        assert(a.aux.CBMBank.initializing and a.aux.CBMBank.policy=='chapter_caps')
+        assert((not not a.aux.CBMBank.initializing)==waiting and a.aux.CBMBank.policy=='chapter_caps')
         local e=award(a,100); assert(R.BeforeAward(a,e)==1); assert(finishAward(a,e))
-        assert(a.m_baseStats.m_xp==100 and a.aux.CBMBank.initializing and a.aux.CBMBank.baseAtAdoption==0)
+        assert(a.m_baseStats.m_xp==100 and (not not a.aux.CBMBank.initializing)==waiting and (a.aux.CBMBank.baseAtAdoption or a.aux.CBMBank.floor)==0)
         assert(writeXP(a,40,1)==1); assert(finishWrite(a))
-        assert(a.m_baseStats.m_xp==140 and a.aux.CBMBank.initializing)
+        assert(a.m_baseStats.m_xp==140 and (not not a.aux.CBMBank.initializing)==waiting)
         local fresh=actor(0); e=award(fresh,50)
         assert(R.BeforeAward(fresh,e)==1); assert(finishAward(fresh,e))
-        assert(fresh.m_baseStats.m_xp==50 and fresh.aux.CBMBank.baseAtAdoption==0)
+        assert(fresh.m_baseStats.m_xp==50 and (fresh.aux.CBMBank.baseAtAdoption or fresh.aux.CBMBank.floor)==0)
         chapter=1
         local view=R.Snapshot(a,4294967295)
         assert(view.phase=='CH1' and view.activeUsable==140 and a.aux.CBMBank.floor==0)
@@ -1396,9 +1435,12 @@ def test_dual_preparation_uses_fallback_for_missing_or_edited_threshold(runtime,
     ''')
 
 
-def test_prologue_chr_export_writes_transfer_receipt_and_respects_pending_transactions(runtime):
+@pytest.mark.parametrize("start_chapter", [-1, 0])
+def test_prologue_chr_export_writes_transfer_receipt_and_respects_pending_transactions(runtime, start_chapter):
+    runtime.globals().startChapter = start_chapter
     runtime.execute('''
-        chapter=0
+        chapter=startChapter
+        local waiting=chapter<0
         function EEex_GameState_GetGlobalInt(key)
             if key=='ENDOFBG1' then return ending end
             if key=='INTOB' then return intoB end
@@ -1410,7 +1452,7 @@ def test_prologue_chr_export_writes_transfer_receipt_and_respects_pending_transa
         single.m_baseStats.m_xp=20000
         single.identity.reason='chr_export'; single.identity.serializing=true; single.identity.canMutate=false
         local singleExport=R.Export(single)
-        assert(singleExport.initializing and singleExport.chrTransfer.base==20000)
+        assert((not not singleExport.initializing)==waiting and singleExport.chrTransfer.base==20000)
         assert(singleExport.chrTransfer.usable==16000 and singleExport.chrTransfer.sourceOwner==single.aux.CBMBank.ownerKey)
         assert(single.aux.CBMBank.chrTransfer==nil)
 
@@ -1449,9 +1491,12 @@ def test_prologue_chr_export_writes_transfer_receipt_and_respects_pending_transa
     ''')
 
 
-def test_prologue_chr_import_with_transfer_reconciles_across_ch0_and_ch1(runtime):
+@pytest.mark.parametrize("start_chapter", [-1, 0])
+def test_prologue_chr_import_with_transfer_reconciles_across_ch0_and_ch1(runtime, start_chapter):
+    runtime.globals().startChapter = start_chapter
     runtime.execute('''
-        chapter=0
+        chapter=startChapter
+        local waiting=chapter<0
         function EEex_GameState_GetGlobalInt(key)
             if key=='ENDOFBG1' then return ending end
             if key=='INTOB' then return intoB end
@@ -1467,7 +1512,7 @@ def test_prologue_chr_import_with_transfer_reconciles_across_ch0_and_ch1(runtime
         local imported=actor(20000); imported.identity.birthReason='chr_import'
         imported.identity.ownerToken=string.rep('b',32); imported.identity.incarnation='2'
         R.Import(imported,exported); R.OnLoaded(imported)
-        assert(imported.aux.CBMBank.initializing and imported.aux.CBMBank.ownerKey==string.rep('b',32))
+        assert((not not imported.aux.CBMBank.initializing)==waiting and imported.aux.CBMBank.ownerKey==string.rep('b',32))
         assert(imported.aux.CBMBank.chrPending==nil and imported.aux.CBMBank.chrTransfer==nil)
         assert(imported.aux.CBMBankLifetime.origin=='chr_reconciled')
         assert(R.ManualOwnership(imported)=='owned')
@@ -1484,9 +1529,11 @@ def test_prologue_chr_import_with_transfer_reconciles_across_ch0_and_ch1(runtime
 
         -- Existing dual exported from CH0 and imported directly into CH1 must not double-count threshold.
         levels.FIGHTER['2']=2000
+        chapter=startChapter
         local dualDonor=actor(0,9,8,2); R.Adopt(dualDonor); dualDonor.m_baseStats.m_xp=18000
         dualDonor.identity.reason='chr_export'; dualDonor.identity.serializing=true; dualDonor.identity.canMutate=false
         local dualExport=R.Export(dualDonor)
+        chapter=1
         local dualImported=actor(18000,9,8,2); dualImported.identity.birthReason='chr_import'
         dualImported.identity.ownerToken=string.rep('c',32); dualImported.identity.incarnation='3'
         R.Import(dualImported,dualExport); R.OnLoaded(dualImported)
@@ -1497,7 +1544,9 @@ def test_prologue_chr_import_with_transfer_reconciles_across_ch0_and_ch1(runtime
     ''')
 
 
-def test_non_initializing_chr_import_into_prologue_defers_and_clears_stale_preview(runtime):
+@pytest.mark.parametrize("start_chapter", [-1, 0])
+def test_non_initializing_chr_import_into_prologue_clears_stale_preview(runtime, start_chapter):
+    runtime.globals().startChapter = start_chapter
     runtime.execute('''
         chapter=3
         function EEex_GameState_GetGlobalInt(key)
@@ -1523,19 +1572,26 @@ def test_non_initializing_chr_import_into_prologue_defers_and_clears_stale_previ
         local dualExport=R.Export(dualDonor)
 
         -- Import both into a new CHAPTER == 0 prologue.
-        chapter=0
+        chapter=startChapter
+        local waiting=chapter<0
         local sImp=actor(25000); sImp.identity.birthReason='chr_import'
         sImp.identity.ownerToken=string.rep('b',32); sImp.identity.incarnation='2'
         R.Import(sImp,singleExport); R.OnLoaded(sImp)
-        assert(sImp.aux.CBMBank.initializing and sImp.aux.CBMBank.dualPreview==nil)
+        assert((not not sImp.aux.CBMBank.initializing)==waiting and sImp.aux.CBMBank.dualPreview==nil)
         assert(sImp.aux.CBMBank.ownerKey==string.rep('b',32) and R.ManualOwnership(sImp)=='owned')
 
         local dImp=actor(5000,9,8,7); dImp.identity.birthReason='chr_import'
         dImp.identity.ownerToken=string.rep('c',32); dImp.identity.incarnation='3'
         R.Import(dImp,dualExport); R.OnLoaded(dImp)
-        assert(dImp.aux.CBMBank.initializing and dImp.aux.CBMBank.ownerKey==string.rep('c',32))
-        assert(dImp.aux.CBMBank.reconciled.manualLedger.ownerKey==string.rep('c',32))
-        assert(not pcall(R.ManualOwnership,dImp)) -- uninitialized dual stays gated in CH0
+        assert((not not dImp.aux.CBMBank.initializing)==waiting and dImp.aux.CBMBank.ownerKey==string.rep('c',32))
+        if waiting then
+            assert(dImp.aux.CBMBank.reconciled.manualLedger.ownerKey==string.rep('c',32))
+            assert(not pcall(R.ManualOwnership,dImp))
+        else
+            local ownership,activeOnly=R.ManualOwnership(dImp)
+            assert(ownership=='owned' and activeOnly and dImp.aux.CBMBank.phase=='CH1')
+            assert(dImp.aux.CBMBank.manualLedger.ownerKey==string.rep('c',32))
+        end
 
         chapter=1
         assert(R.ManualOwnership(sImp)=='owned')
@@ -1606,7 +1662,7 @@ def test_legacy_prologue_chr_save_without_transfer_heals_on_load_and_manual_owne
             chrPending={sourceOwner=string.rep('9',32),newOwner=string.rep('f',32)}})
         R.OnLoaded(ch0); ch0.party=true
         assert(R.ManualOwnership(ch0)=='owned')
-        assert(ch0.aux.CBMBank.initializing and ch0.aux.CBMBank.ownerKey==string.rep('f',32) and ch0.aux.CBMBank.chrPending==nil)
+        assert(not ch0.aux.CBMBank.initializing and ch0.aux.CBMBank.phase=='CH1' and ch0.aux.CBMBank.ownerKey==string.rep('f',32) and ch0.aux.CBMBank.chrPending==nil)
         chapter=1
         assert(R.ManualOwnership(ch0)=='owned')
         assert(not ch0.aux.CBMBank.initializing and ch0.aux.CBMBank.phase=='CH1')

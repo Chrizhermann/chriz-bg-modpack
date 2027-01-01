@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.2.0-alpha.41 - 2027-01-02
+
+- Fixed a disabled **Level Up** button after dual-classing with Campaign XP Caps (650, 651, 652). Without an old-class bank, the engine now handles the new class's level-up directly. The shared XP limit still applies.
+- Chapter caps now recognize playable Candlekeep at Chapter 0. The prologue and Chapters 1 and 2 share the opening 16,000 XP limit.
+- Fixed old-class advancement with banked XP, including the initial choice screen, engine table access, weapon rows and compatibility with Chriz BG Rebalance 411.
+- Existing alpha.40 installations can use the [small Campaign XP update](docs/releases/v0.2.0-alpha.41.md).
+
 ## v0.2.0-alpha.40 - 2026-12-31
 
 Alpha.40 fixes dual-classing under **650 / 652 (`dual_reward_receipts.lua`)** on live EEex builds:

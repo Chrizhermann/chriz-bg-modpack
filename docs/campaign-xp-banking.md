@@ -68,6 +68,17 @@ Normal XP stays separate, and the bank is shown even when it is zero so the acti
 
 The Default UI **Information** and **Class** tabs (including real startup ordering without UI reload, tab isolation, and the live Challenge Mode pause toggle) have been live-verified with screenshots in a quiet EET `2.7.3.0` + EEex `v1.3.1` lab. Multi-class/dual-class separator variants and the **LeUI**, **Infinity UI++**, and **Dragonspear UI++** adapters are covered by automated Lua 5.1/LuaJIT tests against their source layouts (in-game visual acceptance on those alternative skins is still pending player feedback). If an interface layout cannot be identified, it stays unchanged and one diagnostic is written to the log. Cap/release notices and `CBMBank_Status()` in the cheat console remain available.
 
+## The Level Up button
+
+With chapter caps (652), Candlekeep uses the same 16,000 XP allowance as
+Chapters 1 and 2. Chapter 3 raises it to 20,000. A retired level-2 Fighter
+counts for 2,000 XP. A new Cleric with 2,000 usable XP can therefore advance
+to level 2 even in Candlekeep. A retired level-5 Fighter already uses all
+16,000 XP, so the new class banks its XP until more room opens up.
+
+If you see **Ready to Level Up** with the button disabled after a class
+change on alpha.40, see the [update for existing installations](releases/v0.2.0-alpha.41.md).
+
 ## Dual-classing with banked XP
 
 Dual-classing happens immediately. With a pre-dual bank, XP earned before the
@@ -103,11 +114,14 @@ triple-class accounting is unchanged.
 
 ## Remaining limits
 
-Campaign XP banking remains experimental. Live gameplay acceptance of level-up,
-Cancel/Continue and reactivation is still pending. Offline checks cover the
-accounting, actual hook instructions, saved data and installer behavior; the lab
-checks below cover startup, capping, banking and save/load on two installs. They
-do not replace that later player check.
+Campaign XP banking remains experimental. In the alpha.41 EET lab, a Fighter
+switched to Cleric and advanced through Cleric levels 2 and 3. Imoen switched
+from Thief to Mage and completed her next level in Chapters 1 and 2. With
+XP banked before the switch, the lab also covered old-class choices, Cancel
+and Continue, advancing either or both classes and another level after a
+save and reload. These were controlled saves with directly set chapters.
+A full campaign playthrough, late-game high-level abilities and every kit
+combination remain outside that live test.
 
 The first real start (Steam 2.7.3.0, EEex 1.2.0) refused to bank. EEex's
 assembler writes the first call of its stats-hook relays with a REX prefix

@@ -7,7 +7,7 @@
 #include <string>
 #include <thread>
 #include <vector>
-struct CBMDP_LuaConfig{uint32_t abi;uintptr_t image;size_t size;uintptr_t to_string,push_string;};
+struct CBMDP_LuaConfig{uint32_t abi;uintptr_t image;size_t size;uintptr_t to_string,push_string,kit_site;};
 extern "C" int CBMDP_ConfigureLua(const CBMDP_LuaConfig*);
 extern "C" int CBMDP_LuaOldTarget(void*);
 extern "C" int CBMDP_LuaOldPlan(void*);
@@ -20,7 +20,7 @@ namespace{
   if(i<1||size_t(i)>l.args.size())return nullptr;auto&s=l.args[i-1];*n=s.size();return s.c_str();}
  void pushstring(void*p,const char*s){++calls;static_cast<Lua*>(p)->out.emplace_back(s);}
 }
-int CBMDP_Bind(const void*,size_t,CBMDP_Binding**o){*o=reinterpret_cast<CBMDP_Binding*>(1);return 0;}
+int CBMDP_BindWithKitSite(const void*,size_t,uintptr_t site,CBMDP_Binding**o){assert(site==0x1234);*o=reinterpret_cast<CBMDP_Binding*>(1);return 0;}
 int CBMDP_IsEngineThread(){return std::this_thread::get_id()==mainThread;}
 int CBMDP_GetOldTarget(CBMDP_Binding*,void*r,const void*t,const void*b,uint8_t a,uint8_t o,uint32_t xp,CBMDP_OldTarget*out){
  ++queries;assert(r==reinterpret_cast<void*>(0x20000)&&t==reinterpret_cast<void*>(0x14b68)&&b==reinterpret_cast<void*>(0x11120));
@@ -37,7 +37,8 @@ int CBMDP_RollOldPlan(CBMDP_Binding*,void*r,const void*t,const void*b,uint8_t a,
 }
 int CBMDP_ApplyOldPlanSkills(CBMDP_Binding*,void*,void*,uint8_t,uint8_t,uint32_t,uint32_t,const CBMDP_SkillChoices*,uint32_t*){assert(false);return 0;}
 int main(){
- CBMDP_LuaConfig c{1,1,1,(uintptr_t)&tostring,(uintptr_t)&pushstring};
+ CBMDP_LuaConfig c{1,1,1,(uintptr_t)&tostring,(uintptr_t)&pushstring,0x1234};
+ assert(!CBMDP_ConfigureLua(&c));c.abi=2;
  assert(CBMDP_ConfigureLua(&c)&&!CBMDP_ConfigureLua(&c));
  Lua good{{"10000","20000","4","2","550000"},{}};
  assert(CBMDP_LuaOldTarget(&good)==3&&good.out==std::vector<std::string>({"0","10","11"}));
