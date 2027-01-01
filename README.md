@@ -36,8 +36,9 @@ building blocks of **[Chriz Easy BG](https://bg.chrizfader.org/collection)**.
 - **Reader-level scroll casting (`430`, Windows EEex):** Scroll spells scale with
   the reader's caster level (or half the highest active class level when non-casters
   cast through Use Any Item).
-- **Unidentified item artwork (`630`, Windows EEex):** Shows generic neutral icons
-  until items are identified so drop art doesn't spoil loot.
+- **Unidentified item artwork (`630`, Windows EEex):** Shows a plain icon for each
+  kind of item until identification. Cursed and ordinary belts look alike.
+  CIR includes this display in randomised campaigns, and 630 extends it to other saves.
 - **Scaling utility XP (`610` / `611`, EEex):** Scales lockpicking, trap disarming,
   and spell-learning XP with progression (`611` uses BG1-sized rewards through SoD and
   native BG2 rates from SoA onward).

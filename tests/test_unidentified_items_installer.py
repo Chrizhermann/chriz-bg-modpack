@@ -249,12 +249,8 @@ class SyntheticGame:
                     b"-- pre-existing publication \x00\xff\r\n"
                 )
 
-        donor_rows = _catalog_rows(self.source / "donors.2da")
-        donor_types = {
-            row["DONOR"].upper(): int(row["ROW"])
-            for row in donor_rows if row["ROW"].isdigit()
-        }
-        donor_types["MISC59"] = 0
+        # Even missing, edited and malformed former donors must have no say.
+        donor_types = {"MISC59": 0, "BELT01": 3, "BLUN04": 17, "CHAN01": 2, "CLCK09": 2}
         donors = {
             name: _toy_item(name, item_type,
                             blank_picture=name == blank_picture_for)
@@ -331,8 +327,7 @@ class UnidentifiedItemsInstallerTests(unittest.TestCase):
         allowed.add("INFINITYLOADER.DB")
         for name in ("CBMNTRLI", "CBMNTRLG", "CBMNTRLP"):
             key = f"OVERRIDE/{name}.BAM"
-            allowed.add(key)
-            self.assertEqual((SOURCE / "artwork" / (name.lower()+".bam")).read_bytes(), after[key])
+            self.assertNotIn(key, after)
         self.assertEqual(set(game.before) | allowed, set(after))
         for name, payload in game.before.items():
             if name != "INFINITYLOADER.DB" and name not in allowed:
@@ -352,8 +347,8 @@ class UnidentifiedItemsInstallerTests(unittest.TestCase):
         config = after["OVERRIDE/CBMIDCFG.LUA"]
         self.assertIn(b"CBMID_Config", config)
         self.assertIn(b"schema=1", config)
-        self.assertIn(b"fallback", config)
-        self.assertIn(b"types", config)
+        self.assertNotIn(b"fallback", config)
+        self.assertNotIn(b"types", config)
         self.assertIn(b"hooks", config)
         self.assertNotRegex(config.decode("ascii"), r"%[A-Za-z_][A-Za-z_0-9]*%")
         lua = LuaRuntime()
@@ -366,19 +361,19 @@ class UnidentifiedItemsInstallerTests(unittest.TestCase):
                 f"assert(loadfile([=[{path}]=]))();"
                 "assert(type(CBMID_Config)=='table');"
                 "assert(CBMID_Config.schema==1);"
-                "assert(type(CBMID_Config.fallback.inventory)=='string');"
-                "assert(type(CBMID_Config.types)=='table');"
                 "assert(#CBMID_Config.hooks==4)"
             )
             parsed = subprocess.run([LUA, "-e", script], cwd=game.root,
                                     capture_output=True, text=True, timeout=10,
                                     check=False)
             self.assertEqual(0, parsed.returncode, parsed.stdout + parsed.stderr)
-        fallback_suffix = hashlib.sha1(b"MISC59").hexdigest()[:7].upper().encode("ascii")
-        fallback_has_picture = game.blank_picture_for != "MISC59"
-        fallback = lua.globals().CBMID_Config.fallback
-        self.assertTrue(fallback.inventory and fallback.ground)
-        self.assertEqual(fallback_has_picture, bool(fallback.picture))
+        art = lua.globals().CBMID
+        self.assertEqual("IBAG02", art.fallback.inventory)
+        self.assertEqual("CBAG02", art.fallback.picture)
+        self.assertEqual("IBELT01", art.types[3].inventory)
+        self.assertEqual("IBLUN04", art.types[17].inventory)
+        self.assertEqual("ICLCK09", art.variants[1][2].inventory)
+        self.assertEqual("ICHAN01", art.variants[2][2].inventory)
 
     def assert_uninstalled(self, game: SyntheticGame) -> None:
         result = game.run(uninstall=True)
@@ -458,49 +453,32 @@ class UnidentifiedItemsInstallerTests(unittest.TestCase):
     def test_native_call_opcode_must_follow_pattern(self) -> None:
         self.assert_refused(self.make_game(wrong_opcode=0), r"(?i)pattern|opcode|call")
 
-    def test_missing_donor_uses_neutral_fallback(self) -> None:
-        donors = _catalog_rows(SOURCE / "donors.2da")
-        row = next(row for row in donors
-                   if row["ROW"].isdigit() and row["DONOR"].upper() != "MISC59")
-        missing = row["DONOR"].upper()
-        game = self.make_game(missing_donor=missing)
+    def test_missing_donor_keeps_group_art(self) -> None:
+        game = self.make_game(missing_donor="BLUN04")
         self.assert_installed(game)
-        config = (game.override / "cbmidcfg.lua").read_bytes()
-        missing_entry = f"[{row['ROW']}]=".encode("ascii")
-        self.assertIn(missing_entry, config)
-        lua=LuaRuntime(); lua.execute(config.decode("ascii"))
-        chosen=lua.globals().CBMID_Config.types[int(row["ROW"])]
-        fallback=lua.globals().CBMID_Config.fallback
-        self.assertEqual(fallback.inventory,chosen.inventory)
-        self.assertEqual(fallback.ground,chosen.ground)
         self.assert_uninstalled(game)
 
     def test_optional_picture_may_be_blank(self) -> None:
-        game = self.make_game(blank_picture_for="MISC59")
-        self.assert_installed(game)
-        config = (game.override / "cbmidcfg.lua").read_bytes()
-        self.assertIn(b'picture=""', config)
-        self.assert_uninstalled(game)
-
-    def test_corrupt_donor_gets_neutral_artwork(self) -> None:
-        donors = _catalog_rows(SOURCE / "donors.2da")
-        corrupt = next(row["DONOR"].upper() for row in donors
-                       if row["ROW"].isdigit() and row["DONOR"].upper() != "MISC59")
-        game=self.make_game(corrupt_donor=corrupt)
+        game = self.make_game(blank_picture_for="CHAN01")
         self.assert_installed(game)
         self.assert_uninstalled(game)
 
-    def test_missing_donor_artwork_gets_bundled_image(self) -> None:
-        game=self.make_game(missing_bam_for="MISC59")
+    def test_corrupt_donor_keeps_group_art(self) -> None:
+        game = self.make_game(corrupt_donor="CLCK09")
         self.assert_installed(game)
         self.assert_uninstalled(game)
 
-    def test_corrupt_donor_artwork_gets_bundled_image(self) -> None:
-        game=self.make_game(corrupt_bam_for="MISC59")
+    def test_missing_donor_artwork_keeps_group_art(self) -> None:
+        game=self.make_game(missing_bam_for="BELT01")
         self.assert_installed(game)
         self.assert_uninstalled(game)
 
-    def test_missing_neutral_donor_uses_bundled_artwork(self) -> None:
+    def test_corrupt_donor_artwork_keeps_group_art(self) -> None:
+        game=self.make_game(corrupt_bam_for="BLUN04")
+        self.assert_installed(game)
+        self.assert_uninstalled(game)
+
+    def test_missing_neutral_donor_uses_pouch(self) -> None:
         game=self.make_game(missing_donor="MISC59")
         self.assert_installed(game)
         self.assert_uninstalled(game)

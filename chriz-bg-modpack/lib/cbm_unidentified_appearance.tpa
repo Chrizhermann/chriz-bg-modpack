@@ -1,21 +1,4 @@
-// Decode only an artwork file's format header before handing it to the engine.
-DEFINE_ACTION_FUNCTION cbmid_artwork STR_VAR name = ~~ fallback = ~~ RET selected BEGIN
-  OUTER_SPRINT selected ~%fallback%~
-  ACTION_IF FILE_EXISTS_IN_GAME ~%name%.BAM~ BEGIN
-    COPY_EXISTING - ~%name%.BAM~ ~.../cbmid-artwork~
-      PATCH_IF BUFFER_LENGTH >= 12 BEGIN
-        READ_ASCII 0 cbmid_bam_signature (8)
-        PATCH_IF (~%cbmid_bam_signature%~ STRING_EQUAL ~BAMC V1 ~) OR
-          ((~%cbmid_bam_signature%~ STRING_EQUAL ~BAM V1  ~) AND BUFFER_LENGTH >= 24) OR
-          ((~%cbmid_bam_signature%~ STRING_EQUAL ~BAM V2  ~) AND BUFFER_LENGTH >= 32) BEGIN
-          SPRINT selected ~%name%~
-        END ELSE BEGIN PATCH_PRINT ~CBMID: %name%.BAM has an unreadable header; using neutral artwork.~ END
-      END ELSE BEGIN PATCH_PRINT ~CBMID: %name%.BAM is too short; using neutral artwork.~ END
-  END ELSE BEGIN PRINT ~CBMID: %name%.BAM is absent; using neutral artwork.~ END
-END
-
-// All source inspection precedes publication. COPY - creates virtual files,
-// never an override of a donor ITM or a modified game executable.
+// Verify native addresses. CBMID.lua supplies the same stock artwork map as CIR.
 OUTER_SPRINT cbmid_loader ~~
 OUTER_SPRINT cbmid_hooks ~~
 COPY - ~chriz-bg-modpack/unidentified-items/hooks.2da~ ~.../cbmid-hooks~
@@ -62,47 +45,12 @@ COPY - ~chriz-bg-modpack/unidentified-items/hooks.2da~ ~.../cbmid-hooks~
     SPRINT cbmid_hooks ~%cbmid_hooks%{name="%cbmid_name%",pattern="%cbmid_hex%",callOffset=%cbmid_offset%,itemRegister="%cbmid_register%",fieldOffset=%cbmid_field%,mapOffset=%cbmid_map%},%WNL%~
   END
 
-// Neutral artwork is bundled, so missing optional donors cannot disable the feature.
-COPY ~chriz-bg-modpack/unidentified-items/artwork~ ~override~
-OUTER_SPRINT cbmid_types ~~
-OUTER_SPRINT cbmid_fallback ~{inventory="CBMNTRLI",ground="CBMNTRLG",picture="CBMNTRLP"}~
-COPY - ~chriz-bg-modpack/unidentified-items/donors.2da~ ~.../cbmid-donors~
-  COUNT_2DA_ROWS 2 cbmid_rows
-  FOR (cbmid_row = 1; cbmid_row < cbmid_rows; ++cbmid_row) BEGIN
-    READ_2DA_ENTRY cbmid_row 0 2 cbmid_type
-    READ_2DA_ENTRY cbmid_row 1 2 cbmid_donor
-    SPRINT cbmid_art_lua ~%cbmid_fallback%~
-    PATCH_IF FILE_EXISTS_IN_GAME ~%cbmid_donor%.ITM~ BEGIN
-      INNER_ACTION BEGIN
-        COPY_EXISTING - ~%cbmid_donor%.ITM~ ~.../cbmid-donor~
-          PATCH_IF BUFFER_LENGTH >= 0x72 BEGIN
-            READ_ASCII 0x3a cbmid_inventory (8) NULL
-            READ_ASCII 0x44 cbmid_ground (8) NULL
-            READ_ASCII 0x58 cbmid_picture (8) NULL
-            // Missing artwork takes only that display field's neutral image.
-            INNER_ACTION BEGIN
-              LAF cbmid_artwork STR_VAR name = EVAL ~%cbmid_inventory%~ fallback = ~CBMNTRLI~ RET cbmid_inventory = selected END
-              LAF cbmid_artwork STR_VAR name = EVAL ~%cbmid_ground%~ fallback = ~CBMNTRLG~ RET cbmid_ground = selected END
-              ACTION_IF NOT (~%cbmid_picture%~ STRING_EQUAL ~~) BEGIN
-                LAF cbmid_artwork STR_VAR name = EVAL ~%cbmid_picture%~ fallback = ~CBMNTRLP~ RET cbmid_picture = selected END
-              END
-            END
-            SPRINT cbmid_art_lua ~{inventory="%cbmid_inventory%",ground="%cbmid_ground%",picture="%cbmid_picture%"}~
-          END ELSE BEGIN PATCH_PRINT ~CBMID: %cbmid_donor%.ITM is too damaged to read; using neutral artwork.~ END
-      END
-    END ELSE BEGIN PATCH_PRINT ~CBMID: %cbmid_donor%.ITM is absent; using neutral artwork.~ END
-    PATCH_IF ~%cbmid_type%~ STRING_EQUAL ~FALLBACK~ BEGIN
-      SPRINT cbmid_fallback ~%cbmid_art_lua%~
-    END ELSE BEGIN
-      SPRINT cbmid_types ~%cbmid_types%[%cbmid_type%]=%cbmid_art_lua%,%WNL%~
-    END
-  END
 // Own only our loader sections, preserving other hooks and their signatures.
 COPY ~InfinityLoader.db~ ~InfinityLoader.db~
   REPLACE_TEXTUALLY ~^\[CBMID::[^%LNL%%MNL%]*[%LNL%%MNL%]+[^[]*~ ~~
 BUT_ONLY
 
-OUTER_SPRINT cbmid_config ~-- Generated from installed resources. Contains no string references.%WNL%CBMID_Config={schema=1,fallback=%cbmid_fallback%,types={%WNL%%cbmid_types%},hooks={%WNL%%cbmid_hooks%}}%WNL%~
+OUTER_SPRINT cbmid_config ~-- Display hook labels for CBMID.lua.%WNL%CBMID_Config={schema=1,hooks={%WNL%%cbmid_hooks%}}%WNL%~
 <<<<<<<< .../cbmid-config.lua
 %cbmid_config%
 >>>>>>>>

@@ -52,6 +52,7 @@ def runtime(request):
             if failWrite then error("simulated allocation population failure") end
             assert(size==8); strings[ptr]=val
         end
+        EEex_Write64 = function(at,v) memory[at]=v end
         EEex_DisableCodeProtection = function() calls.disabled=calls.disabled+1 end
         EEex_EnableCodeProtection = function() calls.enabled=calls.enabled+1 end
         EEex_HookBeforeCallWithLabels = function(addr, labelPairs, asm)
@@ -90,11 +91,12 @@ def test_all_hooks_and_process_lifetime_mapping(runtime):
     assert g.CBMID.install(g.config) is True
     assert g.calls.hooks == 4
     assert g.calls.disabled == g.calls.enabled == 1
-    assert g.strings[0x300000] == 'NEUTRAL\0'
-    assert g.strings[0x300000 + 2 * 32] == 'AMULET\0\0'
-    assert g.strings[0x300000 + 4 * 32] == 'NEUTRAL\0'
-    assert g.strings[0x300000 + 73 * 32] == 'HAT\0\0\0\0\0'
-    assert g.strings[0x300000 + 16] == '\0' * 8
+    # A pre-existing configuration's donor and fallback artwork is ignored.
+    assert g.strings[0x300000] == 'IBAG02\0\0'
+    assert g.strings[0x300000 + 2 * 32] == 'IAMUL02\0'
+    assert g.strings[0x300000 + 4 * 32] == 'IBELT01\0'
+    assert g.strings[0x300000 + 73 * 32] == '1HELM01\0'
+    assert g.strings[0x300000 + 16] == 'CBAG02\0\0'
     # A UI/script reload must not patch a hook twice or free its data.
     runtime.execute((SOURCE / "cbmid.lua").read_text())
     assert g.CBMID.install(g.config) is False
@@ -137,8 +139,8 @@ def test_failed_population_frees_buffer_without_changing_code(runtime):
 def test_invalid_configuration_refuses_before_mutation(runtime, bad):
     g = runtime.globals()
     if bad == 'schema': g.config.schema = 2
-    if bad == 'resref': g.config.fallback.inventory = 'TOOLONGICON'
-    if bad == 'type': g.config.types[65536] = g.config.fallback
+    if bad == 'resref': g.CBMID.fallback.inventory = 'TOOLONGICON'
+    if bad == 'type': g.CBMID.types[65536] = g.CBMID.fallback
     if bad == 'duplicate': g.config.hooks[4] = g.config.hooks[1]
     if bad == 'register': g.config.hooks[4].itemRegister = 'rax'
     if bad == 'missing_eeex': g.EEex_Active = False
@@ -147,21 +149,34 @@ def test_invalid_configuration_refuses_before_mutation(runtime, bad):
 
 
 @pytest.mark.parametrize('hook', hook_rows(), ids=lambda h: h['name'])
-@pytest.mark.parametrize('item_type', [0, 1, 35, 72, 73, 255, 65535])
+@pytest.mark.parametrize('item_type,anim,prof,icon', [
+    (0, '', 0, 'IBAG02'), (1, '', 0, 'IAMUL02'), (35, '', 0, 'IWAND03'),
+    (72, '', 0, '1HELM01'), (73, '', 0, 'IBAG02'), (255, '', 0, 'IBAG02'),
+    (65535, '', 0, 'IBAG02'), (2, '2A', 0, 'ILEAT01'), (2, '3A', 0, 'ICHAN01'),
+    (2, '4A', 0, 'IPLAT01'), (2, '2W', 0, 'ICLCK09'), (2, '4W', 0, 'ICLCK09'),
+    (3, '4W', 0, 'IBELT01'), (17, 'MC', 101, 'IBLUN04'), (17, '', 115, 'IBLUN01'),
+    (12, 'D4', 0, 'ISHLDL01'), (15, 'BS', 105, 'IBOW05'), (20, 'S2', 93, 'ISW2H01'),
+    (20, 'SC', 95, 'ISW1H20'), (19, '', 95, 'ISW1H46'), (20, 'S1', 95, 'ISW1H48'),
+])
 @pytest.mark.parametrize('flags', [0, 1, 2, 3, 0x80, 0x81, 0xFFFFFFFF])
-def test_x64_stub_preserves_everything_except_unidentified_art(hook, item_type, flags):
+def test_x64_stub_preserves_everything_except_unidentified_art(hook, item_type, anim, prof, icon, flags):
     # Run the ACTUAL generated assembly, not a Python translation of its logic.
     lua = lua51.LuaRuntime(unpack_returned_tuples=True)
     lua.execute((SOURCE / 'cbmid.lua').read_text())
     code, stack, item, header, buffer = 0x100000, 0x200000, 0x300000, 0x400000, 0x123450000
     max_type = 72
-    assembly = lua.globals().CBMID.assembly(lua.table_from(hook), buffer, max_type)
+    art = lua.globals().CBMID
+    enabled = buffer + 0xF00
+    assembly = art.assembly(lua.table_from(hook), buffer, max_type, enabled)
     encoded, _ = Ks(KS_ARCH_X86, KS_MODE_64).asm(assembly, addr=code)
     uc = Uc(UC_ARCH_X86, UC_MODE_64)
     for address in [code, stack, item, header, buffer]: uc.mem_map(address, 0x1000)
     uc.mem_write(code, bytes(encoded))
     uc.mem_write(item + 0x24, flags.to_bytes(4, 'little'))
     uc.mem_write(header + 0x1C, item_type.to_bytes(2, 'little'))
+    uc.mem_write(header + 0x22, anim.encode().ljust(2, b'\0'))
+    uc.mem_write(header + 0x31, bytes([prof]))
+    uc.mem_write(enabled, (1).to_bytes(8, 'little'))
     # Write protection catches any attempted change to the item/resource/map.
     for address in [item, header, buffer]: uc.mem_protect(address, 0x1000, UC_PROT_READ)
     registers = [getattr(x86, 'UC_X86_REG_' + name) for name in
@@ -178,5 +193,27 @@ def test_x64_stub_preserves_everything_except_unidentified_art(hook, item_type, 
     expected = before.copy()
     if not flags & 1:
         entry = item_type + 1 if item_type <= max_type else 0
+        row = art.types[item_type] or art.fallback
+        if row.inventory != icon:
+            variant = next(i for i, v in art.variants.items() if v[1] == item_type and v[2].inventory == icon)
+            entry = max_type + 1 + variant
         expected[x86.UC_X86_REG_R8] = buffer + entry * 32 + hook['mapOffset']
     assert after == expected
+
+    # CIR without 630 must leave an unrelated save completely alone.
+    uc.mem_write(enabled, bytes(8))
+    for reg, value in before.items():
+        uc.reg_write(reg, value)
+    uc.emu_start(code, code + len(encoded))
+    assert {r: uc.reg_read(r) for r in registers} == before
+
+
+def test_global_component_after_campaign_runtime_reuses_hooks(runtime):
+    g = runtime.globals()
+    assert g.CBMID.install(g.config, 0xABC000)
+    assert not g.CBMID_State["global"]
+    runtime.execute((SOURCE / "cbmid.lua").read_text())
+    assert not g.CBMID.install(g.config)
+    assert g.CBMID_State["global"] and g.memory[0xABC000] == 1
+    assert g.calls.hooks == 4
+    assert all("MISC59" not in ref and "CBMNTRL" not in ref for ref in g.strings.values())
