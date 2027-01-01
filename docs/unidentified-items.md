@@ -1,7 +1,7 @@
 # Generic artwork for unidentified items
 
 Component **630** (`cbm_unidentified_appearance`, marker `CBMID.MRK`) has
-been available since v0.2.0-alpha.8. The changes below are unreleased.
+been available since v0.2.0-alpha.8. The physical item groups below ship in v0.2.0-alpha.42.
 
 ## What it does
 
