@@ -1,9 +1,10 @@
--- Chriz BG1 Early-Party XP Boost 0.1.0. Windows x64, engine 2.6.6.0 / 2.7.3.0, EEex 1.2.0 / 1.3.1.
--- Grants a +70% party XP pool bonus per additional living companion in BG1 up to 16,000 total XP
--- per character (including retired dual-class XP for both protagonist and companions).
+-- Early-party XP for BG1 and Shadows of Amn. Keep the original resource and
+-- callback names so an existing installation only needs one replacement file.
 -- Only party-divided XP routed through CInfGame::AddPartyXP is affected.
 
 local CAP_XP = 16000
+local SOA_FULL_UNTIL = 500000
+local SOA_BONUS_UNTIL = 1250000
 local BONUS_NUM_PER_EXTRA = 7
 local BONUS_DEN = 10
 local MAX_SLOTS = 16
@@ -63,13 +64,14 @@ local ORIGINAL_CLASS_FLAGS = {
     { 128, 'DRUID' },
     { 256, 'RANGER' },
 }
+-- Stock thresholds through the first level at or above the last bonus tier.
 local FALLBACK_XPLEVEL = {
-    FIGHTER = { 0, 2000, 4000, 8000, 16000, 32000, 64000, 125000, 250000, 500000 },
-    MAGE    = { 0, 2500, 5000, 10000, 20000, 40000, 60000, 90000, 135000, 250000 },
-    CLERIC  = { 0, 1500, 3000, 6000, 13000, 27500, 55000, 110000, 225000, 450000 },
-    THIEF   = { 0, 1250, 2500, 5000, 10000, 20000, 40000, 70000, 110000, 160000 },
-    DRUID   = { 0, 2000, 4000, 7500, 12500, 20000, 35000, 60000, 90000, 125000 },
-    RANGER  = { 0, 2250, 4500, 9000, 18000, 36000, 75000, 150000, 300000, 600000 },
+    FIGHTER = { 0, 2000, 4000, 8000, 16000, 32000, 64000, 125000, 250000, 500000, 750000, 1000000, 1250000 },
+    MAGE    = { 0, 2500, 5000, 10000, 20000, 40000, 60000, 90000, 135000, 250000, 375000, 750000, 1125000, 1500000 },
+    CLERIC  = { 0, 1500, 3000, 6000, 13000, 27500, 55000, 110000, 225000, 450000, 675000, 900000, 1125000, 1350000 },
+    THIEF   = { 0, 1250, 2500, 5000, 10000, 20000, 40000, 70000, 110000, 160000, 220000, 440000, 660000, 880000, 1100000, 1320000 },
+    DRUID   = { 0, 2000, 4000, 7500, 12500, 20000, 35000, 60000, 90000, 125000, 200000, 300000, 750000, 1500000 },
+    RANGER  = { 0, 2250, 4500, 9000, 18000, 36000, 75000, 150000, 300000, 600000, 900000, 1200000, 1500000 },
 }
 
 local xpLevelsCache = nil
@@ -146,7 +148,45 @@ local function isBG1Context(buildKind, campaign, endBG1, inToB, chapter, areaRes
     return camp == 'BG1'
 end
 
-local function computePartyPlan(rawPartyXP, members)
+local function isSoAContext(buildKind, campaign, endBG1, inToB, chapter, areaResref)
+    if buildKind ~= 'bg2ee' or inToB ~= 0 then return false end
+    local camp = string.upper(campaign)
+    if camp ~= 'SOA' and camp ~= '' then return false end
+    if chapter >= 13 and chapter <= 19 then
+        -- A direct EET SoA start can set NEWGAME_SOA before ENDOFBG1.
+        return camp == 'SOA' and (endBG1 == 2 or
+            (endBG1 == 0 and EEex_GameState_GetGlobalInt('NEWGAME_SOA') == 1))
+    end
+    if endBG1 ~= 0 or chapter < 1 or chapter > 7 then return false end
+    -- In EET these chapter numbers belong to BG1. Never infer standalone
+    -- SoA from an unnamed campaign or a mod area on a combined installation.
+    local ok, bg1Start = pcall(EEex_Resource_Fetch, 'BGSTARTA', '2DA')
+    if not ok or bg1Start then return false end
+    if camp == 'SOA' then return true end
+    -- Stock BG2:EE can leave its default campaign unnamed. Do not interpret
+    -- BG1, SoD, tutorial or Black Pits areas as Amn during a transition.
+    if areaResref == '' then return false end
+    local area = string.upper(areaResref)
+    local prefix = area:sub(1, 2)
+    return prefix ~= 'BG' and prefix ~= 'BD' and prefix ~= 'TU'
+        and area:sub(1, 3) ~= 'OH8' and area:sub(1, 4) ~= 'OH93'
+end
+
+local function dividedPool(raw, count, numerator, denominator)
+    local pool = math.floor((raw * (denominator + numerator * (count - 1)) + denominator / 2) / denominator)
+    return math.floor(pool / count), pool % count
+end
+
+local function soaShare(total, full, reduced)
+    local room = SOA_FULL_UNTIL - total
+    if room <= 0 then return reduced end
+    if full <= room then return full end
+    -- Only room/full of this award fits at the first rate. Price the rest
+    -- at the second rate so crossing 500k never loses the remaining award.
+    return reduced + math.floor((full - reduced) * room / full + 0.5)
+end
+
+local function computePartyPlan(rawPartyXP, members, soa)
     rawPartyXP = math.floor(tonumber(rawPartyXP) or 0)
     local count = #members
     if rawPartyXP <= 0 or count <= 1 or count > MAX_SLOTS then
@@ -154,10 +194,12 @@ local function computePartyPlan(rawPartyXP, members)
     end
     local baseQ = math.floor(rawPartyXP / count)
     local baseR = rawPartyXP % count
-    local poolNumerator = BONUS_DEN + BONUS_NUM_PER_EXTRA * (count - 1)
-    local boostedPool = math.floor((rawPartyXP * poolNumerator + 5) / BONUS_DEN)
-    local boostQ = math.floor(boostedPool / count)
-    local boostR = boostedPool % count
+    local boostQ, boostR = dividedPool(rawPartyXP, count, BONUS_NUM_PER_EXTRA, BONUS_DEN)
+    local reducedQ, reducedR
+    if soa then
+        reducedQ, reducedR = dividedPool(rawPartyXP, count, BONUS_NUM_PER_EXTRA, 2 * BONUS_DEN)
+    end
+    local limit = soa and SOA_BONUS_UNTIL or CAP_XP
 
     local anyChanged = false
     local totalGained = 0
@@ -166,8 +208,11 @@ local function computePartyPlan(rawPartyXP, members)
         local m = members[k]
         local baseShare = baseQ + (k <= baseR and 1 or 0)
         local boostedShare = boostQ + (k <= boostR and 1 or 0)
-        local room = math.max(0, CAP_XP - math.max(0, math.floor(tonumber(m.totalXP) or 0)))
-        local finalShare = math.max(baseShare, math.min(boostedShare, room))
+        local total = math.max(0, math.floor(tonumber(m.totalXP) or 0))
+        if soa then
+            boostedShare = soaShare(total, boostedShare, reducedQ + (k <= reducedR and 1 or 0))
+        end
+        local finalShare = math.max(baseShare, math.min(boostedShare, limit - total))
         finalShare = math.min(MAX_INT32, finalShare)
         if finalShare > baseShare then anyChanged = true end
         sharesBySlot[m.slot] = finalShare
@@ -216,16 +261,18 @@ local function planPartyXP(rawPartyXP)
 
     local game = EngineGlobals and EngineGlobals.g_pBaldurChitin and EngineGlobals.g_pBaldurChitin.m_pObjectGame
     if not game then return 0 end
-    local campaign = ''
+    local campaign
     if game.m_sCurrentCampaign and game.m_sCurrentCampaign.m_pchData then
         local ok, s = pcall(function() return game.m_sCurrentCampaign.m_pchData:get() end)
         if ok and type(s) == 'string' then campaign = s end
     end
+    if not campaign then return 0 end
     local endBG1 = tonumber(EEex_GameState_GetGlobalInt('ENDOFBG1')) or 0
     local inToB = tonumber(EEex_GameState_GetGlobalInt('INTOB')) or 0
     local chapter = tonumber(EEex_GameState_GetGlobalInt('CHAPTER')) or 0
-    local areaRes = state.buildKind == 'bgee' and currentAreaResref() or ''
-    if not isBG1Context(state.buildKind, campaign, endBG1, inToB, chapter, areaRes) then
+    local areaRes = (state.buildKind == 'bgee' or campaign == '') and currentAreaResref() or ''
+    local soa = isSoAContext(state.buildKind, campaign, endBG1, inToB, chapter, areaRes)
+    if not soa and not isBG1Context(state.buildKind, campaign, endBG1, inToB, chapter, areaRes) then
         return 0
     end
 
@@ -253,7 +300,7 @@ local function planPartyXP(rawPartyXP)
         end
     end
 
-    local active, totalGained, sharesBySlot = computePartyPlan(rawPartyXP, members)
+    local active, totalGained, sharesBySlot = computePartyPlan(rawPartyXP, members, soa)
     if not active then return 0 end
 
     for slot = 0, MAX_SLOTS - 1 do
@@ -468,7 +515,7 @@ local function install()
     state.hookSite1 = fn + 0x152
     state.hookSite2 = fn + 0x224
     state.installed = true
-    log('active; ' .. build.name .. '; +70% BG1 party XP pool per extra living member up to 16,000 total XP (dual-class aware)')
+    log('active; ' .. build.name .. '; BG1 +70% to 16k, SoA +70% to 500k then +35% to 1.25m per extra living member')
 end
 
 if not EEex_Active then

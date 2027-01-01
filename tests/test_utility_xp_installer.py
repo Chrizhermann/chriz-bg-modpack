@@ -170,7 +170,7 @@ class SyntheticGame:
         # WeiDU GAME_IS uses resource existence, so stub ARE bytes suffice.
         # EET additionally needs eet.flag; OH6000 alone selects BG2EE, not EET.
         # https://github.com/WeiDUorg/weidu/blob/master/src/tppe.ml
-        marker = {"bg2ee": "OH6000", "eet": "OH6000", "bgee": "OH1000"}[game]
+        marker = {"bg2ee": "OH6000", "eet": "OH6000", "bgee": "OH1000", "iwdee": "AR2100"}[game]
         resources = [(marker, "ARE", b"synthetic engine marker")]
         if game == "eet":
             (self.override / "eet.flag").write_bytes(b"synthetic EET marker\r\n")

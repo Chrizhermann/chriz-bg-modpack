@@ -179,6 +179,7 @@ EngineGlobals = {
 
 function EEex_GameState_GetGlobalInt(name)
     if name == 'ENDOFBG1' then return MockState.endBG1 end
+    if name == 'NEWGAME_SOA' then return MockState.directSoA or 0 end
     if name == 'INTOB' then return MockState.inToB end
     if name == 'CHAPTER' then return MockState.chapter end
     return 0
@@ -203,6 +204,11 @@ end
 
 function EEex_GetUDAux(sprite)
     return sprite._aux or {}
+end
+
+function EEex_Resource_Fetch(name, extension)
+    assert(name == 'BGSTARTA' and extension == '2DA')
+    if MockState.eet then return {} end
 end
 
 function EEex_Resource_Load2DA(name)

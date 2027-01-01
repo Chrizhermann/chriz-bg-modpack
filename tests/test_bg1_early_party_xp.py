@@ -17,6 +17,7 @@ from tests.bg1_early_party_xp_runtime import (
     BUILDS,
     CHECKS,
     FN,
+    OPTIONAL_APIS,
     PATTERN,
     ROOT,
     SECTION,
@@ -338,11 +339,20 @@ def test_campaign_and_area_gating(runtime):
     for ch in (0, 1, 7):
         r.lua.execute(f"MockState.campaign='BG1'; MockState.endBG1=0; MockState.inToB=0; MockState.chapter={ch}".encode())
         assert r.eval("CBM_BG1EarlyPartyXP_Plan(1000)") == 1700
-    # Inactive outside BG1 on EET
+    # The campaign, progress and chapter must all agree, including transitions.
+    for end_bg1, chapters in ((0, range(1, 8)), (2, range(13, 20))):
+        for ch in chapters:
+            r.lua.execute(f"MockState.campaign='SoA'; MockState.endBG1={end_bg1}; MockState.chapter={ch}".encode())
+            assert r.eval("CBM_BG1EarlyPartyXP_Plan(1000)") == 1700
     for setup in (
         "MockState.campaign='SOD'; MockState.endBG1=1; MockState.inToB=0; MockState.chapter=8",
         "MockState.campaign='BG1'; MockState.endBG1=1; MockState.inToB=0; MockState.chapter=7",
-        "MockState.campaign='SOA'; MockState.endBG1=2; MockState.inToB=0; MockState.chapter=13",
+        "MockState.campaign='SOA'; MockState.endBG1=2; MockState.inToB=0; MockState.chapter=12",
+        "MockState.campaign='SOA'; MockState.endBG1=2; MockState.inToB=0; MockState.chapter=20",
+        "MockState.campaign='SOA'; MockState.endBG1=1; MockState.inToB=0; MockState.chapter=13",
+        "MockState.campaign='SOA'; MockState.endBG1=2; MockState.inToB=1; MockState.chapter=19",
+        "MockState.campaign='SOA'; MockState.endBG1=0; MockState.inToB=0; MockState.chapter=8",
+        "MockState.campaign='BP2'; MockState.endBG1=0; MockState.inToB=0; MockState.chapter=1",
         "MockState.campaign='TOB'; MockState.endBG1=2; MockState.inToB=1; MockState.chapter=20",
         "MockState.campaign='BP1'; MockState.endBG1=0; MockState.inToB=0; MockState.chapter=1",
         "MockState.campaign='BG1'; MockState.endBG1=0; MockState.inToB=0; MockState.chapter=8",
@@ -350,6 +360,13 @@ def test_campaign_and_area_gating(runtime):
     ):
         r.lua.execute(setup.encode())
         assert r.eval("CBM_BG1EarlyPartyXP_Plan(1000)") == 0, setup
+
+    # An unnamed campaign on the BG2 executable can be standalone SoA.
+    for area, want in (("AR0602", 1700), ("BFQAAR", 1700), ("BG2600", 0),
+                       ("OH6000", 1700), ("OH8000", 0),
+                       ("BD1000", 0), ("TU0015", 0), ("OH9310", 0), ("", 0)):
+        r.lua.execute(f"MockState.area='{area}'".encode())
+        assert r.eval("CBM_BG1EarlyPartyXP_Plan(1000)") == want
 
     # Standalone BG:EE allows empty or BG1 campaign, but blocks SoD/BP/Tutorial areas
     r_bgee = Runtime(fixture("bgee"), runtime=runtime).run()
@@ -363,6 +380,7 @@ def test_campaign_and_area_gating(runtime):
     for camp, area, want in (
         ("", "AR2600", 1700),
         ("BG1", "AR2300", 1700),
+        ("SOA", "AR0602", 0),
         ("", "BD0120", 0),
         ("", "OH9310", 0),
         ("", "TU0015", 0),
@@ -371,6 +389,102 @@ def test_campaign_and_area_gating(runtime):
     ):
         r_bgee.lua.execute(f"MockState.campaign='{camp}'; MockState.area='{area}'".encode())
         assert r_bgee.eval("CBM_BG1EarlyPartyXP_Plan(1000)") == want, (camp, area)
+
+
+@pytest.mark.parametrize("runtime", RUNTIMES)
+def test_soa_never_extends_bg1_or_sod(runtime):
+    r = Runtime(runtime=runtime).run()
+    r.lua.execute(b"""
+        MockState.eet=true
+        MockState.area='AR0602'
+        MockState.party={{m_baseStats={m_xp=16000}}, {m_baseStats={m_xp=32100}}}
+    """)
+
+    def shared(campaign, chapter, end, direct=0):
+        r.lua.execute(f"MockState.campaign='{campaign}'; MockState.chapter={chapter}; "
+                      f"MockState.endBG1={end}; MockState.directSoA={direct}".encode())
+        return r.eval("CBM_BG1EarlyPartyXP_Plan(1000)")
+
+    # Even with an Amn-looking area, EET needs a positive campaign signal.
+    assert shared('SOA', 13, 2) == 1700
+    assert shared('SOA', 13, 0, 1) == 1700
+    assert shared('SOA', 13, 0) == 0
+    for ch in range(8):
+        for camp in ('BG1', '', 'SOA'):
+            assert shared(camp, ch, 0) == 0
+            assert r.read_plan_buffer()[0] == 0
+    for ch in range(7, 14):
+        for end in (0, 1, 2):
+            assert shared('SOD', ch, end) == 0
+            assert shared('', ch, end) == 0
+    r.lua.execute(b"MockState.party[1].m_baseStats.m_xp=5000")
+    assert shared('BG1', 1, 0) == 1350
+    assert r.read_plan_buffer()[1][:2] == [850, 500]
+    assert shared('SOD', 7, 1) == 0
+    r.lua.execute(b"MockState.eet=false; EEex_Resource_Fetch=nil")
+    assert shared('', 1, 0) == 0
+    assert shared('BG1', 1, 0) == 1350
+    assert shared('SOA', 13, 2) == 1700
+
+
+@pytest.mark.parametrize("runtime", RUNTIMES)
+def test_soa_individual_rates_and_crossings(runtime):
+    r = Runtime(runtime=runtime).run()
+    r.lua.execute(b"MockState.campaign='SOA'; MockState.endBG1=2; MockState.chapter=14")
+
+    def award(xp, raw, expected):
+        members = ", ".join(
+            "{m_baseStats={m_xp=%d,m_flags=0}}" % value if value is not None
+            else "{_state=2048}" for value in xp
+        )
+        r.lua.execute(f"MockState.party={{{members}}}".encode())
+        feedback = r.eval(f"CBM_BG1EarlyPartyXP_Plan({raw})")
+        active, slots = r.read_plan_buffer()
+        assert active == int(expected is not None)
+        if expected is not None:
+            assert slots[:len(xp)] == expected
+            assert feedback == sum(expected)
+        else:
+            assert feedback == 0
+
+    # Six living members. The base, full and reduced shares are 1000, 4500 and 2750.
+    award([89000, 161000, 411000, 500000, 1000000, 1250000], 6000,
+          [4500, 4500, 4500, 2750, 2750, 1000])
+    # Half the award fills the first tier. At the top end never cut the base share.
+    award([497750, 499999, 500001, 1248000, 1249999, 1500000], 6000,
+          [3625, 2750, 2750, 2000, 1000, 1000])
+    award([500000, None, 100000], 1000, [675, 0, 850])
+    award([500000] * 6, 7, [4, 3, 3, 3, 3, 3])
+    award([1250000, 1250001], 1000, None)
+    award([89000], 1000, None)
+    award([89000, None], 1000, None)
+    award([89000, 89000], 0, None)
+    award([89000, 89000], -100, None)
+    # Reset the award plan on campaign change, including a SoD save in the same session.
+    award([89000, 89000], 1000, [850, 850])
+    r.lua.execute(b"MockState.campaign='SOD'; MockState.endBG1=1; MockState.chapter=12")
+    award([89000, 89000], 1000, None)
+
+
+@pytest.mark.parametrize("runtime", RUNTIMES)
+def test_soa_counts_banked_and_retired_xp_once(runtime):
+    r = Runtime(runtime=runtime).run()
+    r.lua.execute(b"""
+        MockState.campaign='SOA'; MockState.endBG1=2; MockState.chapter=14
+        MockState.party = {
+            {m_startTypeAI={m_Class=7}, m_baseStats={m_flags=8, m_level1=13, m_xp=0}},
+            {m_startTypeAI={m_Class=13}, m_baseStats={m_flags=64, m_level2=7, m_xp=460000}},
+            {m_startTypeAI={m_Class=7}, m_baseStats={m_flags=8, m_level1=9, m_xp=200000},
+             _aux={CBMBank={old={total=1050000}}}},
+            {m_startTypeAI={m_Class=8}, m_baseStats={m_flags=0, m_xp=490000}},
+            {m_baseStats={m_flags=0, m_xp=1250000}, m_derivedStats={m_nXP=1000000}},
+            {m_startTypeAI={m_Class=13}, m_baseStats={m_flags=64, m_level2=7, m_xp=440000}},
+        }
+    """)
+    # F13 retired, T7 retired at 40k, banked dual, multiclass, capped single, low dual.
+    expected = [1000, 2750, 1000, 4500, 1000, 4500]
+    assert r.eval("CBM_BG1EarlyPartyXP_Plan(6000)") == sum(expected)
+    assert r.read_plan_buffer()[1][:6] == expected
 
 
 @pytest.mark.parametrize("base", (0x140000000, 0x7FF600000000))
@@ -639,7 +753,7 @@ def test_real_eeex_preprocess_assembly_compiles_all_snippets():
 
 def test_api_audit_covers_every_call_and_capability_check():
     names = set(re.findall(r"\bEEex_\w+", SOURCE.read_text(encoding="utf-8"))) - {"EEex_Active"}
-    assert names == set(APIS)
+    assert names == set(APIS) | set(OPTIONAL_APIS)
 
 
 def _game_files(root: Path) -> dict[str, bytes]:
@@ -692,9 +806,9 @@ def test_weidu_parse_check():
 
 
 @pytest.mark.skipif(WEIDU is None, reason="WeiDU unavailable; set WEIDU")
-@pytest.mark.parametrize("game_type", ("bgee", "eet"))
+@pytest.mark.parametrize("game_type", ("bgee", "bg2ee", "eet"))
 @pytest.mark.parametrize("existing", (None, b"-- prior early xp\n", b"hand-edited replacement\0\xff"))
-def test_install_reinstall_uninstall_across_bgee_and_eet(tmp_path, game_type, existing):
+def test_install_reinstall_uninstall_across_supported_games(tmp_path, game_type, existing):
     game = SyntheticGame(tmp_path / "game", game=game_type, eeex=True)
     if existing is not None:
         (game.override / "m_czxpbg.lua").write_bytes(existing)
@@ -716,8 +830,8 @@ def test_install_reinstall_uninstall_across_bgee_and_eet(tmp_path, game_type, ex
 
 
 @pytest.mark.skipif(WEIDU is None, reason="WeiDU unavailable; set WEIDU")
-def test_bg2ee_without_eet_skips_cleanly(tmp_path):
-    game = SyntheticGame(tmp_path / "game", game="bg2ee", eeex=True)
+def test_iwdee_skips_cleanly(tmp_path):
+    game = SyntheticGame(tmp_path / "game", game="iwdee", eeex=True)
     before = _game_files(game.root)
     result = subprocess.run(
         [
@@ -730,7 +844,7 @@ def test_bg2ee_without_eet_skips_cleanly(tmp_path):
     )
     transcript = result.stdout + result.stderr
     assert result.returncode == 0, transcript
-    assert "BG1 early-party XP boost supports BG:EE and EET." in transcript
+    assert "Early-party XP boost supports BG:EE, BG2:EE and EET." in transcript
     assert _game_files(game.root) == before
 
 
@@ -740,7 +854,7 @@ def test_missing_eeex_logs_inactive_and_enables_on_reinstall(tmp_path):
     before = _game_files(game.root)
 
     transcript = _run_component(game)
-    assert transcript.count("[CBM BG1 early-party XP] Inactive: EEex (override/M___EEex.lua) was not found.") == 1
+    assert transcript.count("[CBM early-party XP] EEex (override/M___EEex.lua) was not found.") == 1
     assert "SUCCESSFULLY INSTALLED" in transcript
     assert _game_files(game.root) == before
 

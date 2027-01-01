@@ -32,6 +32,9 @@ APIS = (
     "EEex_Sprite_GetNumCharacters", "EEex_Sprite_GetInPortrait", "EEex_Sprite_GetState",
     "EEex_Resource_Load2DA", "EEex_GetUDAux",
 )
+# Used only for standalone BG2 detection. BG1 and named EET chapters still
+# work without this API. A missing resource lookup must never guess SoA.
+OPTIONAL_APIS = ("EEex_Resource_Fetch",)
 SITES = ((0x152, 6), (0x224, 5))
 FN = 0x1800
 SECTION = 0x188

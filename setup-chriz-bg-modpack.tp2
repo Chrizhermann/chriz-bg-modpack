@@ -1,6 +1,6 @@
 BACKUP ~weidu_external/backup/chriz-bg-modpack~
 AUTHOR ~Christopher Hermann (github.com/Chrizhermann/chriz-bg-modpack)~
-VERSION ~v0.2.0-alpha.42~
+VERSION ~v0.2.0-alpha.43~
 
 ALWAYS
   OUTER_SPRINT cbmo_data_root ~chriz-bg-modpack/data/progression~
@@ -587,10 +587,9 @@ LAF cbm_eet_world_progression_install END
 BEGIN @690 DESIGNATED 690 GROUP @1600 LABEL ~cbm_fast_traps~
 INCLUDE ~chriz-bg-modpack/lib/cbm_fast_traps.tpa~
 
-// BG1 early-party XP boost (+70% party pool per extra living companion up to
-// 16,000 total XP per character, dual-class aware) on BG:EE and EET with EEex.
+// The original label remains stable for saved selections and installed games.
 BEGIN @695 DESIGNATED 695 GROUP @1600 LABEL ~cbm_bg1_early_party_xp~
-  REQUIRE_PREDICATE GAME_IS ~bgee eet~ @6950
+  REQUIRE_PREDICATE GAME_IS ~bgee bg2ee eet~ @6950
 INCLUDE ~chriz-bg-modpack/lib/cbm_bg1_early_party_xp.tpa~
 
 // Challenge Mode / tactical option: completely disable Quick Loot during combat
