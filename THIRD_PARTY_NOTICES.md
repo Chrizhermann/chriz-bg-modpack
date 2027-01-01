@@ -67,7 +67,5 @@ the complete English text produced by the former patches on their intended
 installed resources. These game descriptions and rule data are not newly
 licensed as first-party MIT prose.
 
-The three neutral BAMs in `unidentified-items/artwork` are the stock MISC59
-inventory, ground and description artwork, used only when the corresponding
-installed donor cannot be read. This original game artwork is not covered by the
-project's MIT license. No third-party NPC portrait is included in that fallback.
+Unidentified item artwork references resources in the installed game.
+Component 630 distributes no game artwork.

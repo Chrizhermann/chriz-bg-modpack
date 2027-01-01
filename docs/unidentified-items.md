@@ -1,18 +1,14 @@
 # Generic artwork for unidentified items
 
-Alpha.16 input-handling changes are described in [the overwrite review](we-overwrite.md).
-Dated checks below describe earlier builds and do not establish live acceptance
-for this revision.
-
-Component **630**, label `cbm_unidentified_appearance`, marker `CBMID.MRK`.
-Available from **v0.2.0-alpha.8**. Native in-game acceptance remains pending.
+Component **630** (`cbm_unidentified_appearance`, marker `CBMID.MRK`) has
+been available since v0.2.0-alpha.8. The physical item groups below ship in v0.2.0-alpha.42.
 
 ## What it does
 
-An unidentified item uses the same generic artwork as other unidentified items
-in its category. For example, unidentified rings share a ring icon. Cursed items
-are included. An identified copy keeps its real artwork, even when another copy
-of that same item remains unidentified.
+An unknown mace looks like a plain mace. An unknown belt looks like a plain
+belt, whether cursed or ordinary. Identifying one copy reveals its own artwork
+and leaves every other copy alone. Chain mail, plate, leather and mage robes
+have separate pictures even though all are armor.
 
 The component replaces inventory, ground and item-description artwork at display
 time. Native inventory/dragging/quick-item paths and the engine's item-to-Lua
@@ -23,9 +19,10 @@ an adaptation, but are not separately certified.
 It does **not** change names, descriptions, prices, item abilities, curses,
 resrefs or saved-item data. It is an artwork-hiding option, not an attempt to
 remove every possible clue about an item. It does not change creature equipment
-animations. Game type categories are sometimes broad: swords share one category,
-as does armor. Unknown/custom categories get neutral artwork rather than leaking
-their unique image.
+animations. The physical group comes from the unsigned item type at
+`0x1C` plus equipment animation at `0x22` and proficiency at `0x31` where
+needed. Shared shapes such as chain and splint use one base. Miscellaneous
+and unknown categories use a closed pouch.
 
 ## Requirements and installation
 
@@ -34,21 +31,18 @@ their unique image.
   layouts are not promised: missing/ambiguous signatures are rejected.
 - Close the game, install after EEex and item/artwork mods, and launch through
   `InfinityLoader.exe`. No need to install Randomiser.
-- **Do not combine with Randomiser 570 (cursed-item appearance).** Ordinary loot
-  randomization can stay installed. The future per-campaign cursed-appearance
-  option must also exclude this component. CEBG integration must enforce both
-  directions, not just rely on installation order.
-- Selecting 630 in CEBG must turn Randomiser 570 off. Collection recipe changes
-  are delivered separately from this mod release.
+- CIR now includes the same display for its active campaigns. With 630
+  installed, the four display hooks run once and also cover ordinary saves.
+  Only CIR sets identification on loot and merchant stock.
+- Keep the separate legacy Item Randomiser 570 appearance option off with 630.
 - Existing saves are not rewritten and no new campaign state is stored. This
   is not a released CEBG hotpatch; do not overlay it onto a running installation.
   Install/uninstall with WeiDU and the game closed.
 
-The installer reads a donor catalog and writes `CBMIDCFG.lua`. Missing or
-unreadable donors use bundled neutral artwork, without preventing the other
-categories from being written. Mod-added items inherit their type's artwork at
-runtime; they do not need a list of individual resrefs. Native hook signatures
-remain required before memory is patched.
+The installer writes the hook definitions in `CBMIDCFG.lua`. The runtime
+references base artwork directly in the installed game, so an edited or
+missing donor ITM cannot select a broken or unique image for a whole group.
+This also applies to mod items. No replacement BAMs are distributed.
 
 Uninstallation restores the original loader database and any replaced component
 files through normal WeiDU backups. The executable on disk, ITMs, UI.menu,
@@ -84,14 +78,24 @@ all four calls share the same copy-function target before changing any native
 code. A failed hook installation restores all original call bytes. A second
 bootstrap is a no-op. Runtime failure is reported, not silently called success.
 
-## Verification and remaining acceptance
+## Verification
 
-Automated checks cover Lua 5.1 and LuaJIT startup/guards/rollback, all four actual
-generated x64 stubs in a CPU emulator, flags/register preservation, identified
-and unidentified instances, high addresses and unknown/max item-type IDs.
-Real WeiDU synthetic-game checks cover install, reinstall, exact uninstall,
-prerequisite/conflict rejection and preservation of unrelated files.
-These checks are not a substitute for native in-game acceptance.
+BG2:EE 2.7.3.0 with EEex 1.3.1, isolated lab, 2027-01-02. CIR alone showed
+the base pictures on activating a configured revision. Two copies of the
+same mace showed generic and real artwork side by side. The ordinary and
+cursed belts matched while unidentified. Identifying items restored their own
+artwork. With 630 and CIR installed together a reloaded game showed the
+same grouped icons, known merchant stock and mixed bag contents. A separate
+resource check found all 143 referenced BAMs in BG:EE with SoD, BG2:EE and
+two EET installations. EET gameplay, the drag cursor and multiplayer remain
+outside this lab pass.
+
+The Lua and x64 tests cover startup, rollback, registers, all four display
+paths, subtype selection, inactive campaigns and unknown item types.
+WeiDU fixtures exercise install, reinstall, uninstall, prerequisite checks,
+edited and missing donors, and preservation of unrelated files.
+
+## Earlier checks
 
 September 27 verification: **228 Lua/emulated-native checks**, **21 WeiDU 249
 installer checks**, and **4 public-surface checks** pass. The wider repository

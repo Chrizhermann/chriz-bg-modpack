@@ -264,8 +264,7 @@ class NewComponentReleaseAcceptanceTests(unittest.TestCase):
             allowed.add("INFINITYLOADER.DB")
             for name in ("CBMNTRLI", "CBMNTRLG", "CBMNTRLP"):
                 key = f"OVERRIDE/{name}.BAM"
-                allowed.add(key)
-                self.assertEqual((source / "artwork" / (name.lower() + ".bam")).read_bytes(), after[key])
+                self.assertNotIn(key, after)
             self.assertEqual(set(before) | allowed, set(after))
             for name, payload in before.items():
                 if name not in allowed:

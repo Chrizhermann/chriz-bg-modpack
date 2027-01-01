@@ -1,11 +1,17 @@
 # Changelog
 
+## v0.2.0-alpha.42 - 2027-01-02
+
+- Component 630 shows a plain base picture by item kind. Armour, robes, weapons and shields have distinct shapes. Cursed items use the same picture as their peers until identification.
+- Fixed the broken junk picture on unidentified items. Unknown categories use a closed pouch.
+- Shares the display with Chriz Item Randomiser 1.1.3 so the two components can run together.
+
 ## v0.2.0-alpha.41 - 2027-01-02
 
 - Fixed a disabled **Level Up** button after dual-classing with Campaign XP Caps (650, 651, 652). Without an old-class bank, the engine now handles the new class's level-up directly. The shared XP limit still applies.
 - Chapter caps now recognize playable Candlekeep at Chapter 0. The prologue and Chapters 1 and 2 share the opening 16,000 XP limit.
 - Fixed old-class advancement with banked XP, including the initial choice screen, engine table access, weapon rows and compatibility with Chriz BG Rebalance 411.
-- Existing alpha.40 installations can use the [small Campaign XP update](docs/releases/v0.2.0-alpha.41.md).
+- Existing alpha.40 installations can use the [small Campaign XP update](https://github.com/Chrizhermann/chriz-bg-modpack/releases/tag/v0.2.0-alpha.41).
 
 ## v0.2.0-alpha.40 - 2026-12-31
 
