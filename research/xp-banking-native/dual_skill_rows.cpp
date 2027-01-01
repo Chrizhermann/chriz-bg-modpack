@@ -7,9 +7,9 @@
 #include <new>
 namespace {
 struct Signature{uint32_t rva,size;uint64_t hash;};
-struct Build{uint32_t image_size,cap_rva;Signature functions[8];};
+struct Build{uint32_t image_size,cap_rva;Signature functions[9];};
 #include "dual_skill_rows_builds.inc"
-enum Function{ClassString,DestroyString,TableGet,SkillValue,SkillName,Classes,Atoi,Percentage};
+enum Function{ClassString,DestroyString,TableGet,SkillValue,SkillName,Classes,Atoi,Percentage,StringFromChars};
 struct String{const char* text;};
 uint64_t hash(const unsigned char*p,size_t n){uint64_t h=14695981039346656037ULL;while(n--)h=(h^*p++)*1099511628211ULL;return h;}
 bool matches(const unsigned char*p,size_t size,const Build&b){
@@ -54,9 +54,11 @@ int CBMDS_Query(CBMDS_Binding*b,void*rules,void*actor,uint8_t old,uint32_t kit,C
  fn<Class>(*b,ClassString)(rules,&noneName.s,0,kit);
  CBMDS_Row result[7]{};
  for(uint32_t id=0;id<7;++id){
-  const String key{keys[id]};
-  const auto first=fn<GetAt>(*b,TableGet)(static_cast<unsigned char*>(rules)+0x3270,&oldName.s,&key);
-  const auto second=fn<GetAt>(*b,TableGet)(static_cast<unsigned char*>(rules)+0x3270,&noneName.s,&key);
+  // GetAt takes engine CStrings by reference, including the skill row label.
+  OwnedString key{{},fn<Destroy>(*b,DestroyString)};
+  fn<String*(*)(String*,const char*)>(*b,StringFromChars)(&key.s,keys[id]);
+  const auto first=fn<GetAt>(*b,TableGet)(static_cast<unsigned char*>(rules)+0x3270,&oldName.s,&key.s);
+  const auto second=fn<GetAt>(*b,TableGet)(static_cast<unsigned char*>(rules)+0x3270,&noneName.s,&key.s);
   if(!first||!second||!first->text||!second->text)return CBMDS_RULES;
   auto parse=fn<int32_t(*)(const char*)>(*b,Atoi);
   const auto percentage=std::max(0,std::max(parse(first->text),parse(second->text)));

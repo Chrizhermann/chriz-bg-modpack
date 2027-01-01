@@ -39,7 +39,8 @@ FUNCTIONS = ['CRuleTables::GetProficiencySlots', 'CAIObjectType::GetActiveInacti
              'CRuleTables::GetProficiencyClassIndex','CRuleTables::GetMaximumProficiency',
              'CRuleTables::GetThiefSkillsLevelUp','CRuleTables::GetHPCONBonus',
              'CRuleTables::RollHitPoints@class','CGameSprite::SetSkillValue',
-             'CAIObjectType::IsUsableSubClass','CRuleTables::GetNextLevelSubClass','CDerivedStats::SetLevel']
+             'CAIObjectType::IsUsableSubClass','CRuleTables::GetNextLevelSubClass','CDerivedStats::SetLevel',
+             'CString::CString@chars']
 
 def keep_or_write(path, text):
     # Everything the build's probes generate is written as the repository keeps it
@@ -71,6 +72,7 @@ def load(version):
     rolls=sorted(at for at,name in names.items() if name=='CRuleTables::RollHitPoints')
     assert len(rolls)==2
     by_name['CRuleTables::RollHitPoints@class']=rolls[1]
+    by_name['CString::CString@chars']=sorted(at for at,name in names.items() if name=='CString::CString')[1]
     keys = sorted(names)
     spans = []
     for name in FUNCTIONS:
@@ -96,7 +98,11 @@ def generate():
     manifests=[]
     for version in EXES:
         pe, names, spans = load(version)
-        lines.append(f'    {{0x{pe.OPTIONAL_HEADER.SizeOfImage:x}, {{ // {version}')
+        index=next(s for s in spans if s['name']=='CRuleTables::GetProficiencyClassIndex')
+        code=bytearray(pe.get_data(index['rva'],index['size']))
+        assert code[129:138]==bytes.fromhex('756a0fbf9740260000')
+        code[129:138]=b'\xe9'+bytes(4)+b'\x90'*4
+        lines.append(f'    {{0x{pe.OPTIONAL_HEADER.SizeOfImage:x}, 0x{fnv(code):016x}ULL, {{ // {version}')
         for s in spans:
             lines.append(f'        {{0x{s["rva"]:x},0x{s["size"]:x},0x{s["fnv64"]:016x}ULL}}, // {s["name"]}')
         lines.append('    }},')
@@ -117,6 +123,7 @@ def run(dll_path):
     dll=ctypes.CDLL(str(dll_path))
     dll.CBMDP_Bind.argtypes=[ctypes.c_void_p,ctypes.c_size_t,ctypes.POINTER(ctypes.c_void_p)]
     dll.CBMDP_Bind.restype=ctypes.c_int
+    dll.CBMDP_BindWithKitSite.argtypes=[ctypes.c_void_p,ctypes.c_size_t,ctypes.c_size_t,ctypes.POINTER(ctypes.c_void_p)]
     dll.CBMDP_Destroy.argtypes=[ctypes.c_void_p]
     dll.CBMDP_Destroy.restype=ctypes.c_int
     dll.CBMDP_GetSlots.argtypes=[ctypes.c_void_p]*5+[ctypes.c_uint8,ctypes.c_uint8,ctypes.c_void_p]
@@ -174,6 +181,22 @@ def run(dll_path):
         changed=ctypes.create_string_buffer(bytes(altered))
         assert dll.CBMDP_Bind(changed,len(mapped),ctypes.byref(binding))==2
         assert dll.CBMDP_Bind(image,len(mapped)-1,ctypes.byref(binding))==2
+        # 411 must match the EEex label and the entire hooked signature.
+        site=names['CRuleTables::GetProficiencyClassIndex']-base+129
+        kit_site=ctypes.addressof(image)+site
+        def bind_kit(label=kit_site):
+            return dll.CBMDP_BindWithKitSite(image,len(mapped),label,ctypes.byref(binding))
+        image[site:site+9]=b'\xe9'+struct.pack('<i',len(mapped))+b'\x90'*4
+        assert dll.CBMDP_Bind(image,len(mapped),ctypes.byref(binding))==2
+        assert bind_kit(kit_site+1)==2
+        assert bind_kit()==0 and dll.CBMDP_Destroy(binding)==0
+        for delta in (-1,0,5,8,9):
+            saved_byte=image[site+delta]
+            image[site+delta]=bytes([saved_byte[0]^1])
+            assert bind_kit()==2
+            image[site+delta]=saved_byte
+        image[site+1:site+5]=bytes(4)
+        assert bind_kit()==2
         uc=Uc(UC_ARCH_X86,UC_MODE_64)
         uc.mem_map(base,pe.OPTIONAL_HEADER.SizeOfImage)
         uc.mem_write(base,mapped)
@@ -206,6 +229,7 @@ def run(dll_path):
                         initialized.append(dict(name=name,destination=hex(regs['rcx']),literal=literal.decode('ascii',errors='replace')))
                     break
         q(context,base);q(context+8,dll_base+buildrva);q(context+16,owner)
+        q(context+24,base+site)
         q(typ+0xc,123)
         environment={names[n]:n for n in ['CGameObjectArray::GetDeny', 'CString::CString',
                 'CString::operator=', 'CString::~CString','CString::MakeUpper','_mbscmp','sscanf','atoi']}
@@ -221,7 +245,9 @@ def run(dll_path):
             at=ins.operands[0].imm;symbol=raw_names.get(at)
             if symbol in ['CString::CString','CResRef::CResRef','CTlkFileOverride::CTlkFileOverride','CResRef::operator=']:
                 environment[at]=symbol+' (HP overload)'
+        environment[names['CString::CString@chars']]='CString::CString@chars'
         hp_fixture=None;random_values=[];hp_loads=[];random_calls=[];hp_trace=[]
+        owned_keys={}
         def alloc(text):
             nonlocal heap
             at=heap; heap+=(len(text)+17)//8*8
@@ -232,6 +258,12 @@ def run(dll_path):
             if hp_fixture is not None and at in (names['CRuleTables::RollHitPoints@class'],names['CRuleTables::RollHitPoints'],names['CRuleTables::RollHitPoints@class']+0x184,names['CRuleTables::RollHitPoints']+0x219):
                 hp_trace.append((hex(at),*[u.reg_read(r) for r in (UC_X86_REG_RAX,UC_X86_REG_RDX,UC_X86_REG_R8,UC_X86_REG_R9)]))
             if at==stop: u.emu_stop();return
+            if at==names['C2DArray::GetAt']:
+                rsp=u.reg_read(UC_X86_REG_RSP)
+                if dll_base<=u64(rsp)<dll_base+dll_pe.OPTIONAL_HEADER.SizeOfImage:
+                    # The wrapper's column must be a live engine CString.
+                    key=u.reg_read(UC_X86_REG_RDX)
+                    assert owned_keys[key]==u64(key)
             if at!=token_addr and at not in environment: return
             rcx,rdx,r8=(u.reg_read(reg) for reg in (UC_X86_REG_RCX,UC_X86_REG_RDX,UC_X86_REG_R8))
             result=0
@@ -244,14 +276,20 @@ def run(dll_path):
                     q(rcx,u64(rdx));result=rcx
                 elif name=='CString::MakeUpper':
                     q(rcx,alloc(cstring(u,u64(rcx)).upper()))
-                elif name=='CString::~CString': pass
+                elif name=='CString::~CString':
+                    if rcx in owned_keys: assert owned_keys.pop(rcx)==u64(rcx)
                 elif name=='_mbscmp':
                     a,b=cstring(u,rcx),cstring(u,rdx);result=(a>b)-(a<b)
                 elif name=='sscanf':
                     assert cstring(u,rdx)==b'%d'
                     value=int(cstring(u,rcx));d(r8,value & 0xffffffff);result=1
                 elif name=='atoi':result=int(cstring(u,rcx))
-                elif name=='CString::CString (HP overload)':q(rcx,alloc(cstring(u,rdx)));result=rcx
+                elif name=='CString::CString@chars':
+                    q(rcx,alloc(cstring(u,rdx)));result=rcx
+                    rsp=u.reg_read(UC_X86_REG_RSP)
+                    if dll_base<=u64(rsp)<dll_base+dll_pe.OPTIONAL_HEADER.SizeOfImage:
+                        assert rcx not in owned_keys
+                        owned_keys[rcx]=u64(rcx)
                 elif name=='CString::Format':
                     assert cstring(u,rdx)==b'%d';q(rcx,alloc(str(r8&0xffffffff).encode()))
                 elif name=='CResRef::CResRef (HP overload)':
@@ -272,7 +310,12 @@ def run(dll_path):
             rsp=u.reg_read(UC_X86_REG_RSP)
             u.reg_write(UC_X86_REG_RAX,result & 0xffffffffffffffff)
             u.reg_write(UC_X86_REG_RIP,u64(rsp));u.reg_write(UC_X86_REG_RSP,rsp+8)
-        uc.hook_add(UC_HOOK_CODE,hook)
+        # Observe the same boundaries without a Python round trip on every
+        # instruction in each rechecked engine signature.
+        observed=set(environment)|{stop,token_addr,names['C2DArray::GetAt'],hi,hi+0x184,
+                                   names['CRuleTables::RollHitPoints'],names['CRuleTables::RollHitPoints']+0x219}
+        for address in observed:
+            uc.hook_add(UC_HOOK_CODE,hook,begin=address,end=address)
         writes=[]
         def write(u,access,address,size,value,_):
             if any(p<=address<p+n for p,n in [(rules,0x4000),(typ,0x80),(before,0x100),(after,0x100),(actor,0x1000)]):
@@ -427,6 +470,10 @@ def run(dll_path):
         chitin,game=arena+0x30000,arena+0x38000
         q(globals_at[0],chitin);q(chitin+0x1090,game)
         target_results=[]
+        # Simulate a 411 listener installing after Bind. Target queries recheck
+        # all spans, but must not enter the proficiency code to read XPLEVEL.
+        hooked=b'\xe9'+struct.pack('<i',len(mapped))+b'\x90'*4
+        uc.mem_write(base+site,hooked)
         for layout in layouts:
           for variation,xp,prior,target in [('below',999,8,8),('equal',1000,8,9),
              ('between',1699,8,10),('several',1700,8,11),('terminal',999999,8,12),
@@ -469,7 +516,10 @@ def run(dll_path):
                     for i,value in enumerate(args):q(rsp+0x28+i*8,value)
                     for reg,value in [(UC_X86_REG_RSP,rsp),(UC_X86_REG_RCX,context),
                         (UC_X86_REG_RDX,rules),(UC_X86_REG_R8,typ),(UC_X86_REG_R9,before)]:uc.reg_write(reg,value)
+                    # Execute the stock cap helper here. EEex JIT is a lab test.
+                    if symbol.endswith('Cap'):uc.mem_write(base+site,mapped[site:site+9])
                     uc.emu_start(dll_base+exports[symbol],stop,count=2000000)
+                    if symbol.endswith('Cap'):uc.mem_write(base+site,hooked)
                     result=uc.reg_read(UC_X86_REG_RAX)&0xffffffff
                     assert result==0,(version,layout,symbol,result,recent)
                     if symbol.endswith('Plan'):assert struct.unpack('<IBBBBII',uc.mem_read(out,16))==(1700,8,11,active,old,1,75)
@@ -567,6 +617,7 @@ def run(dll_path):
             assert actual==bytes(allowed) and saved_rules==bytes(uc.mem_read(rules,0x4000))
             assert all(address-actor in skill_offsets and width==1 for address,width in writes),writes
             skill_mutations.append(dict(old=old,variation=variation,status=status,unrelated_bytes_preserved=True))
+        assert not owned_keys
         results.append(dict(version=version,cases=len(cases),exe_sha256=SHAS[version],
             compiled_wrapper_executed_in_emulator=True,native_instruction_execution=True,
             real_game_process=False,environment_stubs=list(environment.values())+['thread token'],

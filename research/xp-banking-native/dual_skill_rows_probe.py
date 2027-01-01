@@ -14,7 +14,7 @@ from dual_old_skill_limits import inventory
 ROOT=Path(__file__).parent
 FUNCTIONS=['CRuleTables::GetClassString','CString::~CString','C2DArray::GetAt',
  'CGameSprite::GetSkillValue','CGameSprite::GetSkillName','CAIObjectType::GetActiveInactiveClasses',
- 'atoi','CRuleTables::GetThiefSkillPercentage']
+ 'atoi','CRuleTables::GetThiefSkillPercentage','CString::CString@chars']
 def generate():
  rows=inventory();lines=['// Pinned instruction signatures; no game code.','static constexpr Build builds[]={']
  for version in EXES:
@@ -54,12 +54,12 @@ def run(dll_path):
   u64=lambda at:struct.unpack('<Q',uc.mem_read(at,8))[0]
   q(context,base);q(context+8,db+build_rva);d(context+16,owner)
   cap=next(r for r in json.loads((ROOT/'dual-old-skill-limits.json').read_text()) if r['version']==version)['displayed_skill_cap']['value_rva']
-  heap=arena+0x10000;fixture={};lookups=[];classes=[]
+  heap=arena+0x10000;fixture={};lookups=[];classes=[];keys={}
   def alloc(s):
    nonlocal heap
    at=heap;heap+=(len(s)+17)//8*8;uc.mem_write(at,s+b'\0');return at
   boundaries={names[n]:n for n in ('CRuleTables::GetClassString','CString::~CString','C2DArray::GetAt',
-   'atoi','CGameObjectArray::GetDeny','CRuleTables::GetSkillBonusValue')}
+   'atoi','CGameObjectArray::GetDeny','CRuleTables::GetSkillBonusValue','CString::CString@chars')}
   # Native GetSkillValue global game/rules indirection; resolved from its source.
   import capstone
   md=capstone.Cs(capstone.CS_ARCH_X86,capstone.CS_MODE_64);md.detail=True
@@ -78,9 +78,14 @@ def run(dll_path):
     if name=='CGameObjectArray::GetDeny':assert rcx==123;q(rdx,actor)
     elif name=='CRuleTables::GetClassString':
      assert rcx==rules and r9==fixture['kit'];classes.append(r8);q(rdx,alloc(str(r8).encode()));result=rdx
-    elif name=='CString::~CString':pass
+    elif name=='CString::CString@chars':
+     assert rcx not in keys
+     keys[rcx]=alloc(cstring(u,rdx));q(rcx,keys[rcx]);result=rcx
+    elif name=='CString::~CString':
+     if rcx in keys:assert keys.pop(rcx)==u64(rcx)
     elif name=='C2DArray::GetAt':
      assert rcx==rules+0x3270
+     assert keys[r8]==u64(r8)
      row=int(cstring(u,u64(rdx)));key=cstring(u,u64(r8)).decode();lookups.append((row,key))
      value=fixture['old'] if row==4 else fixture['default']
      text=alloc(str(value).encode());result=alloc(b'\0'*8);q(result,text)
@@ -106,7 +111,7 @@ def run(dll_path):
      uc.emu_start(db+exports['CBMDS_Query'],stop,count=300000)
      assert uc.reg_read(UC_X86_REG_RAX)==0
      rows=[struct.unpack('<IIiiii',uc.mem_read(out+i*24,24)) for i in range(7)]
-     assert classes==[4,0] and len(lookups)==14
+     assert classes==[4,0] and len(lookups)==14 and not keys
      assert before==bytes(uc.mem_read(actor,0x5800))
      for i,row in enumerate(rows):
       assert row[0]==i and row[1]!=0xffffffff

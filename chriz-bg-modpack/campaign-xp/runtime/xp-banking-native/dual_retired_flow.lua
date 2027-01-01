@@ -15,8 +15,8 @@ function M.New(o)
  local function copy(x)local value,why=o.wire.WireSnapshot(x);assert(value,why);return value end
  local function pointer(s)return EEex_UDToPtr(s)end
  local function account(s)
-  local ownership=o.runtime.ManualOwnership(s)
-  if ownership=="passthrough"then return nil end
+  local ownership,activeOnly=o.runtime.ManualOwnership(s)
+  if ownership=="passthrough" or activeOnly then return nil end
   assert(ownership=="owned","Unknown manual progression ownership")
   local a,why=o.runtime.OldProgression(s)
   if not a then local c=EEex_GetUDAux(s).CBMBank
@@ -63,8 +63,8 @@ function M.New(o)
   local nextState=copy(current);f(nextState,nextState.pendingManualProgression);aux.CBMBank=copy(nextState)
  end
  function flow.Begin(s)
-  local ownership=o.runtime.ManualOwnership(s)
-  if ownership=="passthrough"then assert(not launch,"Prepared old choices lost their bank ownership");return 2 end
+  local ownership,activeOnly=o.runtime.ManualOwnership(s)
+  if ownership=="passthrough" or activeOnly then assert(not launch,"Prepared old choices lost their bank ownership");return 2 end
   assert(ownership=="owned","Unknown manual progression ownership")
   -- Query the parent BEFORE publishing the manual journal, which deliberately
   -- makes ordinary account queries unavailable until Commit or Cancel.
@@ -122,6 +122,8 @@ function M.New(o)
    EEex_Menu_LoadFile(resource)
   end
   EEex_Menu_AddAfterMainFileLoadedListener(menuLoader)
+  -- M_*.lua can run after the initial UI.MENU load, before any F5 reload.
+  if EEex_Menu_Find("CHARACTER") and not EEex_Menu_Find(o.pickerModule.menuName)then menuLoader()end
  end
  function flow.UninstallUI()
   if menuLoader then

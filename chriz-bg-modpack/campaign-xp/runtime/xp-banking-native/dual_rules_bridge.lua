@@ -10,7 +10,9 @@ function M.Install(o)
  local image=EEex_GetImageBase();assert(EEex_ReadU16(image)==0x5a4d,"Invalid PE")
  local header=image+EEex_ReadU32(image+0x3c)
  assert(EEex_ReadU32(header)==0x4550 and EEex_ReadU16(header+4)==0x8664,"Unsupported native rules ABI")
- local values={1,image,EEex_ReadU32(header+0x50),label("Hardcoded_lua_tolstring"),label("Hardcoded_lua_pushstring")}
+ local kitSite=EEex_TryLabel("CBR-KitProficiencyColumn")
+ assert(not kitSite or type(kitSite)=="number","Invalid kit proficiency hook address")
+ local values={2,image,EEex_ReadU32(header+0x50),label("Hardcoded_lua_tolstring"),label("Hardcoded_lua_pushstring"),kitSite or 0}
  local p=EEex_Malloc(#values*8);assert(p and p~=0,"Rules configuration allocation failed")
  local called,ok=pcall(function()
   for i,v in ipairs(values)do EEex_Write64(p+(i-1)*8,v)end

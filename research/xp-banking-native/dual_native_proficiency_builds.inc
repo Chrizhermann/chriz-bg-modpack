@@ -1,6 +1,6 @@
 // Generated audited instruction spans, not redistributable game code.
 static constexpr Build builds[] = {
-    {0x3530000, { // 2.6.6.0
+    {0x3530000, 0x545cb6fd03ded878ULL, { // 2.6.6.0
         {0x245e70,0x310,0x63598b5050951a55ULL}, // CRuleTables::GetProficiencySlots
         {0x11d9b0,0x270,0x72e9a5ddf772f052ULL}, // CAIObjectType::GetActiveInactiveClasses
         {0x11dc20,0x10,0x6c2fae4e6bba98ffULL}, // CGameAnimationType::GetMoveScale
@@ -19,8 +19,9 @@ static constexpr Build builds[] = {
         {0x11e070,0x270,0x2c2b0c1264273f94ULL}, // CAIObjectType::IsUsableSubClass
         {0x242990,0x140,0xe858607194e79dcfULL}, // CRuleTables::GetNextLevelSubClass
         {0x153de0,0x30,0xe2f8e1210a37cdf8ULL}, // CDerivedStats::SetLevel
+        {0x3fcd70,0x90,0x4dcf99f67b4962b1ULL}, // CString::CString@chars
     }},
-    {0x3532000, { // 2.7.3.0
+    {0x3532000, 0x441f5aab0ab84aa8ULL, { // 2.7.3.0
         {0x2460d0,0x310,0x7378de9229fecf0fULL}, // CRuleTables::GetProficiencySlots
         {0x11d9d0,0x270,0xf7d3d9735a6022f3ULL}, // CAIObjectType::GetActiveInactiveClasses
         {0x11dc40,0x10,0x6c2fae4e6bba98ffULL}, // CGameAnimationType::GetMoveScale
@@ -39,5 +40,6 @@ static constexpr Build builds[] = {
         {0x11e090,0x270,0xe456f65d77189627ULL}, // CAIObjectType::IsUsableSubClass
         {0x242bf0,0x140,0xaa3630a961d87093ULL}, // CRuleTables::GetNextLevelSubClass
         {0x153ff0,0x30,0xe2f8e1210a37cdf8ULL}, // CDerivedStats::SetLevel
+        {0x3fd6b0,0x90,0x089bb40a7571d24eULL}, // CString::CString@chars
     }},
 };

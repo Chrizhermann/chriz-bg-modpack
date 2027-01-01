@@ -7,12 +7,13 @@
 
 namespace {
 struct Signature { uint32_t rva, size; uint64_t hash; };
-struct Build { uint32_t image_size; Signature functions[18]; };
+struct Build { uint32_t image_size; uint64_t kit_hook_hash; Signature functions[19]; };
 // Actual instruction hashes generated from the two audited offline images.
 #include "dual_native_proficiency_builds.inc"
 enum Function { Slots, Classes, ClassId, Level, ClassString, StringDestroy,
                 TableGet, LevelField, ClassProficiency, ProficiencyIndex, MaximumProficiency,
-                ThiefSkillLevelUp, HPConBonus, HPRollClass, SetSkillValue, IsUsable, NextSubClass, SetLevel };
+                ThiefSkillLevelUp, HPConBonus, HPRollClass, SetSkillValue, IsUsable, NextSubClass, SetLevel,
+                StringFromChars };
 struct String { const char *text; };
 struct Table {
     void *resource; char resref[8]; String *columns, *rows, *cells;
@@ -34,19 +35,37 @@ extern "C" __declspec(noinline) uint64_t CBMDP_ThreadToken() {
     static thread_local const auto token = allocate_thread();
     return token;
 }
-struct CBMDP_Binding { const unsigned char *image; const Build *build; uint64_t owner; };
+struct CBMDP_Binding { const unsigned char *image; const Build *build; uint64_t owner; uintptr_t kit_site; };
 namespace {
-uint64_t hash_bytes(const unsigned char *p, size_t n) {
+uint64_t hash_bytes(const unsigned char *p, size_t n, size_t relocation=SIZE_MAX) {
     uint64_t result = 14695981039346656037ULL;
-    for (size_t i = 0; i < n; ++i) result = (result ^ p[i]) * 1099511628211ULL;
+    for (size_t i = 0; i < n; ++i) {
+        const auto byte = i>=relocation && i-relocation<4 ? 0 : p[i];
+        result = (result ^ byte) * 1099511628211ULL;
+    }
     return result;
 }
-bool matches(const unsigned char *image, size_t size, const Build &build) {
+bool matches(const unsigned char *image, size_t size, const Build &build, uintptr_t kit_site) {
     if (size != build.image_size) return false;
-    for (const auto &s : build.functions)
-        if (s.rva > size || s.size > size - s.rva || hash_bytes(image+s.rva,s.size)!=s.hash)
-            return false;
+    for (const auto &s : build.functions) {
+        if (s.rva > size || s.size > size - s.rva) return false;
+        const auto *code=image+s.rva;
+        if (hash_bytes(code,s.size)==s.hash) continue;
+        // Rebalance 411 can initialize before or after the bank. Only its EEex
+        // label and full hooked signature qualify. The four bytes of the JIT
+        // jump displacement are the sole relocation in the second signature.
+        constexpr size_t site=0x81;
+        if (&s!=&build.functions[ProficiencyIndex] || s.size<site+9
+            || kit_site!=reinterpret_cast<uintptr_t>(code+site)
+            || hash_bytes(code,s.size,site+1)!=build.kit_hook_hash) return false;
+        int32_t rel=0;std::memcpy(&rel,code+site+1,sizeof(rel));
+        const int64_t target=int64_t(s.rva)+int64_t(site)+5+int64_t(rel);
+        if (target>=0 && target<int64_t(size)) return false;
+    }
     return true;
+}
+bool matches(const CBMDP_Binding &b) {
+    return matches(b.image,b.build->image_size,*b.build,b.kit_site);
 }
 template<class T> T function(const CBMDP_Binding &b, Function n) {
     return reinterpret_cast<T>(const_cast<unsigned char *>(b.image)+b.build->functions[n].rva);
@@ -85,6 +104,18 @@ using GetLevel=uint8_t (*)(const void *,uint8_t,uint8_t);
 using GetClassString=String *(*)(void *,String *,uint8_t,uint32_t);
 using DestroyString=void (*)(String *);
 using GetAt=String *(*)(Table *,const String *,const String *);
+// GetAt copies both CString arguments and adjusts their reference counts.
+// A raw char pointer has no engine-owned header, even for a numeric column.
+const String* lookup(const CBMDP_Binding &b,Table *table,const char *key,const String &row) {
+    String column{};
+    function<String *(*)(String *,const char *)>(b,StringFromChars)(&column,key);
+    struct Release {
+        String *s;
+        DestroyString destroy;
+        ~Release(){destroy(s);}
+    } release{&column,function<DestroyString>(b,StringDestroy)};
+    return function<GetAt>(b,TableGet)(table,&column,&row);
+}
 using GetSlots=uint32_t (*)(void *,const void *,const void *,const void *,uint8_t);
 using GetClassProficiency=uint16_t (*)(void *,uint8_t,uint8_t,uint8_t,int32_t,uint32_t,uint32_t);
 using GetProficiencyIndex=int32_t (*)(void *,uint8_t,uint32_t);
@@ -100,15 +131,18 @@ const char *cell(const Table &t,int x,int y) {
 }
 
 int CBMDP_Bind(const void *image, size_t size, CBMDP_Binding **out) {
+    return CBMDP_BindWithKitSite(image,size,0,out);
+}
+int CBMDP_BindWithKitSite(const void *image, size_t size, uintptr_t kit_site, CBMDP_Binding **out) {
     if (!image || !out) return CBMDP_INVALID;
     const auto token=CBMDP_ThreadToken();
     if (!token) return CBMDP_WRONG_THREAD;
     const auto owner=engine_thread.load();
     if (owner && owner!=token) return CBMDP_WRONG_THREAD;
     const Build *selected=nullptr;
-    for (const auto &b: builds) if(matches(static_cast<const unsigned char *>(image),size,b)) selected=&b;
+    for (const auto &b: builds) if(matches(static_cast<const unsigned char *>(image),size,b,kit_site)) selected=&b;
     if (!selected) return CBMDP_UNSUPPORTED_IMAGE;
-    auto *binding=new(std::nothrow) CBMDP_Binding{static_cast<const unsigned char *>(image),selected,token};
+    auto *binding=new(std::nothrow) CBMDP_Binding{static_cast<const unsigned char *>(image),selected,token,kit_site};
     if (!binding) return CBMDP_INVALID;
     uint64_t empty=0;
     if (!engine_thread.compare_exchange_strong(empty,token) && empty!=token) {
@@ -126,7 +160,7 @@ int CBMDP_GetOldTarget(CBMDP_Binding* b,void* rules,const void* type,const void*
  uint8_t wanted_active,uint8_t wanted_old,uint32_t xp,CBMDP_OldTarget* out){
  if(!b||!rules||!type||!before||!out)return CBMDP_INVALID;
  if(CBMDP_ThreadToken()!=b->owner)return CBMDP_WRONG_THREAD;
- if(!matches(b->image,b->build->image_size,*b->build))return CBMDP_UNSUPPORTED_IMAGE;
+ if(!matches(*b))return CBMDP_UNSUPPORTED_IMAGE;
  uint8_t active=0,old=0;function<GetClasses>(*b,Classes)(type,&active,&old);
  const auto overall=function<GetClass>(*b,ClassId)(type);
  if(!wanted_active||!wanted_old||active!=wanted_active||old!=wanted_old||active==old||active==overall)
@@ -140,7 +174,7 @@ int CBMDP_GetOldTarget(CBMDP_Binding* b,void* rules,const void* type,const void*
  for(unsigned step=0;step<256;++step){
   const auto next=static_cast<uint8_t>(target+1);char digits[4]{};
   const auto converted=std::to_chars(digits,digits+3,unsigned(next));*converted.ptr=0;
-  const String column{digits};const auto* v=function<GetAt>(*b,TableGet)(table,&column,&row);
+  const auto* v=lookup(*b,table,digits,row);
   int32_t threshold=0;
   if(!v||!signed_cell(v->text,threshold))break;
   if(threshold==-1||xp<static_cast<uint32_t>(threshold)){valid=true;break;}
@@ -187,7 +221,7 @@ int CBMDP_GetSlots(CBMDP_Binding *b, void *rules, const void *type,
     if (!b || !rules || !type || !before || !after || !out) return CBMDP_INVALID;
     if (CBMDP_ThreadToken()!=b->owner) return CBMDP_WRONG_THREAD;
     // Recheck actual routine bytes: do not call stale addresses after hot-patching.
-    if (!matches(b->image,b->build->image_size,*b->build)) return CBMDP_UNSUPPORTED_IMAGE;
+    if (!matches(*b)) return CBMDP_UNSUPPORTED_IMAGE;
     uint8_t active=0,old=0;
     function<GetClasses>(*b,Classes)(type,&active,&old);
     const auto overall=function<GetClass>(*b,ClassId)(type);
@@ -207,14 +241,12 @@ int CBMDP_GetSlots(CBMDP_Binding *b, void *rules, const void *type,
     String row{};
     function<GetClassString>(*b,ClassString)(rules,&row,old,0x4000);
     auto *table=reinterpret_cast<Table *>(static_cast<unsigned char *>(rules)+0x118);
-    const String first{"FIRST_LEVEL"}, rate{"RATE"};
     uint32_t first_n=0,rate_n=0;
     // Follow the actual native lookup, including a valid table default and the
     // engine's first-row behavior. Explicit vanilla-shaped rows are not required.
     bool valid=valid_table(*table);
     if (valid) {
-        const auto get=function<GetAt>(*b,TableGet);
-        const auto *f=get(table,&first,&row), *r=get(table,&rate,&row);
+        const auto *f=lookup(*b,table,"FIRST_LEVEL",row), *r=lookup(*b,table,"RATE",row);
         valid=f && r && unsigned_cell(f->text,first_n) && unsigned_cell(r->text,rate_n)
             && first_n<=INT32_MAX && rate_n>0 && rate_n<=INT32_MAX;
     }
@@ -233,7 +265,7 @@ int CBMDP_GetChoiceCap(CBMDP_Binding *b,void *rules,const void *type,const void 
     uint8_t wanted_active,uint8_t wanted_old,uint32_t old_kit,uint32_t stat,CBMDP_ChoiceCap *out) {
     if (!b || !rules || !type || !after || !out) return CBMDP_INVALID;
     if (CBMDP_ThreadToken()!=b->owner) return CBMDP_WRONG_THREAD;
-    if (!matches(b->image,b->build->image_size,*b->build)) return CBMDP_UNSUPPORTED_IMAGE;
+    if (!matches(*b)) return CBMDP_UNSUPPORTED_IMAGE;
     uint8_t active=0,old=0;
     function<GetClasses>(*b,Classes)(type,&active,&old);
     const auto overall=function<GetClass>(*b,ClassId)(type);
@@ -282,7 +314,7 @@ int CBMDP_GetSkillBudget(CBMDP_Binding *b,void *rules,const void *type,const voi
     const void *after,uint8_t wanted_active,uint8_t wanted_old,uint32_t old_kit,CBMDP_SkillBudget *out) {
     if (!b || !rules || !type || !before || !after || !out) return CBMDP_INVALID;
     if (CBMDP_ThreadToken()!=b->owner) return CBMDP_WRONG_THREAD;
-    if (!matches(b->image,b->build->image_size,*b->build)) return CBMDP_UNSUPPORTED_IMAGE;
+    if (!matches(*b)) return CBMDP_UNSUPPORTED_IMAGE;
     uint8_t active=0,old=0;
     function<GetClasses>(*b,Classes)(type,&active,&old);
     const auto overall=function<GetClass>(*b,ClassId)(type);
@@ -306,8 +338,7 @@ int CBMDP_GetSkillBudget(CBMDP_Binding *b,void *rules,const void *type,const voi
     // through the same native string/table helpers; it never rewrites actor type.
     String row{};
     function<GetClassString>(*b,ClassString)(rules,&row,old,old_kit);
-    const String column{"LEVEL_POINTS"};
-    const auto *value=function<GetAt>(*b,TableGet)(skills,&column,&row);
+    const auto *value=lookup(*b,skills,"LEVEL_POINTS",row);
     uint32_t per_level=0;
     const bool valid=value && unsigned_cell(value->text,per_level) && per_level<=INT32_MAX;
     function<DestroyString>(*b,StringDestroy)(&row);
@@ -321,7 +352,7 @@ int CBMDP_RollOldHP(CBMDP_Binding *b,void *rules,const void *type,const void *be
     uint8_t constitution,CBMDP_HPRolls *out) {
     if (!b || !rules || !type || !before || !after || !out) return CBMDP_INVALID;
     if (CBMDP_ThreadToken()!=b->owner) return CBMDP_WRONG_THREAD;
-    if (!matches(b->image,b->build->image_size,*b->build)) return CBMDP_UNSUPPORTED_IMAGE;
+    if (!matches(*b)) return CBMDP_UNSUPPORTED_IMAGE;
     uint8_t active=0,old=0;
     function<GetClasses>(*b,Classes)(type,&active,&old);
     const auto overall=function<GetClass>(*b,ClassId)(type);

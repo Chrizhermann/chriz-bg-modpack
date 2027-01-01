@@ -21,7 +21,7 @@
         "C2DArray::~C2DArray",
         "__security_check_cookie",
         "rand",
-        "CString::CString (HP overload)",
+        "CString::CString@chars",
         "CResRef::CResRef (HP overload)",
         "CTlkFileOverride::CTlkFileOverride (HP overload)",
         "CResRef::operator= (HP overload)",
@@ -14485,7 +14485,7 @@
         "C2DArray::~C2DArray",
         "__security_check_cookie",
         "rand",
-        "CString::CString (HP overload)",
+        "CString::CString@chars",
         "CResRef::CResRef (HP overload)",
         "CTlkFileOverride::CTlkFileOverride (HP overload)",
         "CResRef::operator= (HP overload)",
@@ -28933,9 +28933,9 @@
   "game_launched": false,
   "complete_retired_progression": false,
   "source_sha256": {
-    "dual_native_proficiency.h": "2d7776202c31b43d8c3136ddc0f08371380b8bd3ef9600b63bd2d5a0afaab724",
-    "dual_native_proficiency.cpp": "617895bf814aa31087d63736138361e89d5f13238b8845e5a32fcf2903d25509",
-    "dual_native_proficiency_builds.inc": "738db80d8c29955c75f9d91a222357b79d4a2f0d8804768f5dc1d26168c8098c",
-    "dual_proficiency_probe.py": "33eed917c8bd3937107dcb78e68a50effb92ae7b7206ab8765d7732a030b20c8"
+    "dual_native_proficiency.h": "e4c46c74b35478fbfe84a2e51621326725bdfb85fffc822c642568d62156d286",
+    "dual_native_proficiency.cpp": "09cad49755df325bdd7efaecabb241de7a65f0b6548c52dbd8a28de653957968",
+    "dual_native_proficiency_builds.inc": "867ec203aeb59bd5e29321e7f4bde0d02ce642685a2066b01a380b6f40b966a2",
+    "dual_proficiency_probe.py": "0a82e05ec222cd8558ea0e4ac77075d6ee18d1fb23de762cdac9427ac112d311"
   }
 }
