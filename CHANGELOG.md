@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.2.0-alpha.44 - 2027-01-02
+
+- Infinity UI++ with EEex (705) now loads character portraits without confirming a choice while the list is being built. Existing Baldur’s Gate installations can update the one script and keep their saves. IWD uses its original character creation flow.
+
 ## v0.2.0-alpha.43 - 2027-01-02
 
 - Component 695 now helps early parties in Shadows of Amn. Each extra living member adds 70% to shared XP below 500,000 XP and 35% up to 1,250,000 XP. Rates apply individually and include banked XP and the retired class.

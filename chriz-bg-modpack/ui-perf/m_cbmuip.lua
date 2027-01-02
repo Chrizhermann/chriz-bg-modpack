@@ -520,7 +520,52 @@ local function installInvalidationWrappers()
 	end
 end
 
+-- Infinity UI++ enters the portrait screen synchronously inside the Gender
+-- open handler to enumerate portraits. The outer handler reads the list and
+-- cancels this temporary step. Running the normal portrait handler here would
+-- accept a portrait before selection and use an unset or stale currentPortrait.
+local function installChargenWrappers()
+	if type(G.rgGetPortraitList) ~= "function"
+		or type(G.EEex_Menu_Find) ~= "function"
+		or type(G.EEex_Menu_GetItemFunction) ~= "function"
+		or type(G.EEex_Menu_SetItemFunction) ~= "function" then
+		return
+	end
+	local gender = G.EEex_Menu_Find("CHARGEN_GENDER")
+	local portrait = G.EEex_Menu_Find("CHARGEN_PORTRAIT")
+	if not gender or not portrait then return end
+	local openGender = G.EEex_Menu_GetItemFunction(gender.reference_onOpen)
+	local openPortrait = G.EEex_Menu_GetItemFunction(portrait.reference_onOpen)
+	if type(openGender) ~= "function" or type(openPortrait) ~= "function"
+		or CBMUIP._wrappedFns[openGender] or CBMUIP._wrappedFns[openPortrait] then
+		return
+	end
+	local openingGender = false
+	local function onGender(...)
+		if G.rgGameEngine == 3 then return openGender(...) end -- IWD has a separate flow.
+		local previous = openingGender
+		openingGender = true
+		local ok, result = pcall(openGender, ...)
+		openingGender = previous
+		if not ok then error(result, 0) end
+		return result
+	end
+	local function onPortrait(...)
+		if openingGender then
+			-- The hidden menu still renders its custom portrait widgets.
+			G.rgCustomizedPortraitList = {}
+			return
+		end
+		return openPortrait(...)
+	end
+	G.EEex_Menu_SetItemFunction(gender.reference_onOpen, onGender)
+	G.EEex_Menu_SetItemFunction(portrait.reference_onOpen, onPortrait)
+	CBMUIP._wrappedFns[onGender] = true
+	CBMUIP._wrappedFns[onPortrait] = true
+end
+
 function CBMUIP.InstallWrappers()
+	installChargenWrappers()
 	if type(G.my_screen_radar_Search_sprites) ~= "function" then
 		return false
 	end
