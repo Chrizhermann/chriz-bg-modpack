@@ -370,6 +370,59 @@ def test_noop_without_eeex_or_without_infinity_ui(runtime):
 
 
 @pytest.mark.parametrize("runtime", RUNTIMES)
+def test_chargen_portrait_probe_is_not_a_player_selection(runtime):
+    env = Env(runtime)
+    env.load_mod()
+    env.exec("""
+        local gender, portrait = {}, {}
+        function EEex_Menu_Find(name)
+            return ({CHARGEN_GENDER=gender, CHARGEN_PORTRAIT=portrait})[name]
+        end
+        function EEex_Menu_GetItemFunction(ref) return ref.fn end
+        function EEex_Menu_SetItemFunction(ref, f) ref.fn = f end
+        function rgGetPortraitList() end
+        local realOpens = 0
+        local function buildMenus()
+            portrait.reference_onOpen = {fn=function(selection)
+                realOpens = realOpens + 1
+                return selection
+            end}
+            gender.reference_onOpen = {fn=function(mode)
+                if mode == "fail" then error("another handler failed") end
+                if mode == "nested" then gender.reference_onOpen.fn("inner") end
+                return portrait.reference_onOpen.fn(mode)
+            end}
+        end
+        buildMenus()
+        TestHarness.fireMainFileLoaded()
+        local first = portrait.reference_onOpen.fn
+        TestHarness.fireMainFileReloaded()
+        assert(first == portrait.reference_onOpen.fn)
+        for _, engine in ipairs({4, 2}) do
+            rgGameEngine = engine
+            for _, index in ipairs({false, 7}) do
+                currentPortrait = index or nil
+                rgCustomizedPortraitList = {"stale"}
+                local before = realOpens
+                assert(gender.reference_onOpen.fn("nested") == nil)
+                assert(type(rgCustomizedPortraitList) == "table" and next(rgCustomizedPortraitList) == nil)
+                assert(currentPortrait == (index or nil) and realOpens == before)
+                assert(portrait.reference_onOpen.fn("chosen") == "chosen")
+                assert(realOpens == before + 1)
+            end
+        end
+        buildMenus()
+        TestHarness.fireMainFileReloaded()
+        assert(gender.reference_onOpen.fn("probe") == nil)
+        local ok, why = pcall(gender.reference_onOpen.fn, "fail")
+        assert(not ok and tostring(why):find("another handler failed", 1, true))
+        assert(portrait.reference_onOpen.fn("in-game") == "in-game")
+        rgGameEngine = 3
+        assert(gender.reference_onOpen.fn("iwd") == "iwd")
+    """)
+
+
+@pytest.mark.parametrize("runtime", RUNTIMES)
 def test_pc_effects_120fps_throttle_tlk_cache_and_invalidation(runtime):
     env = Env(runtime)
     env.load_mod()

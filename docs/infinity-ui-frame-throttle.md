@@ -2,6 +2,12 @@
 
 Component **705** (`cbm_infinity_ui_frame_throttle`) fixes a severe per-frame FPS drop when **Infinity UI++** (`v1.17`–`v1.31+`) is combined with **EEex** on **BG:EE**, **SoD**, **BG2:EE**, **EET**, and **IWD:EE** (`2.7.3.0`).
 
+## Character creation in Baldur's Gate
+
+With EEex, Infinity UI++ briefly opens the portrait screen inside the gender screen's open handler. During that nested call, component 705 initializes the custom portrait list for rendering and leaves the choice to the player. Outside that call the original portrait handler still runs. Icewind Dale uses its own flow.
+
+Tested with Infinity UI++ 1.28 and EEex 1.3.1 on BG2:EE 2.7.3.0 and EET. The first visit previously logged an error on `currentPortrait`. Picking a portrait, moving to Race & Class, going back and changing gender all completed without a Lua traceback.
+
 ## Why FPS Dropped Per Companion
 
 When *"EEex enable PC Effects"* (`RG_RADAR_PC`) or *"EEex show NPC bar"* (`RADAR`) is enabled in Infinity UI++, hidden `0x0` menu widgets re-evaluate Lua callbacks (`rgRadarSearchSpritesPc()`, `my_screen_radar_Search_sprites()`, `rgRadarInspectSprite()`, `rgGetRadarPcOrder()`, `rgRadarUpdateHotkeySlotPosition(0)`, and `rgGetRadarEfectsArea()`) on **every rendered frame** with no throttling:
